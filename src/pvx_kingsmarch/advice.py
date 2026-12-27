@@ -8,8 +8,9 @@ wenigsten Gold kostet; eine feste Grenze braucht es nicht.
 
 Beim Schürfen, Schmelzen, Ernten und Entzaubern macht der Rang nur schneller,
 verglichen wird der Lohn für gleich viel Arbeit. Beim Segeln und Kartenlaufen
-senkt er das Risiko: Da zählt der Lohn selbst, und nur gegen Arbeiter mit
-mindestens demselben Rang.
+senkt er das Risiko. Auf einem Schiff zählen die Ränge aller zusammen
+(poewiki.net), verglichen wird also der Lohn je Rang; beim Kartenlaufen der
+Lohn selbst, und nur gegen Arbeiter mit mindestens demselben Rang.
 """
 
 from __future__ import annotations
@@ -23,7 +24,11 @@ from pvx_kingsmarch.recruits import RANKS, WORK, Recruit, Skill, work_price
 
 RISK = ("Shipping", "Mapping")
 # Ein Schiff braucht mehrere, da ist auch der Drittbilligste nicht überflüssig.
-_CREW, CREW_SIZE = "Shipping", 6
+# Wer je Rang doppelt so viel kostet wie der billigste (50 % darüber), gehört
+# trotzdem nicht an Bord (Peter, 2026-12-27: "auch wenn er der einzige 5er ist
+# sollten wir ihn nicht benutzen sondern eher nach neuen Arbeitern Ausschau
+# halten").
+CREW, CREW_SIZE, _TOO_COSTLY = "Shipping", 6, 50
 IDLE_FROM = 15          # Prozent: so viel billiger muss ein anderer sein
 PAYBACK_HOURS = 24      # so schnell sollen die Kosten fürs Anheuern wieder drin sein
 
@@ -35,13 +40,15 @@ class Place(NamedTuple):
 
 
 def _price(skill: Skill, wage: int) -> float:
+    if skill.job == CREW:
+        return wage / skill.rank
     return wage if skill.job in RISK else work_price(wage, skill.rank)
 
 
 def _able(skill: Skill, workers: Iterable[Worker]) -> list[tuple[float, Worker]]:
     """Wer dasselbe kann, mit seinem Preis, billigste zuerst."""
     return sorted(((_price(s, w.wage), w) for w in workers for s in w.skills
-                   if s.job == skill.job and (s.job not in RISK or s.rank >= skill.rank)),
+                   if s.job == skill.job and (s.job != "Mapping" or s.rank >= skill.rank)),
                   key=lambda paar: paar[0])
 
 
@@ -56,13 +63,23 @@ def place(recruit: Recruit, skill: Skill, workers: Iterable[Worker]) -> Place:
 
 def saving(recruit: Recruit, skill: Skill, workers: Iterable[Worker]) -> tuple[float, Worker] | None:
     """So viel Gold spart jede Stunde, die der Neue statt des billigsten eigenen
-    arbeitet, für dieselbe Menge. ``None``: Das kann noch keiner."""
+    arbeitet, für dieselbe Menge. Auf einem Schiff statt des teuersten, der in
+    die Mannschaft gehört. ``None``: Das kann noch keiner, oder an Bord ist
+    noch Platz."""
     eigene = _able(skill, workers)
+    if skill.job == CREW:
+        eigene = [paar for paar in eigene if not _too_costly(1 - eigene[0][0] / paar[0])
+                  ][CREW_SIZE - 1:]
     if not eigene:
         return None
     preis, bester = eigene[0]
-    menge = 1.0 if skill.job in RISK else WORK[skill.rank - 1]
+    menge = (skill.rank if skill.job == CREW else 1.0 if skill.job in RISK
+             else WORK[skill.rank - 1])
     return preis * menge - recruit.wage, bester
+
+
+def _too_costly(billiger: float) -> bool:
+    return _percent(billiger) >= _TOO_COSTLY
 
 
 def riskier(skill: Skill, bester: Worker) -> bool:
@@ -85,14 +102,16 @@ def dispensable(recruit: Recruit, workers: Iterable[Worker], idle_from: int) -> 
     """Ob ihn niemand mehr braucht (Peter, 2026-12-27: "Infos zum Releasen der
     Worker (Warnung: zu teuer)"): In JEDEM seiner Berufe ist ein anderer
     eigener um mindestens ``idle_from`` Prozent billiger, beim Segeln eine
-    ganze Mannschaft. Wer für einen Beruf der Billigste ist, bleibt also immer
+    ganze Mannschaft mit mindestens seinem Rang: Entlassen ist endgültig, und
+    für eine wertvolle Ladung zählt der Rang. Wer für einen Beruf der Billigste ist, bleibt also immer
     übrig, auch wenn man allen Hinweisen auf einmal folgt."""
     workers = tuple(workers)
     def ersetzbar(s: Skill) -> bool:
         preis = _price(s, recruit.wage)
         billiger = sum(_percent(1 - p / preis) >= idle_from
-                       for p, _w in _able(s, workers) if p < preis)
-        return billiger >= (CREW_SIZE if s.job == _CREW else 1)
+                       for p, w in _able(s, workers) if p < preis
+                       and (s.job != CREW or any(a.job == CREW and a.rank >= s.rank for a in w.skills)))
+        return billiger >= (CREW_SIZE if s.job == CREW else 1)
     return bool(recruit.skills) and recruit.complete and all(map(ersetzbar, recruit.skills))
 
 
@@ -100,10 +119,17 @@ def advise(skill: Skill, platz: Place, idle_from: int, kurz: bool = False) -> tu
     """Text und Farbe (§look): grün arbeiten lassen, gelb stehen lassen. Statt des Namens steht der Lohn des
     Billigeren da, Namen liest das Programm nicht. ``kurz`` für die schmalen
     Schilder über der eigenen Liste bei Raulf."""
+    if skill.job == CREW:
+        rest = "" if platz.best is None else f", best \N{MINUS SIGN}{_percent(platz.cheaper)}%"
+        if _too_costly(platz.cheaper):
+            return "too costly" + rest, WARN
+        if platz.position > CREW_SIZE:
+            return "only for a second ship", PLAIN
+        return f"use {_ordinal(platz.position)}{rest}", GOOD
     if platz.best is None:
         return "use first" + (f" at rank {RANKS[skill.rank - 1]}" if skill.job in RISK else ""), GOOD
     prozent = _percent(platz.cheaper)
-    ton = GOOD if prozent < idle_from else PLAIN if skill.job == _CREW else WARN
+    ton = GOOD if prozent < idle_from else WARN
     was = "leave idle" if ton == WARN else f"use {_ordinal(platz.position)}"
     return (f"{was}, best \N{MINUS SIGN}{prozent}%" if kurz else
             f"{was}, {platz.best.wage:,}/h is {prozent}% cheaper"), ton
@@ -112,9 +138,8 @@ def advise(skill: Skill, platz: Place, idle_from: int, kurz: bool = False) -> tu
 def needed_for(recruit: Recruit, usual: Skill, workers: Iterable[Worker], idle_from: int,
                jobs: Iterable[str]) -> Skill:
     """Der Beruf, den man bei einem eigenen nennen soll: ``usual``, solange er
-    dort arbeiten soll, sonst einer der ``jobs``, in dem er gebraucht wird. Peters
-    einziger Shipping V hieß "leave idle", weil er auch schmelzen kann und
-    andere das billiger tun (2026-12-27)."""
+    dort arbeiten soll, sonst einer der ``jobs``, in dem er gebraucht wird
+    (Peter, 2026-12-27)."""
     workers = tuple(workers)
     plaetze = {s: place(recruit, s, workers) for s in recruit.skills if s.job and s.rank}
     if advise(usual, plaetze[usual], idle_from)[1] == GOOD:

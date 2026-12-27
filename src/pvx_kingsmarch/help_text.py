@@ -29,16 +29,20 @@ sooner, and idle workers cost nothing. So your own are put in order: <i>use
 first</i> is whoever does the same work for the least gold, and from the
 difference set under <i>Leave idle if another is</i> on, the note says
 <i>leave idle</i>. If they are needed in another of their jobs, that job is
-named instead. <b>🚪 Release: too costly</b> means that for <i>every</i> job
+named instead. On a ship the ranks of the whole crew add up, so sailors are
+compared by <i>gold per rank</i>: the six cheapest belong on board, and
+whoever costs twice as much per rank as your cheapest is <i>too costly</i>,
+whatever their rank. <b>🚪 Release: too costly</b> means that for <i>every</i> job
 of theirs another of your own is that much cheaper; for Shipping it takes
-six, a full crew. Releasing cannot be undone, so the note only appears once
+six of at least their rank, a full crew. Releasing cannot be undone, so the note only appears once
 as many workers are read as Kingsmarch says you have. The ranks of several
 Mappers on one map add up: if you send them out together, keep them.
 In Raulf's window there is less room: <i>best −8%</i> means
 your cheapest costs 8% less. A new worker is measured against your cheapest: <i>saves 38/h, cost
-back after 14 h</i> counts hours of work, and up to 24 the frame is green. For
-Shipping and Mapping only workers of at least the same rank are compared,
-because the rank lowers the risk.
+back after 14 h</i> counts hours of work, and up to 24 the frame is green. A new
+sailor is measured against the last of your six; with fewer than six the usual
+prices decide. For Mapping only workers of at least the same rank are
+compared, because the rank lowers the risk.
 All your own workers read this way are listed in the tab <b>Your workers</b>.
 To fill it, untick <i>Show Idle Only</i> in Raulf's window and press the key
 once per page. PoE-VIEW2 compares the number the game shows above the list:

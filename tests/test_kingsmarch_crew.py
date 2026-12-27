@@ -180,7 +180,7 @@ def test_the_table_shows_wage_output_and_verdict(tabelle) -> None:
     assert _spalte(tabelle, cp.BEST_COL) == ["🌾 Farming IV", "🌾 Farming III", "⛵ Shipping III",
                                              "🔨 Smelting IV"]
     assert _spalte(tabelle, cp.VERDICT_COL) == ["✅ use first", "💤 leave idle, 319/h is 42% cheaper",
-                                                "✅ use first at rank III", "✅ use first"]
+                                                "✅ use first", "✅ use first"]
     # Peter, 2026-12-27: "mache eine weitere Spalte mit Gold pro 1000 Barren".
     assert _spalte(tabelle, cp.THOUSAND_COL) == ["1,303", "2,260", "", "2,979"]
     assert _spalte(tabelle, cp.VALUE_COL) == ["18", "11", "", "23"]

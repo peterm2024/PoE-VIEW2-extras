@@ -1072,10 +1072,24 @@ darüber, ob ein billigerer danebensteht.
 **Die eigenen** bekommen eine Reihenfolge je Beruf ("use first", "use 2nd,
 581/h is 2% cheaper"). Ab 15 % Unterschied, einstellbar, heißt es "leave
 idle". Statt des Namens steht der Lohn des Billigeren da, Namen liest das
-Programm nicht. Beim Segeln und Kartenlaufen senkt der Rang das Risiko, nicht
-die Dauer: Dort zählt der Lohn selbst, und nur gegen Arbeiter mit mindestens
-demselben Rang. Auf Schiffe braucht man mehrere, deshalb sagt das Programm
-dort nie "leave idle".
+Programm nicht. Beim Kartenlaufen senkt der Rang das Risiko, nicht die Dauer:
+Dort zählt der Lohn selbst, und nur gegen Arbeiter mit mindestens demselben
+Rang.
+
+**Auf dem Schiff zählt der Lohn je Rang** (Peter, 2026-12-27: "Emelie Hutt
+kostet viel zu viel im Verhältnis zu David Calmesnil, auch wenn er der einzige
+5er ist sollten wir ihn nicht benutzen sondern eher nach neuen Arbeitern
+Ausschau halten"). Vorher galt dort dieselbe Regel wie beim Kartenlaufen, und
+der einzige Rang V war mit 957 je Stunde immer "use first". Das Risiko hängt
+aber von der Summe der Ränge an Bord ab (poewiki.net, Kingsmarch): Rang V für
+957 sind 191 je Rang, Rang IV für 284 sind 71. Grün sind die sechs billigsten
+je Rang, eine volle Mannschaft; ab dem Doppelten des billigsten heißt es "too
+costly", auch wenn an Bord Platz wäre. Ein Angebot bei Raulf misst sich am
+Letzten der sechs. Beim Entlassen bleibt es bei "mindestens derselbe Rang":
+Das ist endgültig, und für eine wertvolle Ladung zählt der Rang.
+
+**Zu lange Hinweise** bekommen eine kleinere Schrift, bis sie passen; auf Peters
+Foto stand "254/h is 12% cheape".
 
 **Raulfs Angebote** messen sich am billigsten eigenen: Was spart jede Stunde,
 die der Neue statt seiner arbeitet, für dieselbe Menge, und nach wie vielen
@@ -1092,8 +1106,9 @@ dem nächsten Erz wieder. Dass gerade niemand kostet, steht jetzt nur in der
 Statuszeile; an seinem Bild sind es statt sechs grünen einer, Adam mit 366/h.
 
 **Genannt wird der Beruf, in dem jemand gebraucht wird** (`needed_for`). Vorher
-stand immer der übliche da: Peters einziger Shipping V hieß "leave idle", weil
-er auch schmelzen kann und andere das billiger tun.
+stand immer der übliche da, und ein guter Seemann hieß "leave idle", weil er
+auch schmelzen kann und andere das billiger tun. Ist er in keinem Beruf
+günstig, wird auch keiner empfohlen.
 
 **Entlassen** (`dispensable`; Peter, 2026-12-27: "Infos zum Releasen der Worker
 (Warnung: zu teuer)"). Rot wird nur, wer in JEDEM seiner Berufe ersetzbar ist:

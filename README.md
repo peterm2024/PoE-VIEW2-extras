@@ -160,7 +160,8 @@ repeats the wage it read and, for miners, smelters and farmers, says how
 much they make per hour and what 1,000 bars, ore or crops cost in wages.
 Workers without work cost nothing, so your own get an order per job: who
 does the same work for the least gold comes first, and whoever is clearly
-dearer should stay idle (💤). Whoever could be replaced by a cheaper one of
+dearer should stay idle (💤). On a ship the ranks of the crew add up, so
+sailors are compared by gold per rank. Whoever could be replaced by a cheaper one of
 yours in every job they have is marked 🚪 *release: too costly*, once all
 your workers have been read. For a new worker it says how much gold they save
 against your cheapest and after how many hours of work the cost of hiring

@@ -50,7 +50,37 @@ def test_a_risky_job_compares_wages_from_the_same_rank_up() -> None:
 
 def test_a_ship_needs_a_crew_so_nobody_is_sent_away() -> None:
     a, b = _w(284, ("Shipping", 4)), _w(417, ("Shipping", 4))
-    assert _rat(b, [a, b]) == ("use 2nd, 284/h is 32% cheaper", look.PLAIN)
+    assert _rat(b, [a, b]) == ("use 2nd, best \N{MINUS SIGN}32%", look.GOOD)
+    sieben = [_w(100 + i, ("Shipping", 1)) for i in range(7)]
+    assert _rat(sieben[5], sieben)[1] == look.GOOD
+    assert _rat(sieben[6], sieben) == ("only for a second ship", look.PLAIN)
+
+
+# Peters Seeleute vom Foto, 2026-12-27, (Lohn, Rang), nach Lohn je Rang.
+SEELEUTE = [_w(lohn, ("Shipping", rang)) for lohn, rang in
+            ((284, 4), (254, 3), (288, 3), (417, 4), (111, 1), (366, 3), (957, 5), (840, 2))]
+
+
+def test_a_high_rank_does_not_excuse_any_wage() -> None:
+    """Peter, 2026-12-27: "Emelie Hutt kostet viel zu viel im Verhältnis zu David
+    Calmesnil, auch wenn er der einzige 5er ist sollten wir ihn nicht benutzen"."""
+    urteile = [_rat(w, SEELEUTE) for w in SEELEUTE]
+    assert urteile[0] == ("use first", look.GOOD) and urteile[5][1] == look.GOOD
+    assert urteile[6] == ("too costly, best \N{MINUS SIGN}63%", look.WARN)
+    assert urteile[7][1] == look.WARN
+    # Auch wenn an Bord noch Platz wäre.
+    assert _rat(SEELEUTE[6], [SEELEUTE[0], SEELEUTE[6]])[1] == look.WARN
+    # Entlassen soll man ihn deshalb nicht: Rang V hat sonst keiner.
+    assert not ad.dispensable(SEELEUTE[6].recruit, SEELEUTE, 15)
+
+
+def test_a_new_sailor_is_measured_against_the_last_of_the_crew() -> None:
+    def spart(lohn: int, rang: int, eigene=SEELEUTE):
+        return ad.saving(_offen(2500, lohn, ("Shipping", rang)), Skill("Shipping", rang), eigene)
+    assert spart(300, 4) == (pytest.approx(188), SEELEUTE[5])       # 122 je Rang mal vier
+    assert spart(400, 5)[0] == pytest.approx(210)
+    assert spart(957, 5)[0] < 0                     # nicht gegen Emelie, die fährt ja nicht mit
+    assert spart(300, 4, [*SEELEUTE[:5], SEELEUTE[6]]) is None      # an Bord ist noch Platz
 
 
 def test_an_equal_one_is_no_reason_to_idle() -> None:
@@ -165,9 +195,9 @@ def test_only_who_is_replaceable_in_every_job_can_go() -> None:
 
 
 def test_who_is_needed_in_one_job_is_not_called_idle(panel) -> None:
-    """Der einzige Shipping V kann auch schmelzen, und das tun andere billiger."""
+    """Der billigste Seemann kann auch schmelzen, und das tun andere billiger."""
     emelie = _w(957, ("Shipping", 5), ("Smelting", 4))
-    alle = [emelie, *SCHMELZER[1:], _w(284, ("Shipping", 4))]
+    alle = [emelie, *SCHMELZER[1:], _w(800, ("Shipping", 4))]
     schiff, schmelze = emelie.skills
     assert ad.needed_for(emelie.recruit, schmelze, alle, 15, rp.JOBS) == schiff
     assert ad.needed_for(emelie.recruit, schmelze, alle, 15, ("Smelting",)) == schmelze
@@ -177,8 +207,45 @@ def test_who_is_needed_in_one_job_is_not_called_idle(panel) -> None:
     panel._gesehen = [_offen(900, 3000 + i, ("Smelting", 4)) for i in range(5)]
     panel._eigene = tuple(alle)
     schild, ton = panel._schild(emelie.recruit)
-    assert schild.startswith("<b>Shipping V</b>") and "use first at rank V" in schild
+    assert schild.startswith("<b>Shipping V</b> · 957/h<br>191 gold per rank") and "use first" in schild
     assert ton == look.GOOD
+
+
+def test_the_note_on_a_ship_says_what_to_do_instead(panel) -> None:
+    emelie = _w(957, ("Shipping", 5), ("Smelting", 4))
+    panel._station = "Shipping"
+    for eigene, rat in (([*SEELEUTE[:6], emelie, *SCHMELZER[1:]], "six others are cheaper"),
+                        ([*SEELEUTE[:5], emelie, *SCHMELZER[1:]], "better hire a replacement"),
+                        ([*SEELEUTE[:6], emelie], "better used for Smelting IV")):
+        panel._eigene = tuple(eigene)
+        schild, ton = panel._schild(emelie.recruit)
+        assert "191 gold per rank" in schild and "too costly" in schild and ton == look.WARN
+        assert schild.split("<br>")[-1] == rat
+    # An der Mine: nirgends gut, also wird auch kein anderer Beruf empfohlen.
+    panel._station = "Mining"
+    emelie = _w(957, ("Shipping", 5), ("Smelting", 4), ("Mining", 4))
+    panel._eigene = (*SEELEUTE[:6], emelie, *SCHMELZER[1:], _w(91, ("Mining", 1)))
+    assert panel._schild(emelie.recruit)[0].endswith("91/h is 74% cheaper</span>")
+    panel._station = ""
+    panel._eigene = tuple(SEELEUTE)
+    for lohn, text, ton in ((300, "saves 188/h, cost back after 14 h", look.GOOD),
+                            (600, "no better than your crew", look.PLAIN)):
+        schild = panel._schild(_offen(2500, lohn, ("Shipping", 4)))
+        assert schild[1] == ton and schild[0].endswith(look.note(ton, text))
+    assert "75 gold per rank" in panel._schild(_offen(2500, 300, ("Shipping", 4)))[0]
+
+
+def test_a_note_never_loses_its_end(qapp) -> None:
+    """Peters Foto: "use 3rd, 254/h is 12% cheape"."""
+    from PySide6.QtCore import QRect
+    schilder = rp.RecruitOverlay()
+    platz = QRect(0, 0, 420, 85)
+    schilder.pop([(platz, "use first", look.GOOD),
+                  (platz.translated(0, 90), "use 3rd, 1,254/h is 12% cheaper than that", look.GOOD)], 4)
+    kurz, lang = schilder.labels
+    assert lang.sizeHint().width() <= 420 and lang.font().pixelSize() < kurz.font().pixelSize()
+    assert kurz.font().pixelSize() == round(85 * 0.157)
+    schilder.hide()
 
 
 def test_a_ship_needs_a_full_crew() -> None:

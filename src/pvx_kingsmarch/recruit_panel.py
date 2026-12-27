@@ -100,10 +100,13 @@ class RecruitOverlay(QWidget):
         for platz, text, ton in schilder:
             label = QLabel(text, self)
             label.setTextFormat(Qt.TextFormat.RichText)
-            label.setStyleSheet(
-                f"background: #14181d; color: #ffffff; padding: 1px 6px;"
-                f" font-size: {max(9, round(platz.height() * (0.193 if zeilen < 4 else 0.157)))}px;"
-                f" border: 2px solid {look.NOTE_BORDERS[ton]}; border-radius: 3px;")
+            for groesse in range(max(9, round(platz.height() * (0.193 if zeilen < 4 else 0.157))), 8, -1):
+                label.setStyleSheet(
+                    f"background: #14181d; color: #ffffff; padding: 1px 6px;"
+                    f" font-size: {groesse}px;"
+                    f" border: 2px solid {look.NOTE_BORDERS[ton]}; border-radius: 3px;")
+                if label.sizeHint().width() <= platz.width():
+                    break                   # "12% cheape" (Peters Foto, 2026-12-27)
             label.setGeometry(platz.translated(-ganz.topLeft()))
             label.show()
             self.labels.append(label)
@@ -175,7 +178,8 @@ class RecruitPanel(QWidget):
             "The notes disappear with your next click, because the list may change with it.\n"
             "A work-hour is what a rank I worker does in one hour; a higher rank does "
             "1.5, 2.05, 2.72 or 3.5 times as much (poewiki.net). A low price per work-hour "
-            "means a cheap worker. For Shipping and Mapping the rank also lowers the risk.\n"
+            "means a cheap worker. For Shipping and Mapping the rank also lowers the risk; on a "
+            "ship the ranks of the crew add up, so sailors are compared by gold per rank.\n"
             "Workers without work cost nothing, and the amount stays the same however long it takes. "
             "So your own are ranked by what the same work costs with them, and whoever is clearly "
             "dearer than your cheapest is better left idle. A new worker is measured against your "
@@ -410,7 +414,9 @@ class RecruitPanel(QWidget):
 
     def _menge(self, r: Recruit, skill: Skill, preis: float) -> str:
         """Was er schafft und was das kostet. Wo es keine zählbare Menge gibt,
-        steht der Lohn je Arbeitsstunde."""
+        steht der Lohn je Arbeitsstunde, beim Segeln der je Rang."""
+        if skill.job == advice.CREW:
+            return f"{_gold(r.wage / skill.rank)} gold per rank"
         ertrag = self._ertrag(r, skill)
         if ertrag is None:
             return "" if r.own and skill.job in advice.RISK else f"{_gold(preis)} gold per work-hour"
@@ -458,6 +464,8 @@ class RecruitPanel(QWidget):
             return urteil, compared(urteil), look.GOOD if urteil.good else look.PLAIN
         if spart[0] >= 0.5:
             return urteil, f"saves {_gold(spart[0])}/h, but more risk", look.PLAIN
+        if urteil.skill.job == advice.CREW:
+            return urteil, "no better than your crew", look.PLAIN
         return urteil, f"no better than yours at {_gold(spart[1].wage)}/h", look.PLAIN
 
     def _schild(self, r: Recruit) -> tuple[str, str]:
@@ -487,8 +495,13 @@ class RecruitPanel(QWidget):
                       self._menge(r, gemeint.skill, gemeint.price), look.note(ton, text)]
             if weg and self._station:
                 zeilen.append(look.note(look.BAD, "release at Raulf's"))
-            elif ton != look.GOOD and urteil and urteil.skill.job != gemeint.skill.job:
+            elif (ton != look.GOOD and urteil and urteil.skill.job != gemeint.skill.job
+                  and self._einsatz(r, urteil.skill)[1] == look.GOOD):
                 zeilen.append(f"better used for {_name(urteil.skill)}")
+            elif ton == look.WARN and gemeint.skill.job == advice.CREW:
+                platz = advice.place(r, gemeint.skill, self._eigene)
+                zeilen.append("six others are cheaper" if platz.position > advice.CREW_SIZE
+                              else "better hire a replacement")
             return "<br>".join(filter(None, zeilen)), ton
         if angebot := self._angebot(r):
             gemeint, text, ton = angebot
