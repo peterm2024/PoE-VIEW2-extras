@@ -1,0 +1,13 @@
+# Lokales, nie ins Repo
+.claude/
+CLAUDE.local.md
+ToDo.md
+temp/
+.env
+*.token
+
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+dist/

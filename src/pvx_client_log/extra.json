@@ -1,0 +1,8 @@
+{
+  "key": "client_log",
+  "title": "📜 Client log",
+  "description": "📜 Client log — Path of Exile's Client.txt as a table, newest line first, filtered by type, with a search that jumps to the line. Reads only; nothing is stored.",
+  "version": "1.0",
+  "api": "1.0",
+  "page": "https://github.com/peterm2024/PoE-VIEW2-extras"
+}

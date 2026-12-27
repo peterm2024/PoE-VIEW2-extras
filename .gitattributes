@@ -1,0 +1,3 @@
+# Immer LF: tools/build.py soll überall dieselbe Datei bauen, sonst fragt
+# PoE-VIEW2 nach jedem Auschecken neu.
+* text=auto eol=lf
