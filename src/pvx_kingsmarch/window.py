@@ -13,8 +13,8 @@ from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from PySide6.QtCore import (QAbstractTableModel, QByteArray, QModelIndex,
-                            QSortFilterProxyModel, Qt, QTimer)
+from PySide6.QtCore import (QAbstractTableModel, QModelIndex, QSortFilterProxyModel, Qt,
+                            QTimer)
 from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QDialog,
                                QHBoxLayout, QLabel, QMenu, QPushButton, QTableView, QTabWidget,
@@ -41,7 +41,6 @@ _ERKLAERUNG = {
 SORT_ROLE = Qt.ItemDataRole.UserRole
 # Rogs Fenster: 12 x 10 Felder (poewiki.net, "Disenchanting").
 ROG_SLOTS = 120
-_GEOMETRY_KEY = "extras/kingsmarch/geometry"
 _TAB_KEY = "extras/kingsmarch/tab"
 # So oft wird nachgesehen, ob in einer anderen Liga gespielt wird oder die
 # Preise inzwischen da sind. Neu gelesen wird nur dann.
@@ -276,9 +275,7 @@ class DustWindow(QDialog):
         aufbau.addWidget(self.tabs)
 
         self.refresh()
-        wert = api.settings().value(_GEOMETRY_KEY)
-        if isinstance(wert, str) and wert:
-            self.restoreGeometry(QByteArray.fromBase64(wert.encode("ascii")))
+        api.remember_window(self, "extras/kingsmarch")
         self._timer = QTimer(self)
         self._timer.timeout.connect(self.follow)
         self._timer.start(FOLLOW_MS)
@@ -382,6 +379,4 @@ class DustWindow(QDialog):
         self._timer.stop()
         self.recruits.stop()
         api.settings().setValue(_TAB_KEY, self.tabs.currentIndex())
-        api.settings().setValue(_GEOMETRY_KEY,
-                                   bytes(self.saveGeometry().toBase64()).decode("ascii"))
         super().done(result)

@@ -18,6 +18,9 @@ gebaute `.pvx` in dessen Extras-Ordner.
 - **Der Pfad einer Datei, die zu einem Konto gehört, kommt aus
   `api.account_file`**, nie selbst gebaut: Die Dateien ziehen später in
   Ordner je Konto um (PoE-VIEW2 ARCHITEKTUR §4.90).
+- Ein Fenster ruft am Ende seines Aufbaus **`api.remember_window(self,
+  "extras/<key>")`**, sonst merkt es sich Größe und Lage nicht
+  (PoE-VIEW2 ARCHITEKTUR §4.91).
 - Titel und Beschreibung stehen in `extra.json` UND in `EXTRA`; ein Test
   vergleicht sie.
 - Tests ersetzen Bildschirm-Funktionen an `api`, nicht an ihrer Quelle.

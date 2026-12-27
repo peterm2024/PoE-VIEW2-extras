@@ -17,7 +17,8 @@ Je Modul eine eigene Version (`src/pvx_<key>/extra.json`).
   anderen oder einen Knoten (Peter: "Teilweise ist die Beschriftung auch
   überlappend"); gleichnamige Nachbarn teilen sich einen. Lage
   und Linien stammen von poedb.tw, fest im Modul, je Season eine.
-  Abschaltbar unter Settings → Extras.
+  Abschaltbar unter Settings → Extras. Das Fenster merkt sich Größe, Lage
+  und Vollbild.
 
 ## Client log 1.0 - unveröffentlicht
 
@@ -48,6 +49,10 @@ Gegenüber v0.35.0 hat sich geändert:
   andere Ligen bleiben unberührt. Die bisherige gemeinsame Datei wird
   beim ersten Öffnen einmal aufgeteilt und danach unter `backups`
   aufgehoben.
+
+- **Das Fenster merkt sich Größe, Lage, Vollbild und den Trennbalken**
+  (Peter: "Atlas, Delve und Passiv-Tree merken sich die Fensterwerte
+  nicht"). Ein zweiter Klick auf „Delve“ nimmt ihm das Vollbild nicht mehr.
 
 - **Delve-Ring: roter Rahmen trotz vollem Vorrat** (Peter: "kurz einen
   roten Rahmen bekommen, obwohl ich restocked bin"). Bei offenem Inventar

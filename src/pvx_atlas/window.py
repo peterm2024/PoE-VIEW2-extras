@@ -20,7 +20,7 @@ from pvx_atlas import labels, model
 from pvx_atlas.layouts import (KIND_LABELS, LAYOUTS, MAP, SLOT, UNIQUE, ENCOUNTER,
                                            LEAGUE, Layout)
 from poe_view.extras.api import (LONG_SIDE, file_name, format_duration, load_seasons,
-                                 save_widget_image, show_in_taskbar, xp_per_hour_text)
+                                 remember_window, save_widget_image, show_in_taskbar, xp_per_hour_text)
 
 _SKALA = 1.6
 _RAND = 20                      # um alles, Namen eingeschlossen
@@ -368,6 +368,7 @@ class AtlasWindow(QDialog):
         aufbau.addWidget(hinweis)
         self.refresh()
         self.resize(1300, 860)
+        remember_window(self, "extras/atlas")
 
     def refresh(self) -> None:
         """Neu laden; die gewählte Liga bleibt."""

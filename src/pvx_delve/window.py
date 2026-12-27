@@ -37,8 +37,8 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
 
 from poe_view.extras.api import (BAD_COLOR, GOOD_COLOR, LEFT_OF_ONE, UNKNOWN_LEAGUE, GlobalHotkey,
                                   KeyDialog, blend, file_name, format_duration,
-                                  game_is_foreground, key_label, save_widget_image, short_number,
-                                  show_in_taskbar)
+                                  game_is_foreground, key_label, remember_window, save_widget_image,
+                                  short_number, show_in_taskbar)
 from pvx_delve import trips as dl
 from pvx_delve.bosses import AZURITE, BOSS, CITY, FOSSILS, boss_of, node_kinds
 from pvx_delve.depth import base_cost, best_range, depth_range, monster_level, shares
@@ -1086,6 +1086,7 @@ class DelveWindow(QDialog):
         self.resize(900, 600)
         if self.minimap is not None:
             self.resize(max(900, self._ohne_karte()) + self._karte_breite(), 600)
+        remember_window(self, "extras/delve", teiler)
 
     # --- Vom Bildschirm lesen (§ocr) ------------------------------- #
 

@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QMessageBox
 from shiboken6 import isValid
@@ -32,7 +33,8 @@ def open_window(context: ExtraContext) -> None:
             "including every trip you made before.")
         return
     if _alive() and _window.isVisible():
-        _window.showNormal()
+        # Nur aus dem Minimieren holen: ``showNormal`` nähme auch das Vollbild.
+        _window.setWindowState(_window.windowState() & ~Qt.WindowState.WindowMinimized)
         _window.raise_()
         _window.activateWindow()
         return

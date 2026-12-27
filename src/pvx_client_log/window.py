@@ -19,7 +19,7 @@ from __future__ import annotations
 from collections import Counter
 from pathlib import Path
 
-from PySide6.QtCore import QAbstractTableModel, QByteArray, QModelIndex, Qt, QTimer
+from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, QTimer
 from PySide6.QtGui import QBrush, QColor, QFont, QKeySequence, QPalette, QShortcut
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QDialog, QHBoxLayout, QLabel,
                                QLineEdit, QTableView, QVBoxLayout, QWidget)
@@ -31,7 +31,6 @@ COLUMNS = ("Time", "Type", "Text")
 _TIME_COL, _KIND_COL, _TEXT_COL = range(3)
 
 _HIDDEN_KEY = "extras/client_log/hidden_kinds"
-_GEOMETRY_KEY = "extras/client_log/geometry"
 # Wie der Zonen-Beobachter: alle zwei Sekunden nachsehen, ob PoE etwas
 # angehängt hat — ein stat() und nur die neuen Bytes.
 POLL_MS = 2000
@@ -208,7 +207,7 @@ class ClientLogWindow(QDialog):
         aufbau.addLayout(kaestchen)
         aufbau.addWidget(self.view, 1)
 
-        self._restore_geometry()
+        api.remember_window(self, "extras/client_log")
         self.poll()
         self._timer = QTimer(self)
         self._timer.timeout.connect(self.poll)
@@ -297,14 +296,7 @@ class ClientLogWindow(QDialog):
 
     # --- Fenster --------------------------------------------------------- #
 
-    def _restore_geometry(self) -> None:
-        wert = api.settings().value(_GEOMETRY_KEY)
-        if isinstance(wert, str) and wert:
-            self.restoreGeometry(QByteArray.fromBase64(wert.encode("ascii")))
-
     def done(self, result: int) -> None:
-        """Schließen: nicht mehr nachlesen, Fenster merken."""
+        """Schließen: nicht mehr nachlesen."""
         self._timer.stop()
-        api.settings().setValue(_GEOMETRY_KEY,
-                                   bytes(self.saveGeometry().toBase64()).decode("ascii"))
         super().done(result)
