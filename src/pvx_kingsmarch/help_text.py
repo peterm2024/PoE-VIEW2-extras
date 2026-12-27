@@ -29,10 +29,13 @@ sooner, and idle workers cost nothing. So your own are put in order: <i>use
 first</i> is whoever does the same work for the least gold, and from the
 difference set under <i>Leave idle if another is</i> on, the note says
 <i>leave idle</i>. If they are needed in another of their jobs, that job is
-named instead. On a ship and on a map the ranks of everyone who goes add up,
+named instead. The key also works for the crew list in the <b>harbour</b>. On a ship and on a map the ranks of everyone who goes add up,
 so sailors and mappers are compared by <i>gold per rank</i>: the six cheapest belong there, and
 whoever costs twice as much per rank as your cheapest is <i>too costly</i>,
-whatever their rank. <b>🚪 Release: too costly</b> means that for <i>every</i> job
+whatever their rank. You need not take all six: add sailors in the order of the
+notes until the game's risk bar suits you. Everyone aboard costs their wage for
+the whole voyage, and the game says that risk does not change the chance of
+losing crew. The game also lets you take workers with <i>no rank in Shipping</i>. <b>🚪 Release: too costly</b> means that for <i>every</i> job
 of theirs another of your own is that much cheaper; for Shipping and Mapping it
 takes a full crew of six, one of them with at least their rank. Releasing cannot be undone, so the note only appears once
 as many workers are read as Kingsmarch says you have. The notes stay
@@ -64,6 +67,11 @@ several times: every trip is added until you confirm. Take one ship after the
 other, or their rewards mix. For this
 PoE-VIEW2 has to be running and logged in, with the Client.txt set; otherwise
 <i>Add</i> lets you pick the kinds by hand.</p>
+<p>Every port wants certain goods and pays a bonus on them. Point at a port in the
+harbour and press the same key as for the workers: PoE-VIEW2 reads what it
+wants, writes below it what you have found out about these goods, and marks
+them with <b>⭐</b> and the bonus in the orders and on the map. It cannot see when
+the game changes the wishes, so the time of reading is given with them.</p>
 <p>The map below shows what you have found out. <b>?</b> is unknown, <b>❔</b>
 was seen once, <b>✅</b> at least twice. <b>⚠</b> means the last two voyages
 brought something else than before, perhaps because a patch changed it. The

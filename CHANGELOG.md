@@ -165,6 +165,11 @@ Gegenüber v0.35.0 hat sich geändert:
   Besuch (kurz `/hideout` und `/kingsmarch` genügt, bei viel Beute mehrmals),
   eingetippt wird nichts. Dazu Titel vom Landlubber aufwärts und
   neue Kapitel, bei denen das alte in der Datei bleibt.
+- **Kingsmarch: Harbour und Wünsche der Häfen** (Peter: "im Harbour sollten
+  wir die Info-Anzeige auch aktivieren", "die Boni der einzelnen Häfen beim
+  Mouse-Over erfassen"). Die Taste liest auch die Liste der Crew im Harbour. Steht
+  die Maus auf einem Hafen, liest sie dessen Wünsche samt Bonus; sie stehen
+  dann mit ⭐ an den Aufträgen und in der Karte.
 - **Kingsmarch: eine Liga-Auswahl für alle Reiter**, dazu Kacheln,
   Farben und Symbole: Grün ✅ anheuern oder arbeiten lassen, Gelb 💤 stehen
   lassen, Rot 🚪 entlassen, im Fenster wie auf den Schildern.

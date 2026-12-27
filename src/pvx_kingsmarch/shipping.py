@@ -151,11 +151,14 @@ def at_sea(fahrten: list[Voyage], liga: str | None = None) -> list[Voyage]:
     return [f for f in fahrten if f.state == AT_SEA and liga in (None, f.league)]
 
 
-def orders(fahrten: list[Voyage], runde: int = 0, stehen: list[Order] | None = None) -> list[Order]:
+def orders(fahrten: list[Voyage], runde: int = 0, stehen: list[Order] | None = None,
+           boni: dict[tuple[str, str], int] | None = None) -> list[Order]:
     """Die nächsten Aufträge, jeder für einen anderen Hafen und, solange es
     geht, für andere Waren: Was im Lager liegt, weiß das Programm nicht.
     ``runde`` zählt "andere Aufträge" hoch. ``stehen`` sind die gezeigten: Wer
-    einen annimmt, behält die beiden übrigen."""
+    einen annimmt, behält die beiden übrigen. ``boni``: (Ware, Hafen) → Prozent;
+    unter gleich guten Fragen gewinnt die, die mehr einbringt."""
+    boni = boni or {}
     wissen = knowledge(fahrten)
     unterwegs = {(w, f.port) for f in at_sea(fahrten) for w in f.cargo}
     felder = [(wissen.status(w, h), w, h) for w in GOODS for h in PORTS
@@ -172,7 +175,8 @@ def orders(fahrten: list[Voyage], runde: int = 0, stehen: list[Order] | None = N
         stand, ware, hafen = min(felder, key=lambda f: (
             f[2] in haefen, f[1] in waren,
             # Frucht und Metall im Wechsel, damit für jeden etwas dabei ist.
-            bool(gewaehlt) and (f[1] in CROPS) == (gewaehlt[-1].cargo[0] in CROPS), f[0]))
+            bool(gewaehlt) and (f[1] in CROPS) == (gewaehlt[-1].cargo[0] in CROPS), f[0],
+            -boni.get(f[1:], 0)))
         felder.remove((stand, ware, hafen))
         haefen.add(hafen)
         waren.add(ware)

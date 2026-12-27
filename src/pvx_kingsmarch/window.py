@@ -319,6 +319,7 @@ class DustWindow(QDialog):
             self.league_combo.setCurrentIndex(0)            # zeigt alles neu
         else:
             self.crew.refresh()
+            self.shipping.refresh()
 
     def follow(self) -> None:
         """Mit Konto und gespielter Liga mitgehen, solange keine andere gewählt

@@ -916,8 +916,10 @@ Zeilen umgerechnet bleiben einzelne Zahlen leer, falsch war keine.
 Leuchten verändert den Umriss, und die Vorlagen kannten von den hohen Rängen
 nur Hammer IV. Bis 0,20 weicht ein Symbol von den Vorlagen aus anderen Rängen
 ab, erlaubt waren 0,12, jetzt sind es 0,25. Verwechselt wird auch so keins:
-Der nächste falsche Beruf liegt mindestens 0,09 dahinter. Nur im hellsten
-Farbkanal zu messen, brachte nichts.
+Auf 64 Bildern, je dreimal in verschiedenen Auflösungen, lag der falsche nie
+vorn. Am knappsten ist es zwischen Spitzhacke und Hammer; eine Spitzhacke IV
+blieb ungelesen, weil 0,0003 zum verlangten Vorsprung von 0,05 fehlten. Er
+beträgt jetzt 0,02. Nur im hellsten Farbkanal zu messen, brachte nichts.
 
 **Rang V verrät der Ring, nicht die Zahl.** Ein Schiff V wurde als IV gelesen:
 Das "V" steht je Beruf an einer anderen Stelle, und der Schiffsrumpf daneben
@@ -960,6 +962,15 @@ steht dabei, was sie besser können.
 Die Schilder stehen neben dem Fenster, in den Karten ist kein Platz. An zehn
 Bildern in 2560×1440 (61 Karten) stimmt alles, ebenso an zehn, die das
 Programm beim ersten Versuch im Spiel selbst aufgehoben hat.
+
+**Im Harbour** (Peter, 2026-12-27: "Und im Harbour sollten wir die Info-Anzeige
+auch aktivieren") zeigt das Spiel dieselben Karten, 584 Pixel weiter links und 42
+höher, vier statt sechs auf einmal; von der fünften ist nur der Kopf zu sehen, sie
+bleibt weg. Gesucht wird dort erst, wenn kein Workers-Fenster da ist, der Beruf
+ist immer Shipping. Wer schon an Bord ist, steht links in der Karte des
+Schiffs und wird nicht gelesen. Wer nicht segeln kann, bekommt "no rank in
+Shipping" statt "cannot do": Peter hat eine Farmerin an Bord geschickt, das Spiel
+lässt es zu.
 
 **Was es bringt** (`output.py`; Peter, 2026-12-27: "ob sich das rentiert mit
 diesem Arbeiter oder ob der Arbeiter lieber idlen soll"). Der gemeinsame
@@ -1179,3 +1190,45 @@ erprobt**, vor allem nicht, wie schnell der neue Stand kommt.
 **Das Logbuch** gilt über Ligen hinweg, für Ruthless ein eigenes. "New
 chapter" leert die Karte, nicht die Datei (Regel: verworfen wird nur von Hand);
 Schiffe auf See kommen mit. Ist die Datei unlesbar, wird nie geschrieben.
+
+## 4.97 Was ein Hafen sich wünscht (`ports.py`)
+
+Peter, 2026-12-27: "Und auch die Boni der einzelnen Häfen beim Mouse-Over
+erfassen". Steht die Maus im Harbour auf einem Hafen, nennt das Spiel bis zu
+drei Waren, die gelieferte und die gewünschte Menge und den Bonus. Dieselbe
+Taste wie für die Arbeiter liest das: ein Druck, ein Bild. Liegt das Fenster
+über der Liste der Crew, gewinnt es, denn dorthin zeigt die Maus.
+
+**Wörter von Windows, Zahlen selbst.** Das Fenster steht je Hafen woanders,
+ein fester Kasten reicht also nicht; Ausgangspunkt ist das Wort "Favoured".
+Windows' Texterkennung liest die Namen auch von Waren, zu denen es noch kein
+Bild gibt, macht aber aus "+80%" ein "+800/6". Zahlen liest deshalb der
+Ziffernvergleich, mit fünf Helligkeitsschwellen im roten Farbkanal: Dort ist
+das Grün des Bonus so dunkel wie das Schwarz. Mindestens zwei müssen etwas
+gelesen haben, und keine darf widersprechen. Fehlt auf dem ganzen Bild ein Wort,
+wird der Ausschnitt noch einmal gelesen. Ohne die Texterkennung geht es nicht,
+dann bleibt es bei der Liste.
+
+An Peters sechs Bildern in 2560×1440 stimmen alle 54 Felder. Auf andere
+Auflösungen umgerechnet bleiben Felder leer (bei 1080 Zeilen 23), falsch war
+keins. **Alle gelieferten Mengen waren noch 0.** Wie das Spiel Platz für eine
+größere Zahl schafft, ist nicht bekannt; was bis an den Rand des Feldes
+reicht, gilt als abgeschnitten, und ein Bonus ohne Prozentzeichen gilt nicht.
+Unvollständige Bilder hebt das Programm auf (`delve-unread`, Vorsilbe `port`).
+
+**Gemerkt** wird je Konto, Liga und Hafen der letzte Stand
+(`kingsmarch-ports-<Konto>.json`). Die Wünsche lassen sich im Spiel neu
+würfeln, deshalb steht überall dabei, wann gelesen wurde.
+
+**Gezeigt** wird er am Auftrag, in der Karte und auf dem Schild unter dem
+Fenster, dort zusammen mit dem, was der Spieler selbst schon herausgefunden
+hat. Unter gleich guten Forschungsfragen gewinnt die mit dem höheren Bonus;
+mehr wiegt er nicht, die Aufträge sollen die Karte füllen (§4.94).
+
+**Das Risiko einer Fahrt** wird noch nicht gelesen, ist aber lesbar: Der
+Balken neben jedem Schiff ist bei 1440 Zeilen 286 Pixel hoch und füllt sich von
+unten rot. An Peters Bild sind es 100 Pixel, der Tooltip des Spiels nennt dazu
+35 %. Laut diesem Tooltip ändert das Risiko nichts daran, ob Crew verloren geht oder
+das Schiff gekapert wird. Dieselbe Ladung (Wert 6.064) hatte mit einem
+Seemann IV 0 %, mit einer Farmerin ohne Shipping 35 %. Es müssen also nicht
+alle mit: Jeder kostet die ganze Fahrt lang Lohn.

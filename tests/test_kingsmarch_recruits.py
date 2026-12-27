@@ -8,6 +8,8 @@ der Weg vom Bild zum Ergebnis, nicht, ob die Vorlagen dem Spiel gleichen
 
 from __future__ import annotations
 
+from datetime import datetime
+
 import pytest
 from PySide6.QtCore import QPointF, QRect, Qt
 from PySide6.QtGui import QColor, QImage, QPainter, QPen
@@ -16,6 +18,7 @@ from poe_view import config, extras
 import pvx_kingsmarch as kingsmarch
 from pvx_kingsmarch import look
 from pvx_kingsmarch import output as out
+from pvx_kingsmarch import ports
 from pvx_kingsmarch import recruit_log as rl
 from pvx_kingsmarch import recruit_panel as rp
 from pvx_kingsmarch import recruits as r
@@ -86,14 +89,14 @@ def _bild(zeilen, links: int = LINKS, breite: int = 2560, eigene=()) -> QImage:
     return bild
 
 
-def _symbol(maler, x: int, y: int, job: str, rang: int) -> None:
+def _symbol(maler, x: int, y: int, job: str, rang: int, muster=None) -> None:
     """Rang V bekommt den Ring und absichtlich die Zahl von IV: So las sich
     am Schiff der Rumpf neben dem "V"."""
     if rang == 5:
         maler.setPen(QPen(QColor(230, 170, 40), 5))
         maler.drawEllipse(QPointF(x + 19.3, y + 60), 15.5, 15.5)
     felder = [(i, j) for j in range(12) for i in range(12) if not (i >= 7 and j >= 6)]
-    for (i, j), wert in zip(felder, JOB_PATTERNS[job]):
+    for (i, j), wert in zip(felder, muster or JOB_PATTERNS[job]):
         for k in range(int(wert)):                              # so viele der neun Pixel
             maler.fillRect(x + 1 + 3 * i + k % 3, y + 42 + 3 * j + k // 3, 1, 1, _grau(TINTE))
     for k, wert in enumerate(RANK_PATTERNS[min(rang, 4)]):
@@ -220,6 +223,30 @@ def test_a_glow_around_the_symbol_does_not_hide_the_job() -> None:
     assert r.read_recruits(bild).recruits[0].skills == (Skill("Farming", 4),)
 
 
+def test_a_pickaxe_that_looks_a_bit_like_a_hammer_is_still_read() -> None:
+    """Gobalts Spitzhacke lag 0,0497 vor dem Hammer, verlangt waren 0,05
+    (Peters Bild, 2026-12-27)."""
+    spitzhacke, hammer = JOB_PATTERNS["Mining"], JOB_PATTERNS["Smelting"]
+
+    def gelesen(felder: int) -> tuple[float, str, str]:
+        """Eine Spitzhacke, deren erste Felder die des Hammers sind."""
+        bild = QImage(200, 200, QImage.Format.Format_RGB32)
+        bild.fill(_grau(PAPIER))
+        maler = QPainter(bild)
+        _symbol(maler, 50, 50, "", 4, hammer[:felder] + spitzhacke[felder:])
+        maler.end()
+        g = r._Grau(bild)
+        (erster, job), (zweiter, _job2), *_rest = r.job_distances(g, 50, 50)
+        return zweiter - erster, job, r.skill_at(g, 50, 50).job
+
+    alle = [gelesen(felder) for felder in range(len(hammer) + 1)]
+    knapp = [(job, urteil) for abstand, job, urteil in alle if 0.024 <= abstand < 0.05]
+    assert knapp and all(job == urteil for job, urteil in knapp)
+    # Fast genau dazwischen bleibt es offen.
+    offen = [urteil for abstand, _job, urteil in alle if abstand < 0.02]
+    assert offen and set(offen) == {""}
+
+
 # --- Das Workers-Fenster einer Station ---------------------------------------- #
 
 FREI = [
@@ -240,17 +267,19 @@ def _raster(maler, muster: str, spalten: int, x: int, y: int, farbe: int = TINTE
 
 
 def _fenster(titel: str, frei=(), hier=(), versatz: int = 0, vorrat=(), erz: int | None = None,
-             namen=()) -> QImage:
+             namen=(), hafen: bool = False) -> QImage:
     """``titel``: Beruf der Station; was es nicht gibt, wird ein fremdes Wort.
     ``erz``: das im Titel. ``vorrat``: je Erz die Menge, am linken Rand der
     Karte; mit ``namen`` (das Auswahlfeld je Karte) in der Stadt, wo hinter dem
-    Fenster nur die erste Ziffer hervorschaut."""
+    Fenster nur die erste Ziffer hervorschaut. ``hafen``: die Liste im Harbour."""
     bild = QImage(2560, 1440, QImage.Format.Format_RGB32)
     bild.fill(_grau(30))
     maler = QPainter(bild)
-    maler.fillRect(860, 230, 840, 940, _grau(PAPIER))
+    dx, dy = (-584, -42) if hafen else (0, 0)
+    maler.fillRect(*((700, 200, 410, 730) if hafen else (860, 230, 840, 940)), _grau(PAPIER))
     muster = STATION_PATTERNS.get(titel) or STATION_PATTERNS["Disenchanting"][::-1]
-    _raster(maler, muster, len(muster) // 9, 1000, 247)
+    if not hafen:
+        _raster(maler, muster, len(muster) // 9, 1000, 247)
     if erz is not None:
         _raster(maler, ORE_TITLE_PATTERNS[erz], 14, 1000 + {"Smelting": 67, "Mining": 54}[titel], 247)
     if vorrat and namen:
@@ -269,8 +298,9 @@ def _fenster(titel: str, frei=(), hier=(), versatz: int = 0, vorrat=(), erz: int
         _raster(maler, ORE_NAME_PATTERNS[name] if name in ORE_NAME_PATTERNS
                 else ORE_NAME_PATTERNS[0][::-1], 14, 946, y + 48, 230)
     for strich, mitte, karten in ((1470, 63.0, frei), (1054, 62.3, hier)):
+        strich += dx
         for zeile, (skills, lohn) in enumerate(karten):
-            y = 349 + round(zeile * 136.75)
+            y = 349 + dy + round(zeile * 136.75)
             maler.fillRect(strich, y + 2, 1, 38, _grau(70))
             for i, (job, rang) in enumerate(skills):
                 x = strich + mitte + (i - (len(skills) - 1) / 2) * 37.3
@@ -353,6 +383,20 @@ def test_a_ship_has_a_name_of_its_own() -> None:
     assert w.read_workers(_fenster("Seavalour", FREI)).job == "Shipping"
     assert w.read_workers(_fenster("Seavalour", FREI[3:])).job == ""        # niemand fährt zur See
     assert w.read_workers(_fenster("Seavalour", FREI, FREI[3:])).job == ""
+
+
+def test_the_crew_list_in_the_harbour_is_read_too() -> None:
+    """Peter, 2026-12-27: "im Harbour sollten wir die Info-Anzeige auch
+    aktivieren"."""
+    fenster = w.read_workers(_fenster("", FREI, hafen=True))
+    assert (fenster.job, fenster.harbour, fenster.ores) == ("Shipping", True, ())
+    assert fenster.recruits == _eigene(FREI, False)
+    # Von der fünften Karte ist nur der Kopf zu sehen, sie zählt nicht.
+    assert len(w.read_workers(_fenster("", [*FREI, FREI[0]], hafen=True)).recruits) == 4
+    karte, schild = fenster.row_rect(fenster.recruits[1]), fenster.label_rect(fenster.recruits[1])
+    assert (karte.left(), karte.top()) == (725, 444)            # gemessen an Peters Bild
+    assert 1117 < schild.left() and karte.top() < schild.top() and schild.bottom() < karte.bottom()
+    assert w.read_workers(_fenster("Shipping", FREI)).harbour is False
 
 
 def test_the_notes_stand_beside_the_workers_window() -> None:
@@ -474,7 +518,8 @@ class _Taste:
 @pytest.fixture
 def welt(qapp, monkeypatch):
     """Gebiet, Vordergrund, Maus und Bild von Hand."""
-    stand = {"area": rp.AREA_ID, "vorn": True, "maus": False, "bild": _bild(ZEILEN)}
+    stand = {"area": rp.AREA_ID, "vorn": True, "maus": False, "bild": _bild(ZEILEN), "hafen": None}
+    monkeypatch.setattr(rp.ports, "read_port", lambda bild: stand["hafen"])
     _Taste.belegt, _Taste.fremd = [], ""
     monkeypatch.setattr(rp, "GlobalHotkey", _Taste)
     monkeypatch.setattr(api, "game_is_foreground", lambda: stand["vorn"])
@@ -542,12 +587,12 @@ def test_at_a_station_green_marks_who_belongs_there(panel, welt) -> None:
         assert rat in passt.text() and DASH_OK in passt.styleSheet()
         assert "better used" not in passt.text()
     assert "461 Bismuth/h, 1,260 gold/1k" in arjan.text()
-    assert "366/h<br>cannot do Smelting<br>best used for Mining V" in adam.text()
-    assert "cannot do Smelting" in barnaby.text()
+    assert "366/h<br>no rank in Smelting<br>best used for Mining V" in adam.text()
+    assert "no rank in Smelting" in barnaby.text()
     assert rl.load() == []                              # die eigenen werden nicht gemerkt
     welt["bild"] = _bild(ZEILEN)                        # danach wieder bei Raulf
     panel.read_now()
-    assert "cannot do" not in panel.overlay.labels[1].text()
+    assert "no rank in" not in panel.overlay.labels[1].text()
 
 
 def test_who_costs_more_than_they_bring_should_idle(panel, welt) -> None:
@@ -591,6 +636,36 @@ def test_an_unknown_ore_shows_no_made_up_amount(panel, welt) -> None:
     assert "about 23,000 value/h" in panel.overlay.labels[0].text()
     [bild] = text_recognition.unread_dir().glob("*.png")       # daraus kommt die nächste Vorlage
     assert QImage(str(bild)).height() > 122 + 137 + 110
+
+
+def test_in_the_harbour_everyone_may_sail_but_not_everyone_lowers_the_risk(panel, welt) -> None:
+    """Peter, 2026-12-27: "dass man auch fachfremd Schiffe besetzen kann"."""
+    welt["bild"] = _fenster("", FREI, hafen=True)
+    panel.read_now()
+    assert "4 workers read for Shipping" in panel.status.text()
+    texte = [label.text() for label in panel.overlay.labels]
+    assert "<b>Shipping V</b> · 957/h<br>191 gold per rank" in texte[0]
+    assert "no rank in Shipping<br>best used for Farming IV" in texte[3]
+
+
+def test_a_port_under_the_mouse_is_read_instead_of_the_list(panel, welt) -> None:
+    port = ports.Port("Pondium", (ports.Wish("Corn", 0, 70000, 80), ports.Wish("Orgourd", 5, 24000, None)),
+                      datetime(2026, 12, 27, 22, 55))
+    welt["hafen"] = ports.Found(port, False, QRect(10, 10, 465, 372), QRect(10, 390, 465, 92))
+    for bild in (_fenster("", FREI, hafen=True), QImage(2560, 1440, QImage.Format.Format_RGB32)):
+        welt["bild"] = bild
+        panel.read_now()
+        assert "Pondium: 2 favoured resources read, not completely" in panel.status.text()
+        [schild] = panel.overlay.labels
+        assert schild.text() == ("<b>Corn</b> +80%: not sent yet<br>"
+                                 "<b>Orgourd</b> +?: not sent yet")
+    assert ports.load("", "Covens") == {"Pondium": port} and panel.recruits == ()
+    bilder = sorted(text_recognition.unread_dir().glob("port-*.png"))
+    assert len(bilder) == 2 and QImage(str(bilder[0])).width() == 465
+    # Bei Raulf und auf der Karte kann keiner offen sein.
+    welt["bild"] = _bild(ZEILEN)
+    panel.read_now()
+    assert "3 workers read" in panel.status.text()
 
 
 def test_a_click_takes_the_labels_away(panel, welt) -> None:

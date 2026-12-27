@@ -12,6 +12,10 @@ sagt das erste Wort des Titels. Schiffe haben Eigennamen, davon ist nur
 an erster Stelle der Liste jemand mit Shipping steht (das Spiel sortiert die
 passenden Berufe nach oben).
 
+Im Harbour heißt dasselbe Fenster "Available Workers" und hat nur eine Liste
+mit vier ganzen Karten; wer an Bord ist, steht links beim Schiff. Peter,
+2026-12-27: "im Harbour sollten wir die Info-Anzeige auch aktivieren".
+
 Alle Maße bei 1440 Bildzeilen, das Fenster sitzt in der Mitte des Bilds.
 Gemessen an sieben Bildern (2560x1440, 41 Karten): alles richtig.
 """
@@ -37,6 +41,11 @@ MAX_CARDS = 6                   # so viele zeigt jede Liste auf einmal
 _STRICHE = ((False, 191), (True, -225))
 _KARTE = (-162, 326, 122)       # linker Rand, Breite, Höhe
 _KARTE_0, _KARTE_ABSTAND = 349, 136.75
+# Im Harbour: so weit links von der Bildmitte läge die Mitte des Fensters,
+# erste Karte, Zahl der Karten. Pixelgenau an zwei Bildern (2026-12-27). Von der
+# fünften Karte sind nur Name und Symbole zu sehen, kein Lohn.
+_HAFEN_MITTE, _HAFEN_KARTE_0, _HAFEN_KARTEN = -584, 307, 4
+_HAFEN_GESAMT = (136, 263)      # x von dort, y
 # Linke Kante eines einzelnen Symbols, in der linken Liste etwas weiter links
 # (Peter, 2026-12-27: Dort blieb jeder Rang III ungelesen).
 _SYMBOLE_MITTE = {False: 63.0, True: 62.3}
@@ -55,7 +64,7 @@ _SCHILD_RECHTS, _SCHILD_LINKS = 242, -444
 _VORRAT_X = {"Smelting": 100, "Mining": 222}
 _VORRAT_KARTE, _VORRAT_STADT = (639, 673, 707, 741, 774), (647, 700, 753, 806, 859)
 _ERZ_AB = {"Smelting": 67, "Mining": 54}        # zweites Wort des Titels
-_GESAMT = (140, 292, 110, 28)   # von der Bildmitte: x; y, Breite, Höhe
+_GESAMT, _GESAMT_FELD = (140, 292), (110, 28)       # von der Bildmitte: x; y
 _TITEL = (-315, -110, 247, 27)  # von der Bildmitte: x von, x bis; y, Höhe
 # So viele Felder zu 3 Pixeln reicht das erste Wort; hinter "Mining" beginnt
 # schon das Erz. Dasselbe Wort weicht umgerechnet bis 0,19 ab, jedes andere
@@ -74,12 +83,14 @@ class Workers(NamedTuple):
     # (``output.ORES``); leer, wenn es hier keins gibt.
     ores: tuple[int, ...] = ()
     total: int | None = None    # eigene Arbeiter insgesamt ("18/90")
+    top: int = _KARTE_0         # hier beginnt die erste Karte
+    harbour: bool = False       # die Liste im Harbour
 
     def _rechteck(self, recruit: Recruit, x: int, y: int, breite: int, hoehe: int) -> QRect:
         f = self.scale
         x += dict(_STRICHE)[recruit.assigned]
         return QRect(round(self.middle + x * f),
-                     round((_KARTE_0 + recruit.row * _KARTE_ABSTAND + y) * f),
+                     round((self.top + recruit.row * _KARTE_ABSTAND + y) * f),
                      round(breite * f), round(hoehe * f))
 
     def row_rect(self, recruit: Recruit) -> QRect:
@@ -237,16 +248,12 @@ def _strich(g: r._Grau, x: int, y: int) -> bool:
     return r._dunkel(g, x, range(y + 5, y + 35, 3)) >= 8
 
 
-def read_workers(bild: QImage) -> Workers | None:
-    """Beide Listen des offenen Workers-Fensters; ``None``, wenn keins da ist."""
-    faktor = bild.height() / r.HEIGHT
-    if bild.height() != r.HEIGHT:
-        bild = bild.scaledToHeight(r.HEIGHT, Qt.TransformationMode.SmoothTransformation)
-    g = r._Grau(bild)
-    mitte, liste = bild.width() // 2, []
-    for hier, abstand in _STRICHE:
-        for zeile in range(MAX_CARDS):
-            oben = _KARTE_0 + round(zeile * _KARTE_ABSTAND)
+def _karten(g: r._Grau, mitte: int, oben_0: int, zeilen: int,
+            listen: tuple[tuple[bool, int], ...]) -> list[Recruit]:
+    liste = []
+    for hier, abstand in listen:
+        for zeile in range(zeilen):
+            oben = oben_0 + round(zeile * _KARTE_ABSTAND)
             strich = mitte + abstand - 1
             if not any(_strich(g, strich + dx, oben) for dx in (0, 1, -1, 2)):
                 break
@@ -254,9 +261,26 @@ def read_workers(bild: QImage) -> Workers | None:
             liste.append(Recruit(zeile, _symbole(g, strich, oben - 40, hier), None,
                                  r._zahl(g, strich + x, oben + y, breite, hoehe, True),
                                  own=True, assigned=hier))
-    if not any(s.job for w in liste for s in w.skills):
-        return None
-    station = _station(g, mitte, liste)
-    return Workers(station, mitte * faktor, faktor, tuple(liste),
-                   _erze(g, mitte, station, liste) if station in _ERZ_AB else (),
-                   r._zahl(g, mitte + _GESAMT[0], *_GESAMT[1:], True))
+    return liste
+
+
+def read_workers(bild: QImage) -> Workers | None:
+    """Die Listen des offenen Workers-Fensters, auch im Harbour; ``None``,
+    wenn keins da ist."""
+    faktor = bild.height() / r.HEIGHT
+    if bild.height() != r.HEIGHT:
+        bild = bild.scaledToHeight(r.HEIGHT, Qt.TransformationMode.SmoothTransformation)
+    g, mitte = r._Grau(bild), bild.width() // 2
+    liste = _karten(g, mitte, _KARTE_0, MAX_CARDS, _STRICHE)
+    if any(s.job for w in liste for s in w.skills):
+        station = _station(g, mitte, liste)
+        return Workers(station, mitte * faktor, faktor, tuple(liste),
+                       _erze(g, mitte, station, liste) if station in _ERZ_AB else (),
+                       r._zahl(g, mitte + _GESAMT[0], _GESAMT[1], *_GESAMT_FELD, True))
+    mitte += _HAFEN_MITTE
+    liste = _karten(g, mitte, _HAFEN_KARTE_0, _HAFEN_KARTEN, _STRICHE[:1])
+    if any(s.job for w in liste for s in w.skills):
+        return Workers("Shipping", mitte * faktor, faktor, tuple(liste), (),
+                       r._zahl(g, mitte + _HAFEN_GESAMT[0], _HAFEN_GESAMT[1], *_GESAMT_FELD, True),
+                       _HAFEN_KARTE_0, True)
+    return None

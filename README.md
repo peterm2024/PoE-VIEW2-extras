@@ -155,13 +155,15 @@ workers beside it, and writes
 next to each worker what they are best used for and what the same amount
 of work costs with them, a higher rank counted as more work. Choose a
 minimum rank per job, or that you do not need it. In the *Workers* window
-of a station the same key marks in green who belongs there. Each note
+of a station and in the crew list of the harbour the same key marks in green
+who belongs there. Each note
 repeats the wage it read and, for miners, smelters and farmers, says how
 much they make per hour and what 1,000 bars, ore or crops cost in wages.
 Workers without work cost nothing, so your own get an order per job: who
 does the same work for the least gold comes first, and whoever is clearly
 dearer should stay idle (💤). On a ship and on a map the ranks of
-everyone who goes add up, so sailors and mappers are compared by gold per rank. Whoever could be replaced by a cheaper one of
+everyone who goes add up, so sailors and mappers are compared by gold per rank;
+add them in that order until the game's risk bar suits you. Whoever could be replaced by a cheaper one of
 yours in every job they have is marked 🚪 *release: too costly*, once all
 your workers have been read. For a new worker it says how much gold they save
 against your cheapest and after how many hours of work the cost of hiring
@@ -196,7 +198,15 @@ from the ship. If it is more than you can carry, go several times, every trip
 is added until you confirm. Take one ship after the other, or their rewards
 mix. One voyage makes a field suspected, a
 second one certain. Ordinary shipments count too, and *I need* looks up the
-way to anything you have already found. This is new and has not been tried in
+way to anything you have already found.
+
+Ports pay a bonus on goods they want. Point at a port in the harbour and press
+the key from the *Recruits* tab: PoE-VIEW2 reads what it wants, and the orders and the map
+mark it with ⭐ and the bonus. The words are read by the text recognition built
+into Windows, on your computer; so far this has been tried on pictures at
+2560×1440 only.
+
+This is new and has not been tried in
 the game yet.
 
 It needs PoE-VIEW2 running and logged in, with the Client.txt set. What you

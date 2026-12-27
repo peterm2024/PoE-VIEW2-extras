@@ -13,7 +13,7 @@ import pytest
 from PySide6.QtWidgets import QLabel, QMessageBox, QPushButton
 
 from poe_view.extras.api import Item, ItemPlace, ItemsUpdate, ZoneChange
-from pvx_kingsmarch import live, shipping, shipping_log
+from pvx_kingsmarch import live, ports, shipping, shipping_log
 from pvx_kingsmarch import shipping_panel as sp
 from pvx_kingsmarch import visit as v
 from pvx_kingsmarch.shipping import (AT_SEA, BACK, CONFIRMED, CROPS, GOODS, LOST, METALS, PORTS,
@@ -389,6 +389,26 @@ def _knoepfe(panel, text: str) -> list[QPushButton]:
 
 def _texte(panel) -> str:
     return " ".join(k.text() for k in panel.findChildren(QLabel) if _zu_sehen(k, panel))
+
+
+def test_what_a_port_wants_stands_at_the_order_and_on_the_map(panel) -> None:
+    """Peter, 2026-12-27: "die Boni der einzelnen Häfen beim Mouse-Over"."""
+    ware, hafen = CROPS[-1], PORTS[-1]
+    assert "⭐" not in _texte(panel) and "press the key" in panel.map.horizontalHeaderItem(0).toolTip()
+    zelle = GOODS.index(ware), len(PORTS) - 1
+    ports.put(KONTO, LIGA, ports.Port(hafen, (ports.Wish(ware, 0, 45000, 60),), datetime.now()))
+    panel.refresh()
+    panel._runde = 0
+    panel._stand = None
+    panel.refresh()
+    assert (panel.orders[0].cargo[0], panel.orders[0].port) == (ware, hafen)
+    assert f"⭐ {hafen} wants {ware}: +60%, 0 of 45,000 so far (read " in _texte(panel)
+    assert "⭐ +60%" in panel.map.item(*zelle).text()
+    assert f"{hafen} wants {ware}" in panel.map.item(*zelle).toolTip()
+    # Unlesbare Zahlen werden nicht erfunden.
+    ports.put(KONTO, LIGA, ports.Port(hafen, (ports.Wish(ware, None, 45000, None),), datetime.now()))
+    panel.refresh()
+    assert f"{hafen} wants {ware}: +? (read " in _texte(panel)
 
 
 def test_three_clicks_take_a_voyage_from_the_order_to_the_map(panel) -> None:

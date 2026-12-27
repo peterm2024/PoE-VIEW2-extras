@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QFrame, QGridLayout
                                QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
 
 from poe_view.extras.api import Tile, TileRow, tone_color
-from pvx_kingsmarch import look, shipping, shipping_log
+from pvx_kingsmarch import look, ports, shipping, shipping_log
 from pvx_kingsmarch.shipping import (AT_SEA, BACK, CANCELLED, CONFIRMED, CROPS, GOODS, LOST,
                                      MIN_VALUE, PORTS, SUSPECTED, Order, Voyage)
 from pvx_kingsmarch.visit import AREA, KINDS, Visit
@@ -118,6 +118,10 @@ class ShippingPanel(QWidget):
         self.map = QTableWidget(len(GOODS) + 1, len(PORTS))
         self.map.setHorizontalHeaderLabels(PORTS)
         self.map.setVerticalHeaderLabels([f"{SYMBOLS[w]} {w}" for w in GOODS] + [f"⚓ {EVERY}"])
+        for x, hafen in enumerate(PORTS):
+            self.map.horizontalHeaderItem(x).setToolTip(
+                f"What does {hafen} want right now? In the harbour, point at it and press the key\n"
+                "from the Recruits tab. ⭐ marks its favoured resources with their bonus.")
         self.map.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.map.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         self.map.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -142,10 +146,13 @@ class ShippingPanel(QWidget):
         self.chapter = shipping_log.load(self._account(), self._league())
         fahrten = self.voyages = list(self.chapter.voyages)
         self.known = shipping.knowledge(fahrten)
+        self.ports = ports.load(self._account(), self._league())
         # Andere Liga oder anderes Konto: deren Aufträge, nicht die gezeigten.
         ort = (self._account(), shipping_log.path(self._account(), self._league()))
         self.orders = shipping.orders(fahrten, self._runde,
-                                      self.orders if self._stand == ort else None)
+                                      self.orders if self._stand == ort else None,
+                                      {(w.good, p.name): w.bonus or 0
+                                       for p in self.ports.values() for w in p.wishes})
         self._stand = ort
         if self._holt not in {f.sent for f in self._auf_see()}:
             self._schliessen()
@@ -219,7 +226,11 @@ class ShippingPanel(QWidget):
             schrift.setBold(True)
             ware.setFont(schrift)
             grund = QLabel(auftrag.reason)
-            for label in (titel, ware, grund):
+            labels = [titel, ware, grund]
+            for gut in auftrag.cargo:
+                if wunsch := self._wunsch(gut, auftrag.port):
+                    labels.append(QLabel(f"⭐ {wunsch}"))
+            for label in labels:
                 label.setWordWrap(True)
                 innen.addWidget(label)
             innen.addStretch(1)
@@ -228,6 +239,14 @@ class ShippingPanel(QWidget):
             self.cards.addWidget(rahmen, 1)
         if not self.orders:
             self.cards.addWidget(QLabel("🏆 No orders left: the whole map is explored or on its way."))
+
+    def _wunsch(self, ware: str, hafen: str) -> str:
+        port = self.ports.get(hafen)
+        w = port.wish(ware) if port else None
+        if w is None:
+            return ""
+        menge = f", {w.sent:,} of {w.wanted:,} so far" if None not in (w.sent, w.wanted) else ""
+        return f"{hafen} wants {ware}: {ports.bonus(w)}{menge} (read {self._wann(port.read)})"
 
     def _andere_ladung(self) -> QFrame:
         """Auch gewöhnliche Lieferungen erzählen etwas."""
@@ -357,6 +376,9 @@ class ShippingPanel(QWidget):
                             "but which of the goods was it?\n" + tipp)
                 if feld.changed:
                     tipp = "The last two voyages brought something else. Did a patch change it?\n" + tipp
+                if wunsch := self._wunsch(ware, hafen):
+                    text += f"  ⭐ {ports.bonus(self.ports[hafen].wish(ware))}"
+                    tipp = f"{wunsch}\n{tipp}"
                 zelle = QTableWidgetItem(text + (" ⛵" if (ware, hafen) in unterwegs else ""))
                 zelle.setToolTip(tipp)
                 zelle.setTextAlignment(Qt.AlignmentFlag.AlignCenter)

@@ -4,7 +4,9 @@ Ablauf: Raulfs Fenster ist offen, die Taste wird gedrückt, PoE-VIEW2 liest
 ein Bild und schreibt neben jeden Arbeiter, wofür er sich am ehesten lohnt,
 links die angebotenen, rechts die eigenen (Peter, 2026-12-27: "Da könntest du
 ja auch ein Overlay für schreiben"). Dieselbe Taste liest das Workers-Fenster
-einer Station; dort sagt das Schild, ob jemand an DIESE Station gehört.
+einer Station; dort sagt das Schild, ob jemand an DIESE Station gehört. Im Harbour
+liest sie die Liste der Crew oder, wenn die Maus auf einem Hafen steht,
+dessen Wünsche (§ports).
 Die Taste gehört uns nur in Kingsmarch, solange das Fenster offen ist und
 das Spiel vorn; überall sonst bleibt sie beim Delve-Ring (dieselbe
 Vorgabe "^").
@@ -31,7 +33,8 @@ from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QGridLayout, QHBoxL
 
 from poe_view.extras import api
 from poe_view.extras.api import LEFT_OF_ONE, GlobalHotkey, KeyDialog, key_label, tone_color
-from pvx_kingsmarch import advice, crew, look, output, recruit_log
+from pvx_kingsmarch import (advice, crew, look, output, ports, recruit_log, shipping,
+                            shipping_log)
 from pvx_kingsmarch.recruits import (JOBS, RANKS, TEAM, Recruit, Sheet, Skill, read_recruits)
 from pvx_kingsmarch.workers import Workers, read_workers
 
@@ -157,8 +160,9 @@ class RecruitPanel(QWidget):
         self._wache.timeout.connect(self._taste_abgleichen)
 
         kurz = QLabel(
-            "Open Raulf's Recruitment window or the Workers window of a station in Kingsmarch and press "
-            f"the key. The notes in the game:  {look.TONE_SYMBOLS[look.GOOD]} hire, or let work  ·  "
+            "Open Raulf's Recruitment window, the Workers window of a station or the crew list in the "
+            "harbour and press the key, or point at a port to read what it wants. "
+            f"The notes in the game:  {look.TONE_SYMBOLS[look.GOOD]} hire, or let work  ·  "
             f"{look.TONE_SYMBOLS[look.WARN]} leave idle  ·  {look.TONE_SYMBOLS[look.BAD]} too expensive, "
             "release")
         kurz.setWordWrap(True)
@@ -347,9 +351,15 @@ class RecruitPanel(QWidget):
         # Das Workers-Fenster zuerst: Es steht fest in der Mitte und ist
         # schnell ausgeschlossen.
         blatt = (read_workers(bild) or read_recruits(bild)) if bild is not None else None
+        # Das Fenster eines Hafens liegt über der Liste, und dorthin zeigt die Maus.
+        if bild is not None and (blatt is None or getattr(blatt, "harbour", False)):
+            hafen = ports.read_port(bild)
+            if hafen is not None:
+                self._hafen(bild, hafen)
+                return
         if blatt is None:
             self.status.setText("No list of workers found. Is the Recruitment or a Workers "
-                                "window open?")
+                                "window open, or in the harbour the mouse on a port?")
             return
         self._station, self._ores = "", {}
         if isinstance(blatt, Workers):
@@ -375,6 +385,19 @@ class RecruitPanel(QWidget):
         self.overlay.pop([(api.game_to_screen(blatt.label_rect(r)),
                            *self._schild(r)) for r in self.recruits],
                          zeilen=4 if isinstance(blatt, Workers) else 3)
+
+    def _hafen(self, bild: QImage, fund: ports.Found) -> None:
+        konto, liga, port = self._account(), self._playing(), fund.port
+        gespeichert = ports.put(konto, liga, port)
+        if not fund.complete:
+            api.keep_image(bild.copy(fund.box), [port.name], prefix="port")
+        self.status.setText(
+            f"{port.name}: {len(port.wishes)} favoured resources read"
+            + ("" if fund.complete else ", not completely")
+            + ("" if gespeichert else ". They could not be saved, the log file says why"))
+        self._on_read()
+        wissen = shipping.knowledge(list(shipping_log.load(konto, liga).voyages))
+        self.overlay.pop([(api.game_to_screen(fund.note), ports.note(port, wissen), look.PLAIN)])
 
     @staticmethod
     def _aufheben(bild: QImage, blatt: Sheet | Workers) -> None:
@@ -482,7 +505,7 @@ class RecruitPanel(QWidget):
         hier = (recruit_log.judge(r, self._gesehen, {self._station: 1})
                 if self._station else None)
         if self._station and hier is None and r.complete:
-            return (f"{lohn}<br>cannot do {self._station}"
+            return (f"{lohn}<br>no rank in {self._station}"
                     + ("<br>" + look.note(look.BAD, "release at Raulf's") if self._entbehrlich(r)
                        else f"<br>best used for {_name(urteil.skill)}" if urteil else ""), look.PLAIN)
         if r.own and (hier or urteil):

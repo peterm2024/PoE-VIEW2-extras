@@ -59,9 +59,9 @@ _GOLD_AB = 62                   # im Feld der Kosten beginnt hier das Gold-Symbo
 JOB_BOX, JOB_N = (1, 42, 36, 36), 12
 RANK_BOX = (22, 64, 13, 7)
 # Ab Rang III leuchtet es hinter dem Symbol, bei V steht ein Ring darum: Bis
-# 0,20 vom Mittel der anderen Ränge weicht es ab, der nächste falsche Beruf
-# liegt immer mindestens 0,09 dahinter (55 Symbole).
-_JOB_HOECHSTENS, _JOB_VORSPRUNG = 0.25, 0.05
+# 0,20 vom Mittel der anderen Ränge weicht es ab. Am ähnlichsten sind Spitzhacke
+# und Hammer, bis auf 0,024 (64 Bilder, je drei Auflösungen); der falsche lag nie vorn.
+_JOB_HOECHSTENS, _JOB_VORSPRUNG = 0.25, 0.02
 _RANG_MINDESTENS, _RANG_VORSPRUNG = 0.65, 0.12
 # Rang V erkennt man am goldenen Ring um das Symbol, nicht an der Zahl: Das "V"
 # steht je Beruf woanders, und am Schiff las sich der Rumpf daneben als das
@@ -137,6 +137,12 @@ class _Grau:
             return False
         i = y * self._farbzeile + 3 * x
         return self._farben[i] - self._farben[i + 2] > _GOLDEN
+
+    def red_green(self, x: int, y: int) -> tuple[int, int]:
+        if not (0 <= x < self.breite and 0 <= y < self.hoehe):
+            return 255, 255
+        i = y * self._farbzeile + 3 * x
+        return self._farben[i], self._farben[i + 1]
 
 
 def _oben(zeile: int) -> int:
