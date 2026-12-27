@@ -360,7 +360,11 @@ class RecruitPanel(QWidget):
                             + (f", {eigene} of them yours"
                                if eigene and not isinstance(blatt, Workers) else "")
                             + (f" for {self._station}" if self._station else "")
-                            + (f", {unklar} not completely" if unklar else ""))
+                            + (f", {unklar} not completely" if unklar else "")
+                            + (". No ore left right now, so nobody there costs anything; the "
+                               "notes are for the next ore"
+                               if self._ores and set(self._ores.values()) == {output.NOTHING}
+                               else ""))
         self._on_read()                     # zeigt die gespielte Liga, auch hier
         self._zeigen()
         self.overlay.pop([(api.game_to_screen(blatt.label_rect(r)),
@@ -399,8 +403,8 @@ class RecruitPanel(QWidget):
 
     def _ertrag(self, r: Recruit, skill: Skill) -> output.Output | None:
         """An der Station mit dem Erz, an dem der Arbeiter dort arbeitet, sonst
-        mit Verisium."""
-        if skill.job == self._station and r in self._ores:
+        (auch wenn gerade keins da ist) mit Verisium."""
+        if skill.job == self._station and self._ores.get(r, output.NOTHING) != output.NOTHING:
             return output.output(skill.job, skill.rank, self._ores[r])
         return output.output(skill.job, skill.rank)
 
@@ -423,9 +427,8 @@ class RecruitPanel(QWidget):
     def _einsatz(self, r: Recruit, skill: Skill, kurz: bool = False) -> tuple[str, str]:
         """Für einen eigenen: arbeiten lassen oder nicht, verglichen mit den
         anderen eigenen (Peter, 2026-12-27: "lieber weniger Gold ausgeben und
-        dafür länger im Hintergrund arbeiten lassen")."""
-        if skill.job == self._station and self._ores.get(r) == output.NOTHING:
-            return "no ore left, costs nothing", look.GOOD
+        dafür länger im Hintergrund arbeiten lassen"). Auch ohne Erz: Wer
+        zugeteilt bleibt, arbeitet wieder, sobald welches kommt."""
         return advice.advise(skill, advice.place(r, skill, self._eigene), self.idle_spin.value(),
                              kurz)
 
@@ -471,7 +474,8 @@ class RecruitPanel(QWidget):
                 if self._station else None)
         if self._station and hier is None and r.complete:
             return (f"{lohn}<br>cannot do {self._station}"
-                    + (f"<br>best used for {_name(urteil.skill)}" if urteil else ""), look.PLAIN)
+                    + ("<br>" + look.note(look.BAD, "release at Raulf's") if self._entbehrlich(r)
+                       else f"<br>best used for {_name(urteil.skill)}" if urteil else ""), look.PLAIN)
         if r.own and (hier or urteil):
             gemeint = hier or urteil
             text, ton = self._einsatz(r, gemeint.skill, kurz=not self._station)

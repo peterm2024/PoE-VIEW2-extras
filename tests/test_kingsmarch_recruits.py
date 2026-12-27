@@ -566,10 +566,23 @@ def test_who_costs_more_than_they_bring_should_idle(panel, welt) -> None:
     assert rp.RecruitPanel(lambda: "Covens", lambda: "", lambda: None).idle_spin.value() == 43
 
 
-def test_without_ore_a_worker_costs_nothing(panel, welt) -> None:
-    welt["bild"] = _fenster("Mining", FREI[2:3], (), vorrat=(0, 0, 0, 0, 0), erz=4)
+def test_without_ore_it_still_says_who_is_too_expensive(panel, welt) -> None:
+    """Peter, 2026-12-27: "Emelie Hutt ist doch viel zu teuer, oder?" — "Unser
+    Tool zeigt mir aber einen grünen Rahmen an." Ohne Erz war jeder grün,
+    auch der Teuerste, der beim nächsten Erz wieder arbeitet."""
+    teuer = ((("Mining", 1),), 835)
+    for vorrat, sagt_es in ((dict(vorrat=(0, 0, 0, 0, 0), erz=4), True), ({}, False)):
+        welt["bild"] = _fenster("Mining", [FREI[2], teuer], (), **vorrat)
+        panel.read_now()
+        guenstig, lisanne = panel.overlay.labels
+        assert "use first" in guenstig.text() and DASH_OK in guenstig.styleSheet()
+        assert "💤 idle, 366/h is 87% cheaper" in lisanne.text()
+        assert DASH_OK not in lisanne.styleSheet()
+        assert ("No ore left right now" in panel.status.text()) == sagt_es
+    # Die Menge steht auch ohne Erz da, für das Erz, das zuerst drankommt.
+    welt["bild"] = _fenster("Mining", [teuer], (), vorrat=(0, 0, 0, 0, 0), erz=4)
     panel.read_now()
-    assert "no ore left, costs nothing" in panel.overlay.labels[0].text()
+    assert "135 Verisium/h, 6,185 gold/1k" in panel.overlay.labels[0].text()
 
 
 def test_an_unknown_ore_shows_no_made_up_amount(panel, welt) -> None:

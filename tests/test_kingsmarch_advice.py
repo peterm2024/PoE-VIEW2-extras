@@ -207,6 +207,11 @@ def test_the_note_at_raulf_says_release_only_when_all_are_read(panel) -> None:
     panel._station = "Farming"                              # der Knopf dafür ist bei Raulf
     schild, stufe = panel._schild(teuer.recruit)
     assert "idle, 111/h" in schild and "release at Raulf" in schild and stufe == look.WARN
+    # Auch an einer Station, deren Beruf er gar nicht kann.
+    panel._station = "Mining"
+    schild, stufe = panel._schild(teuer.recruit)
+    assert "cannot do Mining" in schild and "release at Raulf" in schild and stufe == look.PLAIN
+    assert "best used" not in schild
     panel._station = ""
     panel.recruits, panel._read_in = (teuer.recruit,), "Covens"
     panel.refresh()

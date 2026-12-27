@@ -1084,6 +1084,13 @@ Reroll (2.000 oder 16.000 Gold) steckt nicht darin, der ist beim Lesen schon
 bezahlt. Ein billigerer Kartenläufer mit niedrigerem Rang wird nicht grün
 ("saves 479/h, but more risk").
 
+**Auch ohne Erz wird verglichen** (Peter, 2026-12-27: "Emelie Hutt ist doch viel
+zu teuer, oder?", "Unser Tool zeigt mir aber einen grünen Rahmen an"). Bis
+dahin war jeder grün, sobald nichts mehr abzubauen war ("no ore left, costs
+nothing"). Das stimmte für den Moment, aber wer zugeteilt bleibt, arbeitet mit
+dem nächsten Erz wieder. Dass gerade niemand kostet, steht jetzt nur in der
+Statuszeile; an seinem Bild sind es statt sechs grünen einer, Adam mit 366/h.
+
 **Genannt wird der Beruf, in dem jemand gebraucht wird** (`needed_for`). Vorher
 stand immer der übliche da: Peters einziger Shipping V hieß "leave idle", weil
 er auch schmelzen kann und andere das billiger tun.
