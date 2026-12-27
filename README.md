@@ -8,7 +8,12 @@ works without any of them; pick the ones you want.
 |---|---|
 | 🧭 [**Atlas**](#-atlas) | your atlas as a picture: done, entered, still open |
 | 📜 [**Client log**](#-client-log) | the game's `Client.txt` as a searchable table |
+| ⛏ [**Delve**](#-delve) | your trips into the Azurite Mine node by node, the best depth for your level, and a map of your mine |
 | ⚓ [**Kingsmarch**](#-kingsmarch) | dust values of your uniques, and which workers are worth their wage |
+| 🏆 [**Lab**](#-lab) | your Labyrinth best times when Izaro falls, chamber times and a stopwatch |
+
+Client log, Delve and Lab were part of PoE-VIEW2 up to v0.35.0. What they
+recorded there is still used.
 
 *All pictures here show invented demo data, not a real account.*
 
@@ -48,6 +53,67 @@ league it came in, so it survives the game truncating `Client.txt` and
 the end of the season. Map positions and lines come from the atlas
 page of [poedb.tw](https://poedb.tw/us/Atlas_of_Worlds), written into
 the extra once per season (the picture there is not used).
+
+## ⛏ Delve
+
+![The Delve window with one line per node, a depth graph and the mini map of the mine](docs/screenshots/delve.png)
+
+Built to find the depth that pays best for your character: easy enough to
+clear without dying, deep enough for good experience.
+
+**One line per node** of your trips into the Azurite Mine in the league you
+are playing (every league has its own mine; earlier leagues stay selectable
+under *League*, mini map included): depth, monster level, time, kills, the
+Azurite it brought, XP, XP per hour and Sulphite. A symbol in front of a node
+says what its name gives away: ♛ city boss, ⚔ boss, ◆ Azurite, ✦ fossils;
+hover for the boss. "All events" shows the raw data instead: areas loaded,
+deaths, vendor stops, `/kills` and XP. Earlier trips come from `Client.txt`;
+XP is recorded while PoE-VIEW2 is running with this extra switched on, whether
+the window is open or not.
+
+**Tiles** at the top sum up the trip: time in the mine, XP per hour, Sulphite
+spent, deaths and the best depth for your level, next to your last read stock
+of flares and dynamite (yellow when not full, red below half).
+
+**Graphs**: the depth of every node against the range that paid best at your
+level back then (experience per monster after the level penalty, against its
+life — it does not know your build), XP per hour by depth from your own nodes,
+and more: XP per hour, XP per Sulphite, kills and minutes per node, areas per
+hour, depth per hour. CSV export included.
+
+**The ring** (experimental): hold a key of your choice over a node on the
+Subterranean Chart and double-click it. Pressing the key takes one picture of
+the game and reads your Sulphite, Azurite, flares, dynamite, the node's name,
+depth and cost and the paths you have walked; a tick or a cross right of the
+ring shows at once whether your flares and dynamite are enough for that node.
+The first click records the node, the second starts the delve. With flares or
+dynamite short for the trip the ring turns red and holds the second click back
+— how much may be missing depends on how long the trip is, worked out from the
+node's cost and depth (short: two flares and one dynamite, medium: one of
+each, long: nothing). One key press is one picture, as GGG's rules allow; the
+picture never leaves your computer. So far tried at 2560×1440 with the English
+game client only.
+
+**Mini map** at the right edge: your own mine, grown from the ring's pictures,
+with depth and monster level; the greener the ground, the more experience that
+depth promises at your level. Each league's mine is its own file; to start one
+over, close PoE-VIEW2 and delete `delve-map-<account>-<league>.json` in the
+data folder.
+
+Without the ring, type your Sulphite and depth under **Add reading…**: two
+readings in one trip show how much XP each Sulphite brought.
+
+Right-click the graph or the mini map to **save it as a picture** (PNG, in
+Documents\PoE-VIEW2 unless you pick another folder).
+
+The numbers in a node's tooltip are read twice: with the text recognition
+built into Windows, and by comparison with small digit shapes. Pictures that
+could not be read completely are kept in PoE-VIEW2's log folder, the last 20
+of them, so a reading error can be traced.
+
+Trips, maps and settings from PoE-VIEW2 v0.35.0 or older carry over. XP is the
+one thing that cannot be filled in later: it is only recorded while this extra
+is loaded.
 
 ## ⚓ Kingsmarch
 
@@ -104,6 +170,22 @@ compares it with small stored shapes on your computer. The picture is never
 sent anywhere. Pictures that could not be read completely, and those showing
 rank V, which has rarely been seen so far, are kept in PoE-VIEW2's log folder,
 the last 20 of them, so a reading error can be traced.
+
+## 🏆 Lab
+
+![The Labyrinth best-times window after a Merciless run, placed second of thirteen](docs/screenshots/lab-board.png)
+
+When Izaro falls, a window in the top left corner of the game shows your time,
+your last 10 runs and your three fastest for that difficulty, with the time of
+day in large print — these runs go by fast. Read from the game's own
+`Client.txt`, so your earlier runs are already in it; **🧰 Extras → 🏆 Lab**
+opens the list at any time. An optional stopwatch shows the running time
+during a run (*Settings → Extras*). Moving on to the next chamber briefly
+shows how long the last one took against your best in that chamber.
+
+The list, the chamber times and the stopwatch each have their own tick under
+*Settings → Extras*. The best times you collected with PoE-VIEW2 v0.35.0 or
+older are still there.
 
 ## 📜 Client log
 

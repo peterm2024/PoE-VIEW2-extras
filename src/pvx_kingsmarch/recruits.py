@@ -2,12 +2,12 @@
 
 Peter, 2026-12-21: "für Kingsmarch benötige ich unbedingt ein Tool". Die
 API kennt Kingsmarch nicht, also derselbe Weg wie beim Delve-Ring und mit
-denselben Regeln (§delve_ocr): ein Tastendruck, ein Bild, das Bild bleibt
+denselben Regeln (§pvx_delve.ocr): ein Tastendruck, ein Bild, das Bild bleibt
 auf dem Rechner, und Lesen löst nie eine Eingabe ans Spiel aus.
 
 Die Texterkennung von Windows ist hier nicht nötig: Das Fenster hängt
 immer an derselben Stelle, die Zahlen sind dieselbe Schrift wie im Delve
-(§delve_digits), und Berufe und Ränge sind kleine Zeichnungen, die sich
+(PoE-VIEW2, services/digits), und Berufe und Ränge sind kleine Zeichnungen, die sich
 nur vergleichen lassen. Die Namen (Handschrift) werden nicht gelesen, das
 Ergebnis steht ja neben ihrer Zeile.
 

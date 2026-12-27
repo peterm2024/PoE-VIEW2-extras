@@ -48,7 +48,7 @@ def _verstoesse(key: str, pfad: Path) -> list[str]:
 
 
 def test_there_are_modules() -> None:
-    assert {"atlas", "client_log", "kingsmarch"} <= set(build.keys())
+    assert {"atlas", "client_log", "delve", "kingsmarch", "lab"} <= set(build.keys())
 
 
 @pytest.mark.parametrize("key", build.keys())

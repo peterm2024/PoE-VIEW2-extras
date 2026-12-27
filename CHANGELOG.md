@@ -23,6 +23,83 @@ Je Modul eine eigene Version (`src/pvx_<key>/extra.json`).
 
 - Unverändert aus PoE-VIEW2 v0.35.0, wo er noch eingebaut war.
 
+## Delve 1.0 - unveröffentlicht
+
+- Bis PoE-VIEW2 v0.35.0 war es dort eingebaut. Gesammelte Ausflüge,
+  Mini-Karten und Einstellungen gelten weiter. Der XP-Zuwachs in der Mine
+  wird mitgeschrieben, solange das Modul geladen und eingeschaltet ist.
+
+Gegenüber v0.35.0 hat sich geändert:
+
+- **Delve: frühere Ligen und Bilder** (Peter: "Bitte auch die
+  Delve-Daten aufheben, die Delve-Grafik/Mine per Rechtsklick als Grafik
+  speicherbar machen"). Das Delve-Fenster hat eine Liga-Auswahl — die
+  Daten waren immer gespeichert, gezeigt wurde nur die laufende Liga —,
+  die Mini-Karte folgt ihr. Jeder Ausflug hält seine Liga fest, damit
+  er nach dem Season-Ende nicht unter „Standard (earlier)“ verschwindet. Graph und Mini-Karte speichern per
+  Rechtsklick ein PNG, vorgeschlagen in Dokumente\PoE-VIEW2 — neu
+  gezeichnet mit 4000 Pixeln an der langen Seite statt als Abzug des
+  Fensters (Peter: "in optimaler Auflösung").
+
+- **Delve: Mini-Karte je Liga in einer eigenen Datei, kein „Clear this
+  map“ mehr** (Peter: "Ich bin kein Fan davon sowas direkt per Klick
+  löschen zu können"). Wer eine Mine neu anfangen will, schließt
+  PoE-VIEW2 und löscht `delve-map-<Konto>-<Liga>.json` im Datenordner;
+  andere Ligen bleiben unberührt. Die bisherige gemeinsame Datei wird
+  beim ersten Öffnen einmal aufgeteilt und danach unter `backups`
+  aufgehoben.
+
+- **Delve-Ring: roter Rahmen trotz vollem Vorrat** (Peter: "kurz einen
+  roten Rahmen bekommen, obwohl ich restocked bin"). Bei offenem Inventar
+  liegt die Karte weiter links, und Sulphite, Flares und Dynamit blieben
+  ungelesen; der Ring hätte dann auch bei leerem Vorrat nicht gewarnt.
+  Jetzt richtet sich das Lesen nach der Überschrift der Karte. Auch bei
+  geschlossenem Inventar wurde das Sulphite vor hellem Gestein manchmal
+  nicht gelesen; dann gilt jetzt die Zahl an der Säule auf der Karte.
+
+- **Delve: falsches Sulphite, 20.323 für einen Knoten** (Peter: "was es
+  mit den 20.323 und 20,000 Sulphite auf sich hat"). Oben rechts scheint
+  die Spielwelt durch die Zahl, ein blauer Kristall machte aus 9.702 die
+  Zahl 29.702. Jetzt wird immer auch dieselbe Zahl auf der Karte gelesen;
+  widersprechen sich beide, gilt die klar häufiger gelesene, sonst keine.
+
+- **Delve-Ring: "I" vor dem Vorrat** (Peter: "Gerade gesehen, das kann
+  auch schief gehen"). Durch die Leiste mit Azurite, Flares und Dynamit
+  scheinen Knoten mit "I", "II" oder "III", und aus 2.504 konnte 12.504
+  werden. Was vor der ersten weißen Ziffer steht, wird jetzt abgedeckt.
+
+- **Delve-Ring: "?" statt der Flares** (Peter: "gehe dann das
+  Sulphite-Problem mit dem '?' an"). Die Texterkennung von Windows ließ
+  "11/12" und "11/14" oft ganz aus. Jetzt liest der eigene
+  Ziffernvergleich Azurite, Flares und Dynamit mit; widersprechen sich
+  beide, gilt weiter keine Zahl.
+
+- **Delve: Sulphite bei offenem Inventar ohne Karte.** Die Säule rückt
+  dann nach links, gesucht wurde sie weiter ganz rechts.
+
+- **Delve-Ring: Taste ohne Wirkung** (Peter: "gerade funktioniert der
+  Hotkey nicht"). Kam der zweite Klick auf den roten Ring erst an, als
+  die Taste schon losgelassen war, erschien der Ring nicht mehr, bis das
+  Delve-Fenster geschlossen und wieder geöffnet wurde.
+
+- **Delve-Ring: unerreichbare Knoten hießen "already visited"** (Peter:
+  "Wenn ich einen Node anklicke, der nicht direkt erreichbar ist"). Beide
+  nennen keine Kosten. Jetzt entscheidet, ob ein gelber Weg zum Knoten
+  führt: "already visited" oder "no path to this node yet". Die Mini-Karte
+  setzt den Standort nicht mehr auf einen unerreichbaren Knoten.
+
+- **Delve-Ring: Knotennamen im Biom "Abyssal Depths" vollständig.** Aus
+  "Haunted Remains, Abyssal Depths" wurde "Remains", und das
+  Azurite-Symbol fehlte. Ältere Einträge behalten den kurzen Namen.
+
+- **Delve-Ring: Der Hinweis zeigt sofort den neuen Text** (Peter: "wird
+  zuerst noch der alte dargestellt"). Vorher stand kurz der vorige da.
+  Er bleibt jetzt 5,5 statt 2,5 Sekunden stehen.
+
+- **Delve-Ring: "no node under the mouse" trotz Knoten.** Kam der Tooltip
+  nur in Bruchstücken an, fehlte der Knoten in der Liste. Steht
+  "Sulphite" im Bild, sieht der Ring jetzt noch einmal größer nach.
+
 ## Kingsmarch 1.0 - unveröffentlicht
 
 - **Kingsmarch: Dust-Wert der Uniques** (Peter: "fang mit dem Dust-Wert
@@ -61,3 +138,9 @@ Je Modul eine eigene Version (`src/pvx_<key>/extra.json`).
   wer deutlich teurer ist als der billigste (einstellbar, Vorgabe 15 %),
   soll idlen. Bei Raulf steht, was ein Neuer gegenüber dem billigsten
   eigenen spart und wann seine Kosten wieder drin sind.
+
+## Lab 1.0 - unveröffentlicht
+
+- Unverändert aus PoE-VIEW2 v0.35.0, wo es noch eingebaut war. Die eigenen
+  Bestzeiten gelten weiter. Die drei Häkchen (Bestenliste, Kammer-Zeiten,
+  Stoppuhr) stehen jetzt unter Settings → Extras beim Modul.

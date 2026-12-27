@@ -24,7 +24,7 @@ from pvx_kingsmarch.worker_patterns import (JOB_PATTERNS, ORE_NAME_PATTERNS,
                                                          ORE_TITLE_PATTERNS, RANK_PATTERNS,
                                                          STATION_PATTERNS)
 from poe_view.extras import api
-from poe_view.services import delve_digits, delve_ocr
+from poe_view.services import digits, text_recognition
 from poe_view.ui import game_capture as gc
 from poe_view.ui.theme import DASH_OK
 
@@ -35,7 +35,7 @@ LINKS = 605
 def _muster(ziffer: str):
     """13 Zeilen hoch, die 1 wie im Spiel niedriger."""
     hoch = 12 if ziffer == "1" else 13
-    return next(m for m in delve_digits.PATTERNS[ziffer] if len(m[1]) == hoch)
+    return next(m for m in digits.PATTERNS[ziffer] if len(m[1]) == hoch)
 
 
 def _ziffer(maler, ziffer: str, x: int, y: int) -> int:
@@ -575,7 +575,7 @@ def test_an_unknown_ore_shows_no_made_up_amount(panel, welt) -> None:
     welt["bild"] = _fenster("Smelting", (), HIER, vorrat=VORRAT)
     panel.read_now()
     assert "about 23,000 value/h" in panel.overlay.labels[0].text()
-    [bild] = delve_ocr.unread_dir().glob("*.png")       # daraus kommt die nächste Vorlage
+    [bild] = text_recognition.unread_dir().glob("*.png")       # daraus kommt die nächste Vorlage
     assert QImage(str(bild)).height() > 122 + 137 + 110
 
 
@@ -627,10 +627,10 @@ def test_a_row_says_what_could_not_be_read(panel) -> None:
 def test_pictures_are_kept_only_when_they_teach_something(panel, welt) -> None:
     welt["bild"] = _bild(ZEILEN[1:2])
     panel.read_now()
-    assert not delve_ocr.unread_dir().exists()
+    assert not text_recognition.unread_dir().exists()
     welt["bild"] = _bild(ZEILEN)                        # Rang V
     panel.read_now()
-    [bild] = delve_ocr.unread_dir().glob("*.png")
+    [bild] = text_recognition.unread_dir().glob("*.png")
     assert bild.name.startswith("recruits-")
     assert QImage(str(bild)).width() < 700              # nur die Liste
 
