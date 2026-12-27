@@ -35,8 +35,12 @@ Eine andere PoE-VIEW2-Fassung: Umgebungsvariable `POEVIEW2` setzen.
 1. Version in `src/pvx_<key>/extra.json` und Überschrift im
    [CHANGELOG.md](CHANGELOG.md) (`## <Name> <Version> - <Datum>`).
 2. Tests gegen das PoE-VIEW2, das die Nutzer haben.
-3. `tools/build.py`, die `.pvx` in einer echten PoE-VIEW2-.exe öffnen.
-4. Ein Release je Datum mit allen `.pvx`, damit es immer EINE Seite mit den
-   aktuellen Dateien gibt.
+3. Hat sich ein Fenster sichtbar geändert: `tools/make_screenshots.py`
+   (erfundene Daten; nie von Hand aufnehmen), README gegen den Changelog
+   lesen.
+4. `tools/build.py`, die `.pvx` in einer echten PoE-VIEW2-.exe öffnen.
+5. Ein Release je Datum (Tag `2026-12-27`) mit ALLEN `.pvx`, auch den
+   unveränderten: So stehen auf der neuesten Seite immer alle aktuellen
+   Dateien. Text auf Englisch.
 
 Warum etwas so gebaut ist: [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md).

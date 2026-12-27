@@ -1,0 +1,189 @@
+"""Erzeugt die README-Bilder aus erfundenen Daten.
+
+    ../PoE-VIEW2/.venv/Scripts/python.exe tools/make_screenshots.py
+
+Nie von Hand aufnehmen: So geraten echte Namen in die README. Gelesen und
+geschrieben wird nur in einem temporären Ordner. Läuft mit den echten
+Windows-Schriften (nicht ``offscreen``), die Fenster bleiben aber unsichtbar.
+"""
+
+from __future__ import annotations
+
+import random
+import tempfile
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import _pfade
+
+from poe_view import config
+
+_TMP = Path(tempfile.mkdtemp(prefix="poe-view2-extras-bilder-"))
+config.APP_DATA_DIR, config.LOG_DIR = _TMP, _TMP / "logs"     # vor allem anderen
+
+from PySide6.QtCore import Qt  # noqa: E402
+from PySide6.QtGui import QColor, QFont, QImage, QPainter  # noqa: E402
+from PySide6.QtWidgets import QApplication, QWidget  # noqa: E402
+
+from poe_view.api.models import Item  # noqa: E402
+from poe_view.extras import ItemPlace  # noqa: E402
+from poe_view.services.atlas import AtlasPoint  # noqa: E402
+from poe_view.services.season_log import Season  # noqa: E402
+from poe_view.services.zone_catalog import LeagueStats, LevelStats, ZoneRecord  # noqa: E402
+from poe_view.services.zone_catalog import MAP as MAP_CATEGORY  # noqa: E402
+from pvx_atlas.layouts import LAYOUTS, MAP, SLOT  # noqa: E402
+from pvx_atlas.window import AtlasWindow  # noqa: E402
+from pvx_client_log.window import ClientLogWindow  # noqa: E402
+from pvx_kingsmarch import crew, recruit_panel  # noqa: E402
+from pvx_kingsmarch.recruits import Recruit, Skill  # noqa: E402
+from pvx_kingsmarch.window import DustWindow  # noqa: E402
+
+OUT = _pfade.ROOT / "docs" / "screenshots"
+LIGA = "Demo League"
+JETZT = datetime(2026, 12, 27, 20, 0)
+
+
+def _bild(fenster: QWidget, name: str, breite: int, hoehe: int) -> None:
+    fenster.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    fenster.resize(breite, hoehe)
+    fenster.show()
+    for _ in range(3):
+        QApplication.processEvents()
+    OUT.mkdir(parents=True, exist_ok=True)
+    ziel = OUT / name
+    assert fenster.grab().save(str(ziel)), f"{name} ließ sich nicht schreiben"
+    print(f"  {name}  ({ziel.stat().st_size // 1024} KB)")
+
+
+# --- Atlas -------------------------------------------------------------------- #
+
+def _atlas() -> None:
+    """Ein Atlas nach zwei Wochen: vom Anfang her erledigt, außen offen."""
+    zufall = random.Random(4)
+    lage = LAYOUTS["Coven"]
+    karten = [n for n in lage.nodes if n.kind == MAP]
+    mitte = (sum(n.x for n in karten) / len(karten), sum(n.y for n in karten) / len(karten))
+    karten.sort(key=lambda n: (n.x - mitte[0]) ** 2 + (n.y - mitte[1]) ** 2)
+    punkte, zeilen = [], []
+    def zeile(name: str, art: str, besuche: int) -> None:
+        zeilen.append(ZoneRecord(area_id="Demo" + name, name=name, category=art, leagues={
+            LIGA: LeagueStats(by_level={75: LevelStats(
+                visits=besuche, entries=besuche, deaths=0, seconds=240.0 * besuche,
+                timed_visits=besuche, last_seen="2026-12-20T20:00:00")})}))
+    for i, karte in enumerate(karten[:71]):
+        zeile(karte.name, MAP_CATEGORY, zufall.randint(1, 6))
+        if i < 40 or zufall.random() < 0.7:
+            punkte.append(AtlasPoint(JETZT - timedelta(days=12, hours=-3 * i), karte.name, LIGA))
+    sonder = [n for n in lage.nodes if n.kind not in (MAP, SLOT)]
+    for knoten in zufall.sample(sonder, 14):
+        zeile(knoten.name, "Demo", 1)
+    _bild(AtlasWindow(lambda: (punkte, zeilen), current_league=lambda: LIGA,
+                      seasons=lambda: [Season("Coven", datetime(2026, 11, 13, 20))]),
+          "atlas.png", 1300, 860)
+
+
+# --- Client log --------------------------------------------------------------- #
+
+_ZEILEN = (
+    ": You have entered Karui Shores.",
+    "@From WitchOfPeter: Hi, I would like to buy your Tabula Rasa listed for 15 chaos",
+    "@To WitchOfPeter: sure, party invite sent",
+    ": Trade accepted.",
+    ": 12 Items identified",
+    ": You have entered Grotto.",
+    ": You have killed 48210 monsters.",
+    ": Demo Ranger (Deadeye) is now level 84",
+    ": You have received an Atlas Skill Point.",
+    ": You have entered Karui Shores.",
+    "#PeterM: anyone up for a Labyrinth run?",
+    ": You have entered Cage.",
+    ": You have killed 48455 monsters.",
+    ": Demo Ranger has been slain.",
+    ": You have entered Cage.",
+    ": You have killed 48731 monsters.",
+    ": You have received an Atlas Skill Point.",
+    ": You have entered Kingsmarch.",
+    "Raulf: Need another pair of hands?",
+    ": You have entered Azurite Mine.",
+)
+
+
+def _client_log() -> None:
+    pfad = _TMP / "Client.txt"
+    pfad.write_text("".join(
+        f"{JETZT - timedelta(seconds=95 * (len(_ZEILEN) - i)):%Y/%m/%d %H:%M:%S} 1 abc "
+        f"[INFO Client 1] {text}\n" for i, text in enumerate(_ZEILEN)), encoding="utf-8")
+    fenster = ClientLogWindow(pfad)
+    fenster.poll()
+    _bild(fenster, "client-log.png", 1000, 620)
+
+
+# --- Kingsmarch --------------------------------------------------------------- #
+
+class _Preise:
+    divine_rate = 170.0
+    _werte = {"Headhunter": 9800.0, "The Scourge": 3.0, "Kaom's Heart": 14.0, "Tabula Rasa": 9.0,
+              "Goldrim": 1.0, "Abyssus": 5.0, "Tulborn": 2.0, "Astramentis": 6.0,
+              "Inpulsa's Broken Heart": 24.0, "Lioneye's Glare": 4.0, "Windripper": 38.0}
+
+    def price_for(self, item: Item) -> float | None:
+        return self._werte.get(item.name)
+
+
+_UNIQUES = (("Headhunter", "Leather Belt", 84, 2, 1), ("The Scourge", "Terror Claw", 81, 2, 2),
+            ("Kaom's Heart", "Glorious Plate", 85, 2, 3), ("Tabula Rasa", "Simple Robe", 84, 2, 3),
+            ("Goldrim", "Leather Cap", 68, 2, 2), ("Abyssus", "Ezomyte Burgonet", 83, 2, 2),
+            ("Tulborn", "Spiraled Wand", 82, 1, 3), ("Astramentis", "Onyx Amulet", 80, 1, 1),
+            ("Inpulsa's Broken Heart", "Sadist Garb", 86, 2, 3),
+            ("Lioneye's Glare", "Imperial Bow", 78, 2, 4), ("Windripper", "Imperial Bow", 84, 2, 4),
+            ("The Scourge", "Terror Claw", 74, 2, 2))
+_ARBEITER = (("Mara", (("Mining", 1),), 96, "Mining"), ("Old Tobin", (("Mining", 3),), 402, "Idle"),
+             ("Ysolde", (("Smelting", 2), ("Mining", 1)), 188, "Smelting"),
+             ("Brannoc", (("Smelting", 4),), 835, "Idle"), ("Fenn", (("Farming", 4),), 319, "Farming"),
+             ("Little Odo", (("Farming", 1),), 118, "Farming"), ("Captain Wren", (("Shipping", 3),), 466, "Shipping"),
+             ("Hesper", (("Disenchanting", 2), ("Mapping", 1)), 240, "Disenchanting"),
+             ("Corvin", (("Mapping", 3),), 512, "Mapping"))
+
+
+def _name(text: str) -> QImage:
+    """Der Name steht im Spiel in Handschrift und wird als Bild gemerkt."""
+    bild = QImage(178, 34, QImage.Format.Format_RGB32)
+    bild.fill(QColor(150, 150, 150))
+    p = QPainter(bild)
+    p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+    schrift = QFont("Segoe Print")
+    schrift.setPixelSize(19)
+    p.setFont(schrift)
+    p.setPen(QColor(45, 45, 45))
+    p.drawText(bild.rect().adjusted(6, 0, 0, 0), Qt.AlignmentFlag.AlignVCenter, text)
+    p.end()
+    return bild
+
+
+def _kingsmarch() -> None:
+    orte = [ItemPlace(Item.model_validate({
+        "name": n, "typeLine": b, "baseType": b, "ilvl": lvl, "frameType": 3, "identified": True,
+        "w": w, "h": h, "x": 0, "y": 0}), "Uniques" if i % 3 else "Dump", 3 + i % 3, "PremiumStash")
+        for i, (n, b, lvl, w, h) in enumerate(_UNIQUES)]
+    crew.add(LIGA, [crew.Seen(Recruit(0, tuple(Skill(*s) for s in berufe), None, lohn, own=True),
+                              wo, _name(name)) for name, berufe, lohn, wo in _ARBEITER],
+             len(_ARBEITER), JETZT)
+    recruit_panel.RecruitPanel.start = lambda self: None      # keine echte Taste belegen
+    fenster = DustWindow(lambda liga: orte, lambda liga: _Preise(), lambda: LIGA)
+    _bild(fenster, "kingsmarch-dust.png", 1280, 545)
+    fenster.tabs.setCurrentIndex(2)
+    _bild(fenster, "kingsmarch-workers.png", 1280, 440)
+    fenster.close()
+
+
+def main() -> None:
+    app = QApplication([])
+    print("Bilder aus erfundenen Daten:")
+    _atlas()
+    _client_log()
+    _kingsmarch()
+    app.processEvents()
+
+
+if __name__ == "__main__":
+    main()

@@ -19,6 +19,8 @@ COLUMNS = ("Name", "Jobs", "Wage/h", "Seen at", "Best for", "Makes/h",
  VERDICT_COL) = range(len(COLUMNS))
 _NAME = QSize(147, 28)
 _PLAYING = "playing"
+# Qts eigene Breite reicht am echten Windows nicht: "Disenchanti…" (2026-12-27).
+_LUFT = 14
 
 
 class _Zelle(QTableWidgetItem):
@@ -106,7 +108,7 @@ class CrewPanel(QWidget):
         self.table.setSortingEnabled(True)
         self.table.resizeColumnsToContents()
         for col in range(len(COLUMNS) - 1):
-            self.table.setColumnWidth(col, self.table.columnWidth(col) + (9 if col in (JOBS_COL, MAKES_COL) else 5))
+            self.table.setColumnWidth(col, self.table.columnWidth(col) + _LUFT)
         self.table.setColumnWidth(NAME_COL, _NAME.width() + 12)
 
     def _texte(self, stand: crew.Crew) -> None:

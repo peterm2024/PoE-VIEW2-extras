@@ -16,7 +16,7 @@ Je Modul eine eigene Version (`src/pvx_<key>/extra.json`).
   (immer der ganze Atlas, 4000 Pixel breit). Kein Name überdeckt einen
   anderen oder einen Knoten (Peter: "Teilweise ist die Beschriftung auch
   überlappend"); gleichnamige Nachbarn teilen sich einen. Lage
-  und Linien stammen von poedb.tw, fest im Programm, je Season eine.
+  und Linien stammen von poedb.tw, fest im Modul, je Season eine.
   Abschaltbar unter Settings → Extras.
 
 ## Client log 1.0 - unveröffentlicht

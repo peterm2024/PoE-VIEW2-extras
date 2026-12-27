@@ -6,9 +6,11 @@ works without any of them; pick the ones you want.
 
 | Extra | What it does |
 |---|---|
-| 🧭 **Atlas** | your atlas as a picture: done, entered, still open |
-| 📜 **Client log** | the game's `Client.txt` as a searchable table |
-| ⚓ **Kingsmarch** | dust values of your uniques, and which workers are worth their wage |
+| 🧭 [**Atlas**](#-atlas) | your atlas as a picture: done, entered, still open |
+| 📜 [**Client log**](#-client-log) | the game's `Client.txt` as a searchable table |
+| ⚓ [**Kingsmarch**](#-kingsmarch) | dust values of your uniques, and which workers are worth their wage |
+
+*All pictures here show invented demo data, not a real account.*
 
 ## Installation
 
@@ -30,6 +32,8 @@ files from a source you trust. PoE-VIEW2 never downloads extras by itself.
 
 ## 🧭 Atlas
 
+![The atlas as a picture: green maps are done, yellow ones entered without a point, hollow ones open](docs/screenshots/atlas.png)
+
 Your atlas as a picture — every map
 at its place with the lines between them and its tier, green when it
 gave you an atlas point, yellow when you entered it without one, hollow
@@ -47,6 +51,10 @@ the extra once per season (the picture there is not used).
 
 ## ⚓ Kingsmarch
 
+### Dust from uniques
+
+![Uniques with their dust, price and dust per chaos, the cheapest dust on top](docs/screenshots/kingsmarch-dust.png)
+
 Shows how much Thaumaturgic Dust your uniques give when Rog disenchants
 them, one line per unique of the league you are playing in, or of another
 one chosen from the list above the table — loaded stash tabs and character
@@ -62,6 +70,10 @@ not in this window; their dust is in the *Dust* column of PoE-VIEW2's item
 table. The value per unique comes from
 [poedb.tw](https://poedb.tw/us/Kingsmarch), written into PoE-VIEW2 once per
 season.
+
+### Workers
+
+![Your workers with wage, output, gold per 1,000 bars and who should work first](docs/screenshots/kingsmarch-workers.png)
 
 The *Recruits* tab tells you which of Raulf's workers are worth their
 wage. Open his Recruitment window and press the key (`^` unless you
@@ -95,6 +107,8 @@ the last 20 of them, so a reading error can be traced.
 
 ## 📜 Client log
 
+![The game log as a table, each type of line in its own colour](docs/screenshots/client-log.png)
+
 Path of Exile's
 `Client.txt` as one table, newest line first — zone changes, deaths,
 level-ups, /kills, atlas points, trades, whispers, NPC lines and
@@ -112,6 +126,7 @@ environment variable `POEVIEW2` to it, and use its Python environment:
 ```bash
 ../PoE-VIEW2/.venv/Scripts/python.exe tools/run_tests.py   # all tests
 ../PoE-VIEW2/.venv/Scripts/python.exe tools/build.py       # dist/*.pvx
+../PoE-VIEW2/.venv/Scripts/python.exe tools/make_screenshots.py
 ```
 
 A `.pvx` file is a ZIP with `extra.json` and one Python package
@@ -120,5 +135,9 @@ the libraries listed in `poe_view/extras/contract.py`; a test checks that.
 
 ## License
 
-[MIT](LICENSE). This product isn't affiliated with or endorsed by Grinding Gear
-Games in any way.
+[MIT](LICENSE)
+
+## Disclaimer
+
+This product isn't affiliated with or endorsed by **Grinding Gear Games** in
+any way.
