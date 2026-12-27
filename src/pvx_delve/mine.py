@@ -26,7 +26,6 @@ from __future__ import annotations
 import json
 import logging
 import math
-import re
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -503,24 +502,20 @@ def merge(mine: MineMap, section: Section | Fragment) -> bool:
 
 # --- Ablage --------------------------------------------------------------- #
 
-def _sicher(name: str) -> str:
-    return re.sub(r"[^A-Za-z0-9#_-]", "_", name or "unknown")
-
-
 def map_path(account_name: str, league: str) -> Path:
     """Funktion statt Konstante (CLAUDE.md, "Tests"). Eigene Datei neben den
     Ablesungen (die werden bei jedem XP-Zuwachs neu geschrieben), und eine
     je Liga: Peter, 2026-12-25, will eine Mine nicht per Klick verwerfen
     können, sondern nur durch eine bewusste Handlung — PoE-VIEW2 schließen
     und genau diese Datei löschen. Andere Ligen bleiben dabei unberührt."""
-    return api.data_dir() / f"delve-map-{_sicher(account_name)}-{_sicher(league)}.json"
+    return api.account_file("delve-map", account_name, league)
 
 
 def _shared_path(account_name: str) -> Path:
     """Bis 2026-12-25 standen alle Ligen eines Kontos in dieser einen Datei
     (eine Zeile ohne Umbrüche — darin einen Abschnitt von Hand zu löschen,
     ging leicht schief)."""
-    return api.data_dir() / f"delve-map-{_sicher(account_name)}.json"
+    return api.account_file("delve-map", account_name)
 
 
 def split_shared_file(account_name: str) -> None:

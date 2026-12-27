@@ -22,6 +22,7 @@ def _rat(w: crew.Worker, alle: list[crew.Worker], ab: int = 15, kurz: bool = Fal
     return ad.advise(w.skills[0], ad.place(w.recruit, w.skills[0], alle), ab, kurz)
 
 
+KONTO = "TestAccount#1234"
 ARJAN, STEFAAN = _w(581, ("Smelting", 3), ("Farming", 1)), _w(592, ("Smelting", 3))
 SEBIRE, EMELIE = _w(840, ("Smelting", 4)), _w(957, ("Smelting", 4))
 SCHMELZER = [EMELIE, SEBIRE, ARJAN, STEFAAN]
@@ -70,7 +71,7 @@ def test_places_are_counted_in_english(zahl: int, wort: str) -> None:
 
 @pytest.fixture
 def panel(qapp):
-    p = rp.RecruitPanel(lambda: "Covens", lambda: "", lambda: None)
+    p = rp.RecruitPanel(lambda: "Covens", lambda: "", lambda: None, account=lambda: KONTO)
     p._eigene = (_w(111, ("Farming", 1)), _w(91, ("Mining", 1)), _w(1789, ("Mapping", 4)), ARJAN)
     yield p
     p.close()
@@ -130,7 +131,7 @@ def test_who_is_cheapest_here_is_not_sent_elsewhere(panel) -> None:
 
 
 def test_the_list_repeats_what_the_notes_say(panel) -> None:
-    crew.add("Covens", [crew.Seen(_w(111, ("Farming", 1)).recruit, None, _bildchen())], 1)
+    crew.add(KONTO, "Covens", [crew.Seen(_w(111, ("Farming", 1)).recruit, None, _bildchen())], 1)
     panel.recruits = (_offen(504, 73, ("Farming", 1)), _w(111, ("Farming", 1)).recruit)
     panel.refresh()
     zeilen = [[panel.table.item(z, s).text() for s in (5, 9)] for z in range(2)]

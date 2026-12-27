@@ -221,8 +221,7 @@ def rank(runs: list[LabRun], run: LabRun) -> int:
 
 def runs_path(account_name: str) -> Path:
     """Funktion statt Konstante (CLAUDE.md, "Tests")."""
-    sicher = re.sub(r"[^A-Za-z0-9#_-]", "_", account_name or "unknown")
-    return api.data_dir() / f"lab-runs-{sicher}.json"
+    return api.account_file("lab-runs", account_name)
 
 
 def _schluessel(run: LabRun) -> tuple[str, str]:

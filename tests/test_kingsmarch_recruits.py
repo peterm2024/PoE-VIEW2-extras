@@ -663,11 +663,13 @@ def test_the_key_can_be_chosen_and_is_kept(panel) -> None:
 
 def test_the_delve_ring_gives_way_only_while_the_window_is_open(welt, qapp) -> None:
     kontext = extras.ExtraContext(parent=None, client_log_path=lambda: None,
-                                  current_area=lambda: welt["area"])
+                                  current_area=lambda: welt["area"],
+                                  account_name=lambda: "Demo#1")
     assert not kingsmarch.wants_key()
     try:
         kingsmarch.open_window(kontext)
         fenster = kingsmarch.current_window()
+        assert fenster.recruits._account() == fenster.crew._account() == "Demo#1"
         assert kingsmarch.wants_key()
         welt["area"] = "Delve_Main"
         assert not kingsmarch.wants_key()

@@ -36,9 +36,9 @@ class _Zelle(QTableWidgetItem):
 
 class CrewPanel(QWidget):
     def __init__(self, league: Callable[[], str], idle_from: Callable[[], int],
-                 parent: QWidget | None = None) -> None:
+                 account: Callable[[], str] = lambda: "", parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self._league, self._idle_from = league, idle_from
+        self._league, self._idle_from, self._account = league, idle_from, account
         self.league_label = QLabel("League:")
         self.league_combo = QComboBox()
         self.league_combo.setToolTip("The first entry is the league you are playing in. Below it: "
@@ -87,7 +87,7 @@ class CrewPanel(QWidget):
         box.blockSignals(True)
         box.clear()
         box.addItem(jetzt or "No league", _PLAYING)
-        for name in crew.leagues():
+        for name in crew.leagues(self._account()):
             if name != jetzt:
                 box.addItem(name, name)
         box.setCurrentIndex(max(0, box.findData(gewaehlt)))
@@ -98,7 +98,7 @@ class CrewPanel(QWidget):
     def refresh(self) -> None:
         self._ligen_fuellen()
         liga = self.shown_league()
-        stand = crew.load(liga)
+        stand = crew.load(self._account(), liga)
         gelesen = [w for name, w in recruit_log.load() if name == liga]
         self._texte(stand)
         self.table.setSortingEnabled(False)         # sonst wandern Zeilen beim Füllen

@@ -29,7 +29,8 @@ def open_window(context: ExtraContext) -> None:
     from pvx_kingsmarch.window import DustWindow
     close_window()
     _window = DustWindow(context.league_items, context.price_index, context.current_league,
-                         context.leagues, context.is_legacy, context.parent, context.current_area)
+                         context.leagues, context.is_legacy, context.parent, context.current_area,
+                         context.account_name)
     _window.show()
 
 

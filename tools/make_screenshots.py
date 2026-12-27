@@ -172,7 +172,7 @@ def _kingsmarch() -> None:
         "name": n, "typeLine": b, "baseType": b, "ilvl": lvl, "frameType": 3, "identified": True,
         "w": w, "h": h, "x": 0, "y": 0}), "Uniques" if i % 3 else "Dump", 3 + i % 3, "PremiumStash")
         for i, (n, b, lvl, w, h) in enumerate(_UNIQUES)]
-    crew.add(LIGA, [crew.Seen(Recruit(0, tuple(Skill(*s) for s in berufe), None, lohn, own=True),
+    crew.add("", LIGA, [crew.Seen(Recruit(0, tuple(Skill(*s) for s in berufe), None, lohn, own=True),
                               wo, _name(name)) for name, berufe, lohn, wo in _ARBEITER],
              len(_ARBEITER), JETZT)
     recruit_panel.RecruitPanel.start = lambda self: None      # keine echte Taste belegen

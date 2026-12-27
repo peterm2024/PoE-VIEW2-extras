@@ -202,10 +202,12 @@ class DustWindow(QDialog):
                  leagues: Callable[[], list[str]] = lambda: [],
                  is_legacy: Callable[[Item], bool] = lambda item: False,
                  parent: QWidget | None = None,
-                 area: Callable[[], str] = lambda: "") -> None:
+                 area: Callable[[], str] = lambda: "",
+                 account: Callable[[], str] = lambda: "") -> None:
         super().__init__(parent)
         self._league_items, self._price_index = league_items, price_index
         self._league, self._leagues, self._is_legacy = league, leagues, is_legacy
+        self._account = account
         self._sortierung: tuple | None = None       # die zuletzt von selbst gesetzte
         self.setAttribute(Qt.WidgetAttribute.WA_AlwaysShowToolTips)    # FALLSTRICKE #117
         self.setWindowFlags(self.windowFlags() | Qt.WindowType.WindowMaximizeButtonHint
@@ -263,8 +265,9 @@ class DustWindow(QDialog):
         seite.addLayout(oben)
         seite.addWidget(self.view, 1)
         seite.addWidget(self.selection)
-        self.recruits = RecruitPanel(league, area, on_read=lambda: self.crew.refresh())
-        self.crew = CrewPanel(league, self.recruits.idle_spin.value)
+        self.recruits = RecruitPanel(league, area, on_read=lambda: self.crew.refresh(),
+                                     account=account)
+        self.crew = CrewPanel(league, self.recruits.idle_spin.value, account)
         self.tabs = QTabWidget()
         self.tabs.addTab(dust, "Dust from uniques")
         self.tabs.addTab(self.recruits, "Recruits")
@@ -287,16 +290,17 @@ class DustWindow(QDialog):
         return self._league() if wahl in (None, _PLAYING) else wahl
 
     def follow(self) -> None:
-        """Mit der gespielten Liga mitgehen, solange keine andere gewählt ist,
-        und Preise nachtragen."""
-        if (self._league(), self._price_index(self.shown_league())) != self._stand:
+        """Mit Konto und gespielter Liga mitgehen, solange keine andere gewählt
+        ist, und Preise nachtragen."""
+        if (self._account(), self._league(),
+                self._price_index(self.shown_league())) != self._stand:
             self.refresh()
 
     def refresh(self) -> None:
         self._ligen_fuellen()
         liga = self.shown_league()
         preise = self._price_index(liga)
-        self._stand = (self._league(), preise)
+        self._stand = (self._account(), self._league(), preise)
         self.model.set_rows(build_rows(self._league_items(liga), preise, self._is_legacy), preise)
         self.setWindowTitle(f"Kingsmarch — {liga}")
         self._sortieren()

@@ -15,6 +15,9 @@ gebaute `.pvx` in dessen Extras-Ordner.
   sich ohne Warnung. Fehlt etwas in `api.py`: dort ergänzen und
   `API_VERSION` erhöhen, dann hier `"api"` in `extra.json`.
 - **Gemeinsamer Code gehört nach PoE-VIEW2**, nie kopiert hierher.
+- **Der Pfad einer Datei, die zu einem Konto gehört, kommt aus
+  `api.account_file`**, nie selbst gebaut: Die Dateien ziehen später in
+  Ordner je Konto um (PoE-VIEW2 ARCHITEKTUR §4.90).
 - Titel und Beschreibung stehen in `extra.json` UND in `EXTRA`; ein Test
   vergleicht sie.
 - Tests ersetzen Bildschirm-Funktionen an `api`, nicht an ihrer Quelle.

@@ -587,8 +587,7 @@ def league_of_trip(trip: Trip, league_at: Callable[[datetime], str]) -> str:
 
 def data_path(account_name: str) -> Path:
     """Funktion statt Konstante (CLAUDE.md, "Tests")."""
-    sicher = re.sub(r"[^A-Za-z0-9#_-]", "_", account_name or "unknown")
-    return api.data_dir() / f"delve-{sicher}.json"
+    return api.account_file("delve", account_name)
 
 
 def _zeit(wert: datetime) -> str:

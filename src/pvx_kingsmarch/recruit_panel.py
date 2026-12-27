@@ -133,9 +133,11 @@ class RecruitPanel(QWidget):
     def __init__(self, league: Callable[[], str], area: Callable[[], str],
                  grab: Callable[[], QImage | None] = api.grab_game_window,
                  parent: QWidget | None = None,
-                 on_read: Callable[[], None] = lambda: None) -> None:
+                 on_read: Callable[[], None] = lambda: None,
+                 account: Callable[[], str] = lambda: "") -> None:
         super().__init__(parent)
         self._league, self._area, self._grab = league, area, grab
+        self._account = account
         self._on_read = on_read             # die eigenen können sich geändert haben
         self.recruits: tuple[Recruit, ...] = ()
         self._station = ""                  # Beruf der gelesenen Station
@@ -325,7 +327,7 @@ class RecruitPanel(QWidget):
         self.recruits = blatt.recruits
         recruit_log.add(self._league(), self.recruits)
         if any(r.own for r in self.recruits):
-            crew.add(self._league(), crew.from_picture(bild, blatt), blatt.total)
+            crew.add(self._account(), self._league(), crew.from_picture(bild, blatt), blatt.total)
         self._aufheben(bild, blatt)
         unklar = sum(not r.complete for r in self.recruits)
         eigene = sum(r.own for r in self.recruits)
@@ -456,7 +458,7 @@ class RecruitPanel(QWidget):
     def _zeigen(self) -> None:
         liga = self._league()
         self._gesehen = [r for name, r in recruit_log.load() if name == liga]
-        self._eigene = crew.load(liga).workers
+        self._eigene = crew.load(self._account(), liga).workers
         self.table.setRowCount(len(self.recruits))
         for i, r in enumerate(self.recruits):
             angebot = None if r.own else self._angebot(r)

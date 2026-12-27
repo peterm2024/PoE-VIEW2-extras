@@ -28,7 +28,7 @@ from typing import Any, NamedTuple
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QRect, Qt
 from PySide6.QtGui import QImage
 
-from poe_view.extras.api import data_dir, write_json
+from poe_view.extras.api import account_file, write_json
 from pvx_kingsmarch import recruits as r
 from pvx_kingsmarch.recruits import Recruit, Sheet, Skill
 from pvx_kingsmarch.workers import Workers
@@ -121,16 +121,16 @@ def _png(bild: QImage) -> str:
 
 # --- Datei --------------------------------------------------------------------- #
 
-def crew_path() -> Path:
+def crew_path(konto: str) -> Path:
     """Als Funktion, damit die Testfixture greift."""
-    return data_dir() / "kingsmarch-workers.json"
+    return account_file("kingsmarch-workers", konto)
 
 
-def _lesen() -> dict[str, Any] | None:
+def _lesen(konto: str) -> dict[str, Any] | None:
     """``None``, wenn die Datei da ist, aber nicht zu lesen: Dann darf sie auch
     niemand überschreiben."""
     try:
-        roh = json.loads(crew_path().read_text(encoding="utf-8"))
+        roh = json.loads(crew_path(konto).read_text(encoding="utf-8"))
         return roh if isinstance(roh, dict) else None
     except FileNotFoundError:
         return {}
@@ -147,24 +147,24 @@ def _arbeiter(roh: dict[str, Any], liga: str) -> tuple[int | None, list[Worker]]
                bool(d["gone"]), int(d["number"])) for d in eintrag.get("workers", [])]
 
 
-def leagues() -> list[str]:
-    return list(_lesen() or {})
+def leagues(konto: str) -> list[str]:
+    return list(_lesen(konto) or {})
 
 
-def load(liga: str) -> Crew:
+def load(konto: str, liga: str) -> Crew:
     try:
-        total, alle = _arbeiter(_lesen() or {}, liga)
+        total, alle = _arbeiter(_lesen(konto) or {}, liga)
     except (KeyError, TypeError, ValueError):
         log.exception("Kingsmarch: eigene Arbeiter von %s nicht gelesen", liga)
         return Crew(None, ())
     return Crew(total, tuple(w for w in alle if not w.gone))
 
 
-def add(liga: str, gesehen: Iterable[Seen], total: int | None,
+def add(konto: str, liga: str, gesehen: Iterable[Seen], total: int | None,
         jetzt: datetime | None = None) -> bool:
     """Eintragen, was auf einem Bild stand. ``False``, wenn nichts gespeichert
     werden konnte."""
-    jetzt, roh = jetzt or datetime.now(), _lesen()
+    jetzt, roh = jetzt or datetime.now(), _lesen(konto)
     if roh is None:
         return False
     try:
@@ -190,8 +190,8 @@ def add(liga: str, gesehen: Iterable[Seen], total: int | None,
         {**w._asdict(), "skills": [list(s) for s in w.skills],
          "seen": w.seen.isoformat(timespec="seconds")} for w in neueste]}
     try:
-        crew_path().parent.mkdir(parents=True, exist_ok=True)
-        write_json(crew_path(), roh)
+        crew_path(konto).parent.mkdir(parents=True, exist_ok=True)
+        write_json(crew_path(konto), roh)
     except OSError:
         log.exception("Kingsmarch: eigene Arbeiter nicht gespeichert")
         return False

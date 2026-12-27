@@ -18,6 +18,7 @@ from pvx_kingsmarch import workers as w
 from pvx_kingsmarch.recruits import Recruit, Skill
 
 JETZT = datetime(2026, 12, 27, 5, 0)
+KONTO = "TestAccount#1234"
 
 
 def _da(job: str, rang: int, lohn: int, works: str | None = None) -> crew.Seen:
@@ -29,7 +30,7 @@ MINER, FARMER, SMELTER = _da("Mining", 1, 102), _da("Farming", 4, 319), _da("Sme
 
 
 def _loehne(liga: str = "Covens") -> set[int]:
-    return {a.wage for a in crew.load(liga).workers}
+    return {a.wage for a in crew.load(KONTO, liga).workers}
 
 
 def _tut(bild: QImage, breite: int, strich: int, zeile: int) -> None:
@@ -101,50 +102,50 @@ def test_the_number_of_workers_is_read_in_both_windows() -> None:
 
 
 def test_workers_are_kept_per_league_and_updated() -> None:
-    assert crew.add("Covens", [MINER, FARMER], 3, JETZT)
-    crew.add("Ruthless", [SMELTER], 1, JETZT)
-    crew.add("Covens", [_da("Mining", 1, 102, "Mining")], None, JETZT + timedelta(minutes=1))
-    stand = crew.load("Covens")
+    assert crew.add(KONTO, "Covens", [MINER, FARMER], 3, JETZT)
+    crew.add(KONTO, "Ruthless", [SMELTER], 1, JETZT)
+    crew.add(KONTO, "Covens", [_da("Mining", 1, 102, "Mining")], None, JETZT + timedelta(minutes=1))
+    stand = crew.load(KONTO, "Covens")
     assert stand.total == 3 and _loehne() == {102, 319} and _loehne("Ruthless") == {835}
     assert stand.workers[0].works == "Mining" and stand.workers[0].seen > JETZT
-    crew.add("Covens", [MINER], None, JETZT + timedelta(minutes=2))     # bei Raulf: kein Wort dazu
-    assert crew.load("Covens").workers[0].works == "Mining"
-    assert crew.load("Covens").workers[0].name_image().height() == 34
-    assert crew.leagues() == ["Covens", "Ruthless"]
+    crew.add(KONTO, "Covens", [MINER], None, JETZT + timedelta(minutes=2))     # bei Raulf: kein Wort dazu
+    assert crew.load(KONTO, "Covens").workers[0].works == "Mining"
+    assert crew.load(KONTO, "Covens").workers[0].name_image().height() == 34
+    assert crew.leagues(KONTO) == ["Covens", "Ruthless"]
 
 
 def test_two_alike_on_one_picture_are_two() -> None:
-    crew.add("Covens", [MINER, MINER], 2, JETZT)
-    crew.add("Covens", [MINER, MINER], 2, JETZT)
-    assert len(crew.load("Covens").workers) == 2
+    crew.add(KONTO, "Covens", [MINER, MINER], 2, JETZT)
+    crew.add(KONTO, "Covens", [MINER, MINER], 2, JETZT)
+    assert len(crew.load(KONTO, "Covens").workers) == 2
 
 
 def test_who_left_disappears_once_all_others_were_read() -> None:
-    crew.add("Covens", [MINER, FARMER, SMELTER], 3, JETZT)
+    crew.add(KONTO, "Covens", [MINER, FARMER, SMELTER], 3, JETZT)
     spaeter = JETZT + timedelta(days=1)
-    crew.add("Covens", [FARMER], 2, spaeter)
+    crew.add(KONTO, "Covens", [FARMER], 2, spaeter)
     assert _loehne() == {102, 319, 835}         # wer von den beiden ging, ist noch offen
-    crew.add("Covens", [SMELTER], 2, spaeter + timedelta(minutes=1))
+    crew.add(KONTO, "Covens", [SMELTER], 2, spaeter + timedelta(minutes=1))
     assert _loehne() == {319, 835}
-    crew.add("Covens", [_da("Mapping", 1, 868)], 3, spaeter + timedelta(minutes=2))
+    crew.add(KONTO, "Covens", [_da("Mapping", 1, 868)], 3, spaeter + timedelta(minutes=2))
     assert _loehne() == {319, 835, 868}         # ein neuer holt den alten nicht zurück
-    crew.add("Covens", [MINER], 4, spaeter + timedelta(minutes=3))
+    crew.add(KONTO, "Covens", [MINER], 4, spaeter + timedelta(minutes=3))
     assert 102 in _loehne()                     # er selbst schon
 
 
 def test_a_slow_scan_throws_nobody_out() -> None:
-    crew.add("Covens", [MINER, FARMER, SMELTER], 3, JETZT)
-    crew.add("Covens", [FARMER], 2, JETZT + timedelta(days=1))
-    crew.add("Covens", [SMELTER], 2, JETZT + timedelta(days=1, minutes=16))
+    crew.add(KONTO, "Covens", [MINER, FARMER, SMELTER], 3, JETZT)
+    crew.add(KONTO, "Covens", [FARMER], 2, JETZT + timedelta(days=1))
+    crew.add(KONTO, "Covens", [SMELTER], 2, JETZT + timedelta(days=1, minutes=16))
     assert _loehne() == {102, 319, 835}
 
 
 def test_a_damaged_file_is_not_overwritten() -> None:
-    crew.crew_path().parent.mkdir(parents=True, exist_ok=True)
-    crew.crew_path().write_text("{kaputt", encoding="utf-8")
-    assert not crew.add("Covens", [MINER], 1, JETZT)
-    assert crew.crew_path().read_text(encoding="utf-8") == "{kaputt"
-    assert crew.load("Covens") == crew.Crew(None, ())
+    crew.crew_path(KONTO).parent.mkdir(parents=True, exist_ok=True)
+    crew.crew_path(KONTO).write_text("{kaputt", encoding="utf-8")
+    assert not crew.add(KONTO, "Covens", [MINER], 1, JETZT)
+    assert crew.crew_path(KONTO).read_text(encoding="utf-8") == "{kaputt"
+    assert crew.load(KONTO, "Covens") == crew.Crew(None, ())
 
 
 @pytest.fixture
@@ -154,7 +155,7 @@ def liga():
 
 @pytest.fixture
 def tabelle(liga):
-    p = cp.CrewPanel(lambda: liga["name"], lambda: 15)
+    p = cp.CrewPanel(lambda: liga["name"], lambda: 15, lambda: liga.get("konto", KONTO))
     p.show()
     yield p
     p.close()
@@ -166,7 +167,7 @@ def _spalte(p: cp.CrewPanel, col: int) -> list[str]:
 
 def test_the_table_shows_wage_output_and_verdict(tabelle) -> None:
     assert "No workers read" in tabelle.summary.text() and "Show Idle Only" in tabelle.hint.text()
-    crew.add("Covens", [_da("Farming", 3, 417), FARMER, _da("Smelting", 4, 1094, "Smelting"),
+    crew.add(KONTO, "Covens", [_da("Farming", 3, 417), FARMER, _da("Smelting", 4, 1094, "Smelting"),
                         _da("Shipping", 3, 254)], 5, JETZT)
     tabelle.refresh()
     assert "4 of your 5 workers read, 2,084 gold per hour" in tabelle.summary.text()
@@ -182,7 +183,7 @@ def test_the_table_shows_wage_output_and_verdict(tabelle) -> None:
     assert _spalte(tabelle, cp.WORKS_COL)[3] == "Smelting"
     tabelle.table.sortByColumn(cp.WAGE_COL, Qt.SortOrder.AscendingOrder)
     assert _spalte(tabelle, cp.WAGE_COL) == ["254", "319", "417", "1,094"]
-    crew.add("Covens", [], 4, JETZT)
+    crew.add(KONTO, "Covens", [], 4, JETZT)
     tabelle.refresh()
     assert tabelle.hint.isHidden()
 
@@ -190,7 +191,7 @@ def test_the_table_shows_wage_output_and_verdict(tabelle) -> None:
 def test_every_job_has_its_advice_and_says_where_the_cheaper_one_is(tabelle) -> None:
     beide = crew.Seen(Recruit(0, (Skill("Mining", 5), Skill("Farming", 1)), None, 366, own=True),
                       None, MINER.name)
-    crew.add("Covens", [beide, _da("Farming", 1, 117, "Mapping")], 2, JETZT)
+    crew.add(KONTO, "Covens", [beide, _da("Farming", 1, 117, "Mapping")], 2, JETZT)
     tabelle.refresh()
     tipps = [tabelle.table.item(z, cp.VERDICT_COL).toolTip() for z in range(2)]
     assert ("Mining V: use first\nFarming I: leave idle, 117/h is 68% cheaper (now Mapping)"
@@ -199,17 +200,17 @@ def test_every_job_has_its_advice_and_says_where_the_cheaper_one_is(tabelle) -> 
 
 
 def test_when_too_many_are_known_it_says_what_to_do(tabelle) -> None:
-    crew.add("Covens", [MINER], 2, JETZT)
-    crew.add("Covens", [FARMER, SMELTER], 2, JETZT + timedelta(hours=1))
-    crew.add("Covens", [MINER], 3, JETZT + timedelta(hours=2))
-    crew.add("Covens", [], 2, JETZT + timedelta(hours=2))
+    crew.add(KONTO, "Covens", [MINER], 2, JETZT)
+    crew.add(KONTO, "Covens", [FARMER, SMELTER], 2, JETZT + timedelta(hours=1))
+    crew.add(KONTO, "Covens", [MINER], 3, JETZT + timedelta(hours=2))
+    crew.add(KONTO, "Covens", [], 2, JETZT + timedelta(hours=2))
     tabelle.refresh()
     assert "Kingsmarch says you have 2" in tabelle.hint.text()
 
 
 def test_the_league_you_play_in_is_shown_first(tabelle, liga) -> None:
-    crew.add("Covens", [MINER], 1, JETZT)
-    crew.add("Ruthless", [SMELTER, FARMER], 2, JETZT)
+    crew.add(KONTO, "Covens", [MINER], 1, JETZT)
+    crew.add(KONTO, "Ruthless", [SMELTER, FARMER], 2, JETZT)
     tabelle.refresh()
     assert tabelle.table.rowCount() == 1 and not tabelle.league_combo.isHidden()
     tabelle.league_combo.setCurrentIndex(1)
@@ -218,6 +219,37 @@ def test_the_league_you_play_in_is_shown_first(tabelle, liga) -> None:
     liga["name"] = "Ruthless"
     tabelle.refresh()
     assert tabelle.table.rowCount() == 2
+
+
+def test_every_account_has_its_own_workers(liga, tabelle) -> None:
+    crew.add(KONTO, "Covens", [MINER], 1, JETZT)
+    crew.add("Jäger#1234", "Covens", [FARMER, SMELTER], 2, JETZT)
+    crew.add("Jäger#1234", "Standard", [FARMER], 1, JETZT)
+    assert crew.leagues(KONTO) == ["Covens"]
+    tabelle.refresh()
+    assert tabelle.table.rowCount() == 1 and tabelle.league_combo.count() == 1
+    liga["konto"] = "Jäger#1234"
+    tabelle.refresh()
+    assert tabelle.table.rowCount() == 2 and tabelle.league_combo.count() == 2
+
+
+def test_a_key_press_goes_to_the_account_playing(monkeypatch) -> None:
+    from pvx_kingsmarch.window import DustWindow
+    from poe_view.extras import api
+    monkeypatch.setattr(api, "game_is_foreground", lambda: False)
+    monkeypatch.setattr(api, "game_to_screen", lambda rechteck: rechteck)
+    konto = [KONTO]
+    fenster = DustWindow(lambda _l: [], lambda _l: None, lambda: "Covens",
+                         account=lambda: konto[0])
+    monkeypatch.setattr(fenster.recruits, "_grab", lambda: _fenster("Smelting", FREI, HIER))
+    fenster.recruits.read_now()
+    assert len(crew.load(KONTO, "Covens").workers) == len(FREI + HIER) == \
+        len(fenster.recruits._eigene) == fenster.crew.table.rowCount()
+    konto[0] = "Demo#1"
+    fenster.follow()                                    # angemeldet, während es offen ist
+    assert fenster.crew.table.rowCount() == 0 == len(fenster.recruits._eigene)
+    assert crew.leagues("Demo#1") == []
+    fenster.close()
 
 
 def test_a_key_press_fills_the_table(monkeypatch) -> None:

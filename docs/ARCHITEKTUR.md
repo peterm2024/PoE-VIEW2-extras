@@ -991,7 +991,7 @@ umgekehrt eingetragen. Aufgeklärt hat es Peters Bild vom Schmelzofen
 **Maßstab.** Eine Tabelle üblicher Löhne gibt es weder auf poewiki.net noch
 auf poedb.tw noch in den Anleitungen. Verglichen wird deshalb mit den
 Arbeitern, die man selbst schon gelesen hat (`kingsmarch-recruits.jsonl`, je
-Liga, jeder einmal), und zwar der Lohn für gleich viel Arbeit: geteilt durch
+Liga, jeder einmal, für alle Konten gemeinsam: der Lohn hängt nicht am Konto), und zwar der Lohn für gleich viel Arbeit: geteilt durch
 1 / 1,5 / 2,05 / 2,72 / 3,5 je Rang (poewiki.net, dort für Farmer und
 Disenchanter belegt; beim Schmelzen passt Rang IV). Unter fünf anderen gibt es
 kein Urteil, grün ist das billigste Viertel, solange man selbst noch niemanden
@@ -1013,8 +1013,8 @@ sie, wer zuerst da ist; der andere sagt es in der Zeile neben der Auswahl.
 
 Peter, 2026-12-27: "Wir sollten in PV auch eine Tabelle mit unseren aktuell
 rekrutierten Arbeitern anzeigen". Die API kennt sie nicht. Die Liste wächst
-deshalb aus denselben Tastendrücken wie die Schilder (§4.84), je Liga in
-`kingsmarch-workers.json`: Raulfs rechte Liste und die Workers-Fenster der
+deshalb aus denselben Tastendrücken wie die Schilder (§4.84), je Liga, in
+einer Datei je Konto (`kingsmarch-workers-<Konto>.json`): Raulfs rechte Liste und die Workers-Fenster der
 Stationen zeigen sechs bis sieben auf einmal.
 
 **Der Name ist ein Bild.** Er steht in Handschrift da, und gelesen wird sie

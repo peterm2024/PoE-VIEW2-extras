@@ -31,7 +31,9 @@ GOOD_SHARE = 0.75       # billiger als so viele: grün
 
 def log_path() -> Path:
     """Als Funktion, damit die Testfixture greift. Neben, nicht in ``cache``:
-    Was Raulf einmal angeboten hat, kommt nicht wieder."""
+    Was Raulf einmal angeboten hat, kommt nicht wieder. Und für alle Konten
+    dieselbe: Was ein Arbeiter kostet, hängt an der Liga, nicht am Konto,
+    und mit jedem weiteren wird der Vergleich besser."""
     return data_dir() / "kingsmarch-recruits.jsonl"
 
 
