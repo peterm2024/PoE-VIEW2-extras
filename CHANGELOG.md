@@ -146,14 +146,14 @@ Gegenüber v0.35.0 hat sich geändert:
   Schild zeigt den gelesenen Lohn, die Menge je Stunde und was 1.000 Barren
   an Lohn kosten. Die eigenen Arbeiter bekommen je Beruf eine Reihenfolge;
   wer deutlich teurer ist als der billigste (einstellbar, Vorgabe 15 %),
-  soll idlen. Auf dem Schiff zählt der Lohn je Rang, denn die Ränge der
-  Mannschaft zählen zusammen (Peter: "auch wenn er der einzige 5er ist
+  soll idlen. Auf dem Schiff und beim Kartenlaufen zählt der Lohn je Rang,
+  denn die Ränge aller zählen zusammen (Peter: "auch wenn er der einzige 5er ist
   sollten wir ihn nicht benutzen"). Bei Raulf steht, was ein Neuer gegenüber dem billigsten
   eigenen spart und wann seine Kosten wieder drin sind.
 - **Kingsmarch: Wen man entlassen kann** (Peter: "Infos zum Releasen der
   Worker (Warnung: zu teuer)"). "🚪 release: too costly" steht bei Arbeitern,
   die in jedem ihrer Berufe ein deutlich billigerer eigener ersetzt (beim
-  Segeln sechs, eine volle Mannschaft), und erst, wenn alle Arbeiter gelesen
+  Segeln und Kartenlaufen sechs, eine volle Mannschaft), und erst, wenn alle Arbeiter gelesen
   sind. Wer in einem anderen seiner Berufe gebraucht wird, bekommt diesen
   genannt statt "leave idle".
 - **Kingsmarch: Aufträge für die Schiffe** (Peter: "Du als Auftraggeber

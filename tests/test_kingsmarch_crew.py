@@ -3,6 +3,7 @@ zeichnet ``test_kingsmarch_recruits``."""
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta
 
 import pytest
@@ -133,6 +134,51 @@ def test_who_left_disappears_once_all_others_were_read() -> None:
     assert _loehne() == {319, 835, 868}         # ein neuer holt den alten nicht zurück
     crew.add(KONTO, "Covens", [MINER], 4, spaeter + timedelta(minutes=3))
     assert 102 in _loehne()                     # er selbst schon
+
+
+def test_who_was_read_just_before_leaving_is_the_one_who_left() -> None:
+    """Peter, 2026-12-27: Er entließ einen Kartenläufer Sekunden nach dem Lesen,
+    ausgetragen wurde der Schürfer, der am längsten nicht zu sehen war."""
+    def lies(minute: float, soll: int, *wer: crew.Seen) -> None:
+        crew.add(KONTO, "Covens", list(wer), soll, JETZT + timedelta(minutes=minute))
+    lies(0, 3, MINER)
+    lies(1, 3, FARMER)
+    lies(2, 3, SMELTER)
+    lies(2.2, 2, FARMER)                        # SMELTER ist jetzt weg
+    assert _loehne() == {102, 319, 835} and not crew.load(KONTO, "Covens").complete
+    lies(3, 2, MINER)
+    assert _loehne() == {102, 319} and crew.load(KONTO, "Covens").complete
+
+
+def test_one_left_and_one_hired_keep_the_number() -> None:
+    neuer = _da("Mapping", 1, 868)
+    crew.add(KONTO, "Covens", [MINER], 3, JETZT)
+    crew.add(KONTO, "Covens", [FARMER, SMELTER], 3, JETZT + timedelta(minutes=1))
+    crew.add(KONTO, "Covens", [neuer, FARMER], 3, JETZT + timedelta(minutes=2))
+    assert _loehne() == {102, 319, 835, 868}    # wer für ihn ging, ist noch offen
+    crew.add(KONTO, "Covens", [MINER], 3, JETZT + timedelta(minutes=3))
+    assert _loehne() == {102, 319, 868}
+
+
+def test_everyone_on_one_picture_is_there_whatever_the_number_says() -> None:
+    crew.add(KONTO, "Covens", [MINER, FARMER, SMELTER], 1, JETZT)       # "18" als "1" gelesen
+    assert _loehne() == {102, 319, 835}
+
+
+def test_a_list_from_before_heals_with_one_scan() -> None:
+    """Peters Datei: der Falsche ausgetragen, "since" fehlt noch."""
+    crew.add(KONTO, "Covens", [MINER, FARMER, SMELTER], 3, JETZT)
+    pfad = crew.crew_path(KONTO)
+    roh = json.loads(pfad.read_text(encoding="utf-8"))
+    del roh["Covens"]["since"]
+    roh["Covens"]["total"] = 2
+    for w in roh["Covens"]["workers"]:
+        w["gone"] = w["wage"] == 102
+    pfad.write_text(json.dumps(roh), encoding="utf-8")
+    assert _loehne() == {319, 835}
+    crew.add(KONTO, "Covens", [FARMER], 2, JETZT + timedelta(minutes=5))
+    crew.add(KONTO, "Covens", [MINER], 2, JETZT + timedelta(minutes=6))
+    assert _loehne() == {102, 319}
 
 
 def test_a_slow_scan_throws_nobody_out() -> None:

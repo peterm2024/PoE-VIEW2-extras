@@ -78,8 +78,8 @@ class CrewPanel(QWidget):
                                "Miners and smelters: with Verisium. The lower the better."),
                 (VALUE_COL, "Shipment value the work adds for each gold of wage."),
                 (VERDICT_COL, "Who does the same work for the least gold? How long it takes does\n"
-                              "not count. Shipping and Mapping: compared by wage with workers of\n"
-                              "at least the same rank. Release: that is so for every job they have.\n"
+                              "not count. Shipping and Mapping: the least gold per rank, for a\n"
+                              "crew of six. Release: that is so for every job they have.\n"
                               "Hover over a cell for the other jobs.")):
             self.table.horizontalHeaderItem(col).setToolTip(text)
         self.table.verticalHeader().setVisible(False)

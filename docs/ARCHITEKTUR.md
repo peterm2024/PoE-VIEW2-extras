@@ -996,7 +996,8 @@ auf poedb.tw noch in den Anleitungen. Verglichen wird deshalb mit den
 Arbeitern, die man selbst schon gelesen hat (`kingsmarch-recruits.jsonl`, je
 Liga, jeder einmal, für alle Konten gemeinsam: der Lohn hängt nicht am Konto), und zwar der Lohn für gleich viel Arbeit: geteilt durch
 1 / 1,5 / 2,05 / 2,72 / 3,5 je Rang (poewiki.net, dort für Farmer und
-Disenchanter belegt; beim Schmelzen passt Rang IV). Unter fünf anderen gibt es
+Disenchanter belegt; beim Schmelzen passt Rang IV), bei Shipping und Mapping
+durch den Rang selbst (§4.86). Unter fünf anderen gibt es
 kein Urteil, grün ist das billigste Viertel, solange man selbst noch niemanden
 mit dem Beruf hat (sonst gilt §4.86). Jeder Arbeiter tut immer nur
 eins, also zählt sein bester gesuchter Beruf. Bei Shipping und Mapping senkt
@@ -1036,7 +1037,13 @@ Programm sie für denselben.
 
 **Wer entlassen ist, zeigt sich nur an der Gesamtzahl.** Dass jemand auf einem
 Bild fehlt, sagt nichts. Über der Liste steht aber "18/90": Sind so viele
-innerhalb von 15 Minuten gelesen, gelten die übrigen als gegangen. Sie bleiben
+innerhalb von 15 Minuten gelesen, gelten die übrigen als gegangen. Gezählt wird
+erst ab dem Bild, auf dem sich die Zahl geändert hat oder ein Unbekannter
+auftauchte (`since`). Ohne das traf es am 2026-12-27 den Falschen: Peter
+entließ einen Kartenläufer Sekunden, nachdem er gelesen war, ausgetragen wurde
+der billigste Schürfer, der am längsten nicht auf einem Bild stand. Nach jeder
+Änderung muss die Liste also einmal ganz gelesen werden, bis dahin rät das
+Programm nicht zum Entlassen. Ausgetragene bleiben
 in der Datei (`gone`) und kommen zurück, sobald sie wieder auf einem Bild
 stehen. In Raulfs Fenster ist diese Zahl größer gesetzt als die Löhne und wird
 vor dem Vergleich auf deren Größe verkleinert. Ist sie nicht zu lesen, gilt die
@@ -1072,20 +1079,20 @@ darüber, ob ein billigerer danebensteht.
 **Die eigenen** bekommen eine Reihenfolge je Beruf ("use first", "use 2nd,
 581/h is 2% cheaper"). Ab 15 % Unterschied, einstellbar, heißt es "leave
 idle". Statt des Namens steht der Lohn des Billigeren da, Namen liest das
-Programm nicht. Beim Kartenlaufen senkt der Rang das Risiko, nicht die Dauer:
-Dort zählt der Lohn selbst, und nur gegen Arbeiter mit mindestens demselben
-Rang.
+Programm nicht.
 
-**Auf dem Schiff zählt der Lohn je Rang** (Peter, 2026-12-27: "Emelie Hutt
+**Auf dem Schiff und beim Kartenlaufen zählt der Lohn je Rang** (Peter, 2026-12-27: "Emelie Hutt
 kostet viel zu viel im Verhältnis zu David Calmesnil, auch wenn er der einzige
 5er ist sollten wir ihn nicht benutzen sondern eher nach neuen Arbeitern
-Ausschau halten"). Vorher galt dort dieselbe Regel wie beim Kartenlaufen, und
-der einzige Rang V war mit 957 je Stunde immer "use first". Das Risiko hängt
-aber von der Summe der Ränge an Bord ab (poewiki.net, Kingsmarch): Rang V für
+Ausschau halten", danach fürs Kartenlaufen: "Bitte stelle alles so um").
+Vorher zählte dort der Lohn selbst, nur gegen Arbeiter mit mindestens demselben
+Rang, und der einzige Rang V war mit 957 je Stunde immer "use first". Das Risiko
+hängt aber von der Summe der Ränge aller ab, die zusammen losziehen
+(poewiki.net, Kingsmarch): Rang V für
 957 sind 191 je Rang, Rang IV für 284 sind 71. Grün sind die sechs billigsten
 je Rang, eine volle Mannschaft; ab dem Doppelten des billigsten heißt es "too
 costly", auch wenn an Bord Platz wäre. Ein Angebot bei Raulf misst sich am
-Letzten der sechs. Beim Entlassen bleibt es bei "mindestens derselbe Rang":
+Letzten der sechs. Beim Entlassen muss einer der sechs mindestens seinen Rang haben:
 Das ist endgültig, und für eine wertvolle Ladung zählt der Rang.
 
 **Zu lange Hinweise** bekommen eine kleinere Schrift, bis sie passen; auf Peters
@@ -1095,8 +1102,9 @@ Foto stand "254/h is 12% cheape".
 die der Neue statt seiner arbeitet, für dieselbe Menge, und nach wie vielen
 Arbeitsstunden sind die Kosten wieder drin? Grün wird es bis 24 Stunden. Der
 Reroll (2.000 oder 16.000 Gold) steckt nicht darin, der ist beim Lesen schon
-bezahlt. Ein billigerer Kartenläufer mit niedrigerem Rang wird nicht grün
-("saves 479/h, but more risk").
+bezahlt. Ein billigerer Seemann oder Kartenläufer mit niedrigerem Rang wird
+nicht grün ("saves 120/h, but more risk"). Solange die Sechs nicht voll sind,
+entscheiden die üblichen Preise (§4.84).
 
 **Auch ohne Erz wird verglichen** (Peter, 2026-12-27: "Emelie Hutt ist doch viel
 zu teuer, oder?", "Unser Tool zeigt mir aber einen grünen Rahmen an"). Bis
@@ -1113,11 +1121,11 @@ günstig, wird auch keiner empfohlen.
 **Entlassen** (`dispensable`; Peter, 2026-12-27: "Infos zum Releasen der Worker
 (Warnung: zu teuer)"). Rot wird nur, wer in JEDEM seiner Berufe ersetzbar ist:
 Ein anderer eigener ist um die eingestellte Schwelle billiger, beim Segeln
-sechs, eine volle Mannschaft. Der Billigste je Beruf ist es also nie, und man
+und Kartenlaufen sechs, eine volle Mannschaft. Der Billigste je Beruf ist es also nie, und man
 kann allen Hinweisen auf einmal folgen. Entlassen ist endgültig, deshalb
 schweigt das Programm, bis so viele Arbeiter gelesen sind, wie das Spiel nennt:
 Sonst wäre der "billigere andere" womöglich schon auf See geblieben. Von Peters
-19 Arbeitern trifft es einen, einen Kartenläufer für 2.322 je Stunde. Untätige
+18 Arbeitern trifft es keinen. Untätige
 kosten nichts; gewonnen ist also Platz und Übersicht, kein Gold. Ob das Spiel
 beim Entlassen etwas verlangt oder erstattet, steht in keiner Quelle.
 

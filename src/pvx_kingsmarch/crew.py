@@ -11,7 +11,9 @@ stehen auf EINEM Bild zwei gleiche, sind es zwei.
 
 Wer entlassen wurde, fehlt einfach, und das sagt kein Bild allein. Oben im
 Fenster steht aber, wie viele es sind ("18/90"): Sind so viele innerhalb von
-``SCAN`` gelesen, gehören die übrigen nicht mehr dazu.
+``SCAN`` gelesen, gehören die übrigen nicht mehr dazu. Gezählt wird erst ab
+dem Bild, auf dem sich zuletzt etwas geändert hatte: Wer davor gelesen wurde,
+kann inzwischen der Entlassene sein.
 """
 
 from __future__ import annotations
@@ -180,6 +182,7 @@ def add(konto: str, liga: str, gesehen: Iterable[Seen], total: int | None,
         log.exception("Kingsmarch: eigene Arbeiter von %s nicht gelesen", liga)
         return False
     alle = {(w.skills, w.wage, w.number): w for w in liste}
+    bekannt = set(alle)
     gleiche: Counter[tuple] = Counter()
     for s in gesehen:
         art = (s.recruit.skills, s.recruit.wage)
@@ -191,9 +194,16 @@ def add(konto: str, liga: str, gesehen: Iterable[Seen], total: int | None,
             vorher.name if vorher else _png(s.name), False, schluessel[2])
     total = alt if total is None else total
     neueste = sorted(alle.values(), key=lambda w: w.seen, reverse=True)
-    if total and len(neueste) > total and neueste[0].seen - neueste[total - 1].seen <= SCAN:
+    try:
+        seit = datetime.fromisoformat((roh.get(liga) or {})["since"])
+    except (KeyError, TypeError, ValueError):
+        seit = jetzt
+    if total != alt or alle.keys() - bekannt:
+        seit = jetzt
+    if (total and len(neueste) > total and neueste[total - 1].seen >= max(seit, neueste[0].seen - SCAN)
+            and neueste[total].seen < neueste[total - 1].seen):
         neueste[total:] = [w._replace(gone=True) for w in neueste[total:]]
-    roh[liga] = {"total": total, "workers": [
+    roh[liga] = {"total": total, "since": seit.isoformat(timespec="seconds"), "workers": [
         {**w._asdict(), "skills": [list(s) for s in w.skills],
          "seen": w.seen.isoformat(timespec="seconds")} for w in neueste]}
     try:

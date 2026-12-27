@@ -32,7 +32,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QGridLayout, QHBoxL
 from poe_view.extras import api
 from poe_view.extras.api import LEFT_OF_ONE, GlobalHotkey, KeyDialog, key_label, tone_color
 from pvx_kingsmarch import advice, crew, look, output, recruit_log
-from pvx_kingsmarch.recruits import (JOBS, RANKS, Recruit, Sheet, Skill, read_recruits)
+from pvx_kingsmarch.recruits import (JOBS, RANKS, TEAM, Recruit, Sheet, Skill, read_recruits)
 from pvx_kingsmarch.workers import Workers, read_workers
 
 log = logging.getLogger(__name__)
@@ -46,7 +46,7 @@ _RANK_KEY = "extras/kingsmarch/min_rank/"
 _IDLE_KEY = "extras/kingsmarch/idle_from"
 _NICHT = 9                                  # gespeicherter Mindestrang für "nicht gesucht"
 _SPALTEN = ("Jobs", "Cost", "Wage/h", "Best used for", "Makes/h", "Gold per 1,000",
-            "Value/gold", "Gold per work-hour", "All seen so far", "Your own workers")
+            "Value/gold", "Gold per work-hour or rank", "All seen so far", "Your own workers")
 
 
 def _name(skill: Skill) -> str:
@@ -178,17 +178,18 @@ class RecruitPanel(QWidget):
             "The notes disappear with your next click, because the list may change with it.\n"
             "A work-hour is what a rank I worker does in one hour; a higher rank does "
             "1.5, 2.05, 2.72 or 3.5 times as much (poewiki.net). A low price per work-hour "
-            "means a cheap worker. For Shipping and Mapping the rank also lowers the risk; on a "
-            "ship the ranks of the crew add up, so sailors are compared by gold per rank.\n"
+            "means a cheap worker. For Shipping and Mapping the rank lowers the risk "
+            "instead, and the ranks of everyone who goes add up, so these are compared by gold per "
+            "rank.\n"
             "Workers without work cost nothing, and the amount stays the same however long it takes. "
             "So your own are ranked by what the same work costs with them, and whoever is clearly "
             "dearer than your cheapest is better left idle. A new worker is measured against your "
             "cheapest too: green means the cost of hiring is back within "
             f"{advice.PAYBACK_HOURS} hours of work.\n"
-            "Release: for every job of theirs another of your own is clearly cheaper; for Shipping it "
-            f"takes {advice.CREW_SIZE}, a full crew. It cannot be undone, so the note only appears once as "
-            "many of your workers are read as Kingsmarch says you have. The rank of several Mappers on "
-            "one map adds up: if you send them out together, keep them.")
+            "Release: for every job of theirs another of your own is clearly cheaper; for Shipping and "
+            f"Mapping it takes {advice.CREW_SIZE}, a full crew. It cannot be undone, so the note only appears once as "
+            "many of your workers are read as Kingsmarch says you have. The notes stay in place when you "
+            "scroll: check that the wage in the note is the one next to it.")
         self.help.setWordWrap(True)
         aufbau = QVBoxLayout(self)
         aufbau.addLayout(kopf)
@@ -202,7 +203,7 @@ class RecruitPanel(QWidget):
         self.table.setHorizontalHeaderLabels(_SPALTEN)
         self.seen_table = QTableWidget(len(JOBS), 5)
         self.seen_table.setHorizontalHeaderLabels(
-            ("Job", "Workers seen", "Cheapest work-hour", "Middle work-hour", ""))
+            ("Job", "Workers seen", "Cheapest work-hour or rank", "Middle", ""))
         for tabelle in (self.table, self.seen_table):
             tabelle.verticalHeader().setVisible(False)
             tabelle.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -414,12 +415,12 @@ class RecruitPanel(QWidget):
 
     def _menge(self, r: Recruit, skill: Skill, preis: float) -> str:
         """Was er schafft und was das kostet. Wo es keine zählbare Menge gibt,
-        steht der Lohn je Arbeitsstunde, beim Segeln der je Rang."""
-        if skill.job == advice.CREW:
+        steht der Lohn je Arbeitsstunde, beim Segeln und Kartenlaufen der je Rang."""
+        if skill.job in TEAM:
             return f"{_gold(r.wage / skill.rank)} gold per rank"
         ertrag = self._ertrag(r, skill)
         if ertrag is None:
-            return "" if r.own and skill.job in advice.RISK else f"{_gold(preis)} gold per work-hour"
+            return f"{_gold(preis)} gold per work-hour"
         if not ertrag.what:
             return f"about {_gold(round(ertrag.value, -3))} value/h"
         gold = f"{_gold(ertrag.per_thousand(r.wage))} gold/1k"
@@ -464,7 +465,7 @@ class RecruitPanel(QWidget):
             return urteil, compared(urteil), look.GOOD if urteil.good else look.PLAIN
         if spart[0] >= 0.5:
             return urteil, f"saves {_gold(spart[0])}/h, but more risk", look.PLAIN
-        if urteil.skill.job == advice.CREW:
+        if urteil.skill.job in TEAM:
             return urteil, "no better than your crew", look.PLAIN
         return urteil, f"no better than yours at {_gold(spart[1].wage)}/h", look.PLAIN
 
@@ -498,7 +499,7 @@ class RecruitPanel(QWidget):
             elif (ton != look.GOOD and urteil and urteil.skill.job != gemeint.skill.job
                   and self._einsatz(r, urteil.skill)[1] == look.GOOD):
                 zeilen.append(f"better used for {_name(urteil.skill)}")
-            elif ton == look.WARN and gemeint.skill.job == advice.CREW:
+            elif ton == look.WARN and gemeint.skill.job in TEAM:
                 platz = advice.place(r, gemeint.skill, self._eigene)
                 zeilen.append("six others are cheaper" if platz.position > advice.CREW_SIZE
                               else "better hire a replacement")

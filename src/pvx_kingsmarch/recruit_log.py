@@ -7,7 +7,8 @@ Arbeiter wird einmal gemerkt, und ein neuer wird mit denen verglichen,
 die denselben Beruf haben.
 
 Verglichen wird der Lohn für gleich viel Arbeit (``recruits.work_price``),
-nicht der Lohn selbst: Rang II kostet mehr, schafft aber auch mehr.
+nicht der Lohn selbst: Rang II kostet mehr, schafft aber auch mehr. Beim
+Segeln und Kartenlaufen ist es der Lohn je Rang.
 """
 
 from __future__ import annotations
@@ -87,7 +88,7 @@ def add(liga: str, recruits: Iterable[Recruit]) -> int:
 
 def prices(seen: Iterable[Recruit], job: str) -> list[float]:
     """Der Lohn je Arbeitsstunde aller, die den Beruf haben, billigste zuerst."""
-    return sorted(work_price(r.wage, s.rank) for r in seen for s in r.skills
+    return sorted(work_price(r.wage, s) for r in seen for s in r.skills
                   if s.job == job and r.wage is not None and s.rank)
 
 
@@ -121,7 +122,7 @@ def judge(recruit: Recruit, seen: Iterable[Recruit],
     for s in recruit.skills:
         if not s.job or not s.rank or s.rank < wanted.get(s.job, 9):
             continue
-        preis = work_price(recruit.wage, s.rank)
+        preis = work_price(recruit.wage, s)
         liste = prices(andere, s.job)
         urteile.append(Verdict(s, preis, len(liste), sum(p > preis for p in liste),
                                median(liste) if liste else None))

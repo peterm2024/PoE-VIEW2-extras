@@ -350,6 +350,12 @@ def read_recruits(bild: QImage) -> Sheet | None:
                  None if lagen[1] is None else _anzahl(bild, links))
 
 
-def work_price(wage: int, rank: int) -> float:
-    """Gold für so viel Arbeit, wie ein Arbeiter mit Rang I je Stunde schafft."""
-    return wage / WORK[rank - 1]
+# Hier fährt oder läuft eine Gruppe, und die Ränge aller zählen zusammen
+# (poewiki.net): kein Tempo, sondern Sicherheit.
+TEAM = ("Shipping", "Mapping")
+
+
+def work_price(wage: int, skill: Skill) -> float:
+    """Gold für so viel Arbeit, wie ein Arbeiter mit Rang I je Stunde schafft;
+    auf dem Schiff und beim Kartenlaufen Gold je Rang."""
+    return wage / (skill.rank if skill.job in TEAM else WORK[skill.rank - 1])
