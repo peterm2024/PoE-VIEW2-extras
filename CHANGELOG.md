@@ -155,7 +155,8 @@ Gegenüber v0.35.0 hat sich geändert:
   Aufträge zur Wahl, die Schiffe auf See und eine Karte aus 6 Häfen und 10
   Waren, die sich mit jeder Fahrt füllt. PoE-VIEW2 verrät nicht, was die Häfen
   geben. Was ein Schiff brachte, liest es aus dem Inventar vor und nach dem
-  Besuch (kurz `/hideout` und `/kingsmarch` genügt), eingetippt wird nichts. Dazu Titel vom Landlubber aufwärts und
+  Besuch (kurz `/hideout` und `/kingsmarch` genügt, bei viel Beute mehrmals),
+  eingetippt wird nichts. Dazu Titel vom Landlubber aufwärts und
   neue Kapitel, bei denen das alte in der Datei bleibt.
 - **Kingsmarch: eine Liga-Auswahl für alle Reiter**, dazu Kacheln,
   Farben und Symbole: Grün ✅ anheuern oder arbeiten lassen, Gelb 💤 stehen

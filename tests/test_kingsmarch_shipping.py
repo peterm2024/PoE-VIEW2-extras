@@ -289,6 +289,19 @@ def test_the_state_may_still_come_when_a_map_begins() -> None:
     assert b.items("PeterM", LIGA, [_item("Leather Belt", "g")], jetzt=621)
 
 
+def test_what_was_stored_in_the_hideout_does_not_hide_the_next_load() -> None:
+    b = _besuch()
+    b.zone("HideoutProbe", True, 600)
+    assert b.items("PeterM", LIGA, [_item("Chaos Orb", "c", stapel=10)], jetzt=601)
+    b.zone(v.AREA, True, 620)                           # die zehn liegen jetzt in der Truhe
+    assert b.needs_start
+    b.items("PeterM", LIGA, [], jetzt=700)              # kommt spät, ist aber der Anfang
+    assert not b.needs_start
+    b.zone("HideoutProbe", True, 800)
+    assert b.items("PeterM", LIGA, [_item("Chaos Orb", "d", stapel=8)], jetzt=801)
+    assert b.results[-1][1] == {"Currency": {"Chaos Orb": 8}}
+
+
 def test_a_map_in_between_makes_the_last_state_useless() -> None:
     b = _besuch()
     b.zone("MapWorldsProbe", False, 600)
@@ -324,11 +337,15 @@ def test_the_listener_asks_once_more_when_it_was_too_soon(monkeypatch) -> None:
     ohr = live.KingsmarchListener(lambda: None)
     ohr.zone_changed(kontext, ZoneChange("Kingsmarch", v.AREA, ""))
     ohr.items_updated(kontext, ItemsUpdate("PeterM", LIGA, [], None))
-    spaeter.pop()()                                     # noch da: nichts zu holen
+    spaeter.pop()()                                     # der Anfang ist da: nichts zu holen
     assert len(antworten) == 1
     ohr.zone_changed(kontext, ZoneChange("My Hideout", "HideoutProbe", v.AREA))
     spaeter.pop()()
     assert len(antworten) == 3 and spaeter == []        # ein zweites Mal, nicht endlos
+    ohr.items_updated(kontext, ItemsUpdate("PeterM", LIGA, [_item("Leather Belt", "g")], []))
+    ohr.zone_changed(kontext, ZoneChange("Kingsmarch", v.AREA, "HideoutProbe"))
+    spaeter.pop()()                                     # der Anfang fehlt noch
+    assert len(antworten) == 5
 
 
 def test_the_listener_asks_for_items_and_knows_the_stash() -> None:
@@ -408,21 +425,47 @@ def test_the_result_appears_by_itself_while_waiting(panel) -> None:
     assert list(panel.chips) == ["Rings"] and panel.save_button.isEnabled()
 
 
-def test_the_next_ship_waits_until_the_first_is_confirmed(panel) -> None:
+def test_a_big_load_takes_several_trips(panel) -> None:
+    """Peter, 2026-12-27: "dass man nicht nur einmal zum Identifizieren ins
+    Hideout portet und zurück kommt"."""
+    panel.send(HAFEN, (A,))
+    panel.visit.results = [(LIGA, {"Rings": {"Gold Ring": 2}, "Jewels": {"Cobalt Jewel": 1}}),
+                           (LIGA, {"Rings": {"Gold Ring": 1, "Coral Ring": 4}})]
+    panel.collect(panel.voyages[0].sent)                # zwei Gänge lagen schon bereit
+    panel.chips["Jewels"].click()
+    panel.visit.results.append((LIGA, {"Belts": {"Leather Belt": 1}}))
+    panel.visit_changed()                               # ein dritter, während es offen ist
+    assert "3 trips" in panel.step.text() and not panel.chips["Jewels"].isChecked()
+    panel.save_button.click()
+    assert panel.voyages[0].found == {"Rings": {"Gold Ring": 3, "Coral Ring": 4},
+                                      "Belts": {"Leather Belt": 1}}
+    assert panel.visit.results == []
+
+
+def test_the_last_trip_can_belong_to_the_next_ship(panel) -> None:
     panel.send(HAFEN, (A,))
     panel.send(PORTS[1], (B,))
     panel.visit.results = [(LIGA, {"Rings": {"Gold Ring": 1}})]
     panel.collect(panel.voyages[0].sent)
+    assert _knoepfe(panel, "another ship") == []
     panel.visit.results.append((LIGA, {"Belts": {"Leather Belt": 1}}))
     panel.visit_changed()
-    assert list(panel.chips) == ["Rings"]
-    _knoepfe(panel, "Not yet")[0].click()               # zurück in die Reihe, an ihren Platz
-    assert [list(f) for _l, f in panel.visit.results] == [["Rings"], ["Belts"]]
-    panel.collect(panel.voyages[0].sent)
+    _knoepfe(panel, "another ship")[0].click()
+    panel.visit_changed()                               # zurück nach Kingsmarch
+    assert list(panel.chips) == ["Rings"] and "is empty" in panel.step.text()
     panel.save_button.click()
     panel.collect(panel.voyages[1].sent)
     panel.save_button.click()
     assert [list(f.found) for f in panel.voyages] == [["Rings"], ["Belts"]]
+
+
+def test_not_yet_puts_every_trip_back_in_its_place(panel) -> None:
+    panel.send(HAFEN, (A,))
+    gaenge = [(LIGA, {"Rings": {"Gold Ring": 1}}), (LIGA, {"Belts": {"Leather Belt": 1}})]
+    panel.visit.results = list(gaenge)
+    panel.collect(panel.voyages[0].sent)
+    _knoepfe(panel, "Not yet")[0].click()
+    assert panel.visit.results == gaenge
 
 
 def test_switching_ships_keeps_what_was_compared(panel) -> None:
@@ -452,12 +495,11 @@ def test_without_a_comparison_kinds_are_picked_by_hand(panel) -> None:
     panel.add_kind("Rings")
     panel.chips["Belts"].click()
     panel.add_kind("Quivers")                           # Weggeklicktes bleibt weg
-    assert list(panel.chips) == ["Rings", "Quivers"]
+    assert not panel.chips["Belts"].isChecked()
     panel.visit.results = [(LIGA, {"Jewels": {"Cobalt Jewel": 1}})]
-    panel.visit_changed()                               # überschreibt das nicht
-    assert list(panel.chips) == ["Rings", "Quivers"]
+    panel.visit_changed()                               # kommt dazu, überschreibt nichts
     panel.save_button.click()
-    assert set(panel.voyages[0].found) == {"Rings", "Quivers"}
+    assert set(panel.voyages[0].found) == {"Rings", "Quivers", "Jewels"}
 
 
 def test_lost_and_never_left_leave_the_list_but_stay_in_the_file(panel) -> None:

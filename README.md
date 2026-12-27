@@ -184,7 +184,9 @@ one of three orders, load the ship as it says and press *Sent*. When it is
 back, press *Rewards taken*, take everything into your inventory and leave
 Kingsmarch, quickest with `/hideout` and back with `/kingsmarch`: PoE-VIEW2
 compares your inventory before and after the visit, and you confirm what came
-from the ship. Do that after every ship, or their rewards mix. One voyage makes a field suspected, a
+from the ship. If it is more than you can carry, go several times, every trip
+is added until you confirm. Take one ship after the other, or their rewards
+mix. One voyage makes a field suspected, a
 second one certain. Ordinary shipments count too, and *I need* looks up the
 way to anything you have already found. This is new and has not been tried in
 the game yet.

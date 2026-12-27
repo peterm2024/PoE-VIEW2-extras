@@ -55,7 +55,9 @@ everything into your inventory and leave Kingsmarch. The game reports your
 inventory when you change the zone, so PoE-VIEW2 can compare it with the one
 you came with and shows what is new: click away what did not come from the
 ship and confirm. The quickest way is typing <i>/hideout</i> in the chat and
-then <i>/kingsmarch</i>. Do that after every ship, or their rewards mix. For this
+then <i>/kingsmarch</i>. If the ship brought more than you can carry, go
+several times: every trip is added until you confirm. Take one ship after the
+other, or their rewards mix. For this
 PoE-VIEW2 has to be running and logged in, with the Client.txt set; otherwise
 <i>Add</i> lets you pick the kinds by hand.</p>
 <p>The map below shows what you have found out. <b>?</b> is unknown, <b>❔</b>

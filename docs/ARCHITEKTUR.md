@@ -1132,8 +1132,11 @@ neuen nach dem Verlassen. Der darf kommen, bis eine Zone mit Beute wieder
 verlassen wird; Städte und Hideout zählen nicht. Mit `/hideout` und
 `/kingsmarch` (Peters Weg) ist man oft schon zurück, bevor er da ist, dann wird
 noch gegen den Anfang des vorigen Besuchs verglichen. Jeder Besuch ergibt einen
-eigenen Eintrag, der auf sein Schiff wartet: drei Schiffe, dreimal
-`/hideout`. Was vorher in einem Fach lag, zählt nicht, Stapel zählen
+eigenen Eintrag. **Ein Schiff kann mehrere Gänge brauchen** (Peter: "dass man
+nicht nur einmal zum Identifizieren ins Hideout portet"): Solange es offen
+ist, bekommt es jeden weiteren; "Last trip was another ship" gibt den letzten
+zurück. Im Hideout wird dazwischen eingelagert, deshalb ist der Stand von dort
+nur ein vorläufiger Anfang, bis in Kingsmarch ein frischer kommt. Was vorher in einem Fach lag, zählt nicht, Stapel zählen
 nach Menge. Kurz nach der Ankunft kommt manchmal noch der Stand von davor,
 deshalb gilt bis 60 s der jeweils letzte als Anfang. Bestätigt wird von Hand:
 Zwei in EINEM Besuch geleerte Schiffe lassen sich nicht trennen. Der

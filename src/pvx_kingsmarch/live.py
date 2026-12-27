@@ -31,7 +31,8 @@ class KingsmarchListener(ExtraListener):
 
     def _bitten(self, context: ExtraContext, noch_einmal: bool = True) -> None:
         if not context.request_items() and noch_einmal:
-            QTimer.singleShot(RETRY_MS, lambda: self.visit.waiting and self._bitten(context, False))
+            QTimer.singleShot(RETRY_MS, lambda: (self.visit.waiting or self.visit.needs_start)
+                              and self._bitten(context, False))
 
     def items_updated(self, context: ExtraContext, update: ItemsUpdate) -> None:
         # Was vorher in einem Fach lag, ist keine Belohnung. Alle Fächer

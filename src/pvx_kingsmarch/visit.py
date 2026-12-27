@@ -106,7 +106,13 @@ class Visit:
         self._seit: list[Item] = []         # in der Stadt zwischendurch gesehen
         self._character = ""
         self._seit_wann = 0.0
+        self._vorlaeufig = False            # ``_vorher`` ist von vor dem Einlagern
         self._ruhig = False                 # seit dem Verlassen nur, wo keine Beute liegt
+
+    @property
+    def needs_start(self) -> bool:
+        """In Kingsmarch, aber ohne den Stand von der Ankunft."""
+        return self.here and (self._vorher is None or self._vorlaeufig)
 
     def zone(self, area_id: str, ruhe: bool, jetzt: float) -> None:
         """``ruhe``: Stadt oder Hideout, dort kommt keine Beute dazu."""
@@ -121,6 +127,7 @@ class Visit:
             return
         if not self.waiting:
             self._vorher, self._seit = self._letzter if self._ruhig else None, []
+            self._vorlaeufig = True
         self.here, self._seit_wann = True, jetzt
 
     def items(self, character: str, league: str, items: list[Item],
@@ -136,11 +143,14 @@ class Visit:
             self.results.append((league, fund))
             self.waiting = False
             self._vorher, self._letzter, self._seit = items, items, []
+            self._vorlaeufig = False
             return True
         if self.here:
-            if self._vorher is None or character != self._character \
+            # Der letzte Stand aus dem Hideout kennt das Eingelagerte noch: Zehn
+            # Chaos dort und acht neue hier sähen aus wie keine neuen.
+            if self.needs_start or character != self._character \
                     or jetzt - self._seit_wann < ARRIVAL_S:
-                self._vorher, self._character = items, character
+                self._vorher, self._character, self._vorlaeufig = items, character, False
             else:
                 self._seit += items         # vor dem Verlassen schon eingelagert
             self._letzter = items

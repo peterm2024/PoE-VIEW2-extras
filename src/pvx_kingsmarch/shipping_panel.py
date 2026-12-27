@@ -71,7 +71,12 @@ class ShippingPanel(QWidget):
         self._stand: tuple | None = None
         self.orders: list[Order] = []
         self._holt: datetime | None = None      # ``sent`` der Fahrt, die ausgewertet wird
-        self._fund: dict[str, dict[str, int]] = {}
+        # Eine große Ladung braucht mehrere Gänge (Peter, 2026-12-27): je
+        # Gang ein Eintrag, dazu was von Hand kam und was weggeklickt ist.
+        self._gaenge: list[dict[str, dict[str, int]]] = []
+        self._hand: list[str] = []
+        self._weg: set[str] = set()
+        self._leer = False                      # das Schiff ist leer, nichts mehr dazu
 
         self.tiles = TileRow()
         self.cards = QHBoxLayout()
@@ -143,7 +148,7 @@ class ShippingPanel(QWidget):
                                       self.orders if self._stand == ort else None)
         self._stand = ort
         if self._holt not in {f.sent for f in self._auf_see()}:
-            self._holt, self._fund = None, {}
+            self._schliessen()
         self._kacheln()
         self._auftraege()
         self._seeliste()
@@ -159,9 +164,29 @@ class ShippingPanel(QWidget):
 
     def visit_changed(self) -> None:
         """Kingsmarch betreten, verlassen oder das Inventar ist verglichen."""
-        if self._holt is not None and not self._fund:
-            self._fund = self.visit.take(self._league())
+        self._einsammeln()
         self._seeliste()
+
+    def _schliessen(self) -> None:
+        self._holt, self._gaenge, self._hand, self._weg = None, [], [], set()
+        self._leer = False
+
+    def _einsammeln(self) -> None:
+        """Solange ein Schiff offen ist, gehört ihm jeder weitere Gang."""
+        while self._holt is not None and not self._leer and (fund := self.visit.take(self._league())):
+            self._gaenge.append(fund)
+
+    def _fund(self) -> dict[str, dict[str, int]]:
+        """Alle Gänge zusammen, auch das Weggeklickte."""
+        summe: dict[str, dict[str, int]] = {}
+        for gang in self._gaenge:
+            for art, namen in gang.items():
+                ziel = summe.setdefault(art, {})
+                for name, zahl in namen.items():
+                    ziel[name] = ziel.get(name, 0) + zahl
+        for art in self._hand:
+            summe.setdefault(art, {"": 1})
+        return summe
 
     def _auf_see(self) -> list[Voyage]:
         return shipping.at_sea(self.voyages, self._league())
@@ -250,8 +275,8 @@ class ShippingPanel(QWidget):
             else:
                 oben.addWidget(_knopf("📦 Rewards taken", lambda s=f.sent: self.collect(s),
                                       "PoE-VIEW2 compares your inventory before and after your visit "
-                                      "to Kingsmarch.\nEmpty one ship per visit, or the rewards mix: "
-                                      "/hideout and /kingsmarch in between are enough."))
+                                      "to Kingsmarch.\nToo much for one trip? Go as often as you like, "
+                                      "every trip is added.\nOne ship at a time, or the rewards mix."))
                 oben.addWidget(_knopf("☠ Lost", lambda v=f: self._fertig(v, LOST),
                                       "Pirates, taxes, a mysterious light: nothing came back"))
                 oben.addWidget(_knopf("↩ Never left", lambda v=f: self._fertig(v, CANCELLED),
@@ -266,11 +291,13 @@ class ShippingPanel(QWidget):
         innen.addWidget(self.step)
         zeile = QHBoxLayout()
         self.chips: dict[str, QPushButton] = {}
-        for art, namen in self._fund.items():
+        fund = self._fund()
+        for art, namen in fund.items():
             knopf = QPushButton(f"{art} ×{sum(namen.values()):,}" if any(namen) else art)
             knopf.setCheckable(True)
-            knopf.setChecked(True)
+            knopf.setChecked(art not in self._weg)
             knopf.setAutoDefault(False)
+            knopf.toggled.connect(lambda an, a=art: (self._weg.discard if an else self._weg.add)(a))
             knopf.setToolTip("Click if this did not come from the ship\n"
                              + "\n".join(f"{z:,} × {n}" for n, z in namen.items() if n))
             self.chips[art] = knopf
@@ -281,20 +308,28 @@ class ShippingPanel(QWidget):
         mehr.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menue = QMenu(mehr)
         for art in KINDS:
-            if art not in self._fund:
+            if art not in fund:
                 menue.addAction(art, lambda a=art: self.add_kind(a))
         mehr.setMenu(menue)
         zeile.addWidget(mehr)
         zeile.addStretch(1)
+        if len(self._gaenge) > 1:
+            zeile.addWidget(_knopf("↩ Last trip was another ship", self._gang_zurueck,
+                                   "Takes the last trip out again and keeps it for the next ship"))
         self.save_button = _knopf("✅ That is what the ship brought", lambda: self._bestaetigt(f))
-        self.save_button.setEnabled(bool(self._fund))
+        self.save_button.setEnabled(bool(fund))
         zeile.addWidget(self.save_button)
         zeile.addWidget(_knopf("Not yet", self._doch_nicht))
         innen.addLayout(zeile)
 
     def _naechster_schritt(self) -> str:
-        if self._fund:
-            return "This arrived. Click away whatever did not come from the ship."
+        if self._fund():
+            if self._leer:
+                return "This ship is empty. Confirm it, then go on with the next one."
+            gaenge = len(self._gaenge)
+            return (("This arrived" + (f" in {gaenge} trips" if gaenge > 1 else "") + ". ")
+                    + "Click away whatever did not come from the ship. More rewards left? Go back and "
+                      "take them, every trip is added until you confirm.")
         if self.visit.here:
             return ("Take all rewards into your inventory, not into the stash, then <b>leave "
                     "Kingsmarch</b>, quickest with /hideout and back with /kingsmarch. The game only "
@@ -387,34 +422,34 @@ class ShippingPanel(QWidget):
 
     def collect(self, sent: datetime) -> None:
         self._zuruecklegen()
-        self._holt, self._fund = sent, self.visit.take(self._league())
+        self._holt = sent
+        self._einsammeln()
         self._seeliste()
 
     def add_kind(self, art: str) -> None:
-        self._merken()
-        self._fund[art] = {"": 1}
+        self._hand.append(art)
         self._seeliste()
-
-    def _merken(self) -> None:
-        """Weggeklicktes bleibt weg, auch wenn die Zeile neu entsteht."""
-        self._fund = {a: n for a, n in self._fund.items() if self.chips[a].isChecked()}
 
     def _zuruecklegen(self) -> None:
         """Verglichenes gehört noch zu keiner Fahrt; Handarbeit verfällt."""
-        fund = {a: n for a, n in self._fund.items() if any(n)}
-        if self._holt is not None and fund:
-            self.visit.results.insert(0, (self._league(), fund))
-        self._holt, self._fund = None, {}
+        self.visit.results[:0] = [(self._league(), g) for g in self._gaenge]
+        self._schliessen()
+
+    def _gang_zurueck(self) -> None:
+        """Dann ist dieses Schiff leer; sonst sammelte es den Gang beim
+        nächsten Zonenwechsel wieder ein."""
+        self._leer = True
+        self.visit.results.insert(0, (self._league(), self._gaenge.pop()))
+        self._seeliste()
 
     def _doch_nicht(self) -> None:
         self._zuruecklegen()
         self._seeliste()
 
     def _bestaetigt(self, f: Voyage) -> None:
-        self._merken()
-        if not self._fund:
-            return
-        self._fertig(f._replace(found=self._fund), BACK)
+        fund = {a: n for a, n in self._fund().items() if a not in self._weg}
+        if fund:
+            self._fertig(f._replace(found=fund), BACK)
 
     def _fertig(self, f: Voyage, zustand: str) -> bool:
         return self._speichern(f._replace(state=zustand, back=datetime.now()))
