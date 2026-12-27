@@ -18,11 +18,12 @@ from collections.abc import Iterable
 from typing import NamedTuple
 
 from pvx_kingsmarch.crew import Worker
+from pvx_kingsmarch.look import GOOD, PLAIN, WARN
 from pvx_kingsmarch.recruits import RANKS, WORK, Recruit, Skill, work_price
 
 RISK = ("Shipping", "Mapping")
 # Ein Schiff braucht mehrere, da ist auch der Drittbilligste nicht überflüssig.
-_CREW = "Shipping"
+_CREW, CREW_SIZE = "Shipping", 6
 IDLE_FROM = 15          # Prozent: so viel billiger muss ein anderer sein
 PAYBACK_HOURS = 24      # so schnell sollen die Kosten fürs Anheuern wieder drin sein
 
@@ -75,14 +76,49 @@ def _ordinal(zahl: int) -> str:
     return "first" if zahl == 1 else f"{zahl}{endung}"
 
 
-def advise(skill: Skill, platz: Place, idle_from: int, kurz: bool = False) -> tuple[str, bool]:
-    """Text, und ob er arbeiten soll. Statt des Namens steht der Lohn des
+def _percent(billiger: float) -> int:
+    """Gemessen wird, was dasteht."""
+    return round(billiger * 100)
+
+
+def dispensable(recruit: Recruit, workers: Iterable[Worker], idle_from: int) -> bool:
+    """Ob ihn niemand mehr braucht (Peter, 2026-12-27: "Infos zum Releasen der
+    Worker (Warnung: zu teuer)"): In JEDEM seiner Berufe ist ein anderer
+    eigener um mindestens ``idle_from`` Prozent billiger, beim Segeln eine
+    ganze Mannschaft. Wer für einen Beruf der Billigste ist, bleibt also immer
+    übrig, auch wenn man allen Hinweisen auf einmal folgt."""
+    workers = tuple(workers)
+    def ersetzbar(s: Skill) -> bool:
+        preis = _price(s, recruit.wage)
+        billiger = sum(_percent(1 - p / preis) >= idle_from
+                       for p, _w in _able(s, workers) if p < preis)
+        return billiger >= (CREW_SIZE if s.job == _CREW else 1)
+    return bool(recruit.skills) and recruit.complete and all(map(ersetzbar, recruit.skills))
+
+
+def advise(skill: Skill, platz: Place, idle_from: int, kurz: bool = False) -> tuple[str, str]:
+    """Text und Farbe (§look): grün arbeiten lassen, gelb stehen lassen. Statt des Namens steht der Lohn des
     Billigeren da, Namen liest das Programm nicht. ``kurz`` für die schmalen
     Schilder über der eigenen Liste bei Raulf."""
     if platz.best is None:
-        return "use first" + (f" at rank {RANKS[skill.rank - 1]}" if skill.job in RISK else ""), True
-    prozent = round(platz.cheaper * 100)            # gemessen wird, was dasteht
-    gut = prozent < idle_from
-    was = (f"use {_ordinal(platz.position)}" if gut or skill.job == _CREW else "leave idle")
-    return (f"{was} (best \N{MINUS SIGN}{prozent}%)" if kurz else
-            f"{was}, {platz.best.wage:,}/h is {prozent}% cheaper"), gut
+        return "use first" + (f" at rank {RANKS[skill.rank - 1]}" if skill.job in RISK else ""), GOOD
+    prozent = _percent(platz.cheaper)
+    ton = GOOD if prozent < idle_from else PLAIN if skill.job == _CREW else WARN
+    was = "leave idle" if ton == WARN else f"use {_ordinal(platz.position)}"
+    return (f"{was}, best \N{MINUS SIGN}{prozent}%" if kurz else
+            f"{was}, {platz.best.wage:,}/h is {prozent}% cheaper"), ton
+
+
+def needed_for(recruit: Recruit, usual: Skill, workers: Iterable[Worker], idle_from: int,
+               jobs: Iterable[str]) -> Skill:
+    """Der Beruf, den man bei einem eigenen nennen soll: ``usual``, solange er
+    dort arbeiten soll, sonst einer der ``jobs``, in dem er gebraucht wird. Peters
+    einziger Shipping V hieß "leave idle", weil er auch schmelzen kann und
+    andere das billiger tun (2026-12-27)."""
+    workers = tuple(workers)
+    plaetze = {s: place(recruit, s, workers) for s in recruit.skills if s.job and s.rank}
+    if advise(usual, plaetze[usual], idle_from)[1] == GOOD:
+        return usual
+    gebraucht = [s for s, p in plaetze.items()
+                 if s.job in jobs and advise(s, p, idle_from)[1] == GOOD]
+    return min(gebraucht, key=lambda s: (plaetze[s].cheaper, -s.rank), default=usual)

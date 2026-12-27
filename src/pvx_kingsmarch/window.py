@@ -15,15 +15,16 @@ from dataclasses import dataclass
 
 from PySide6.QtCore import (QAbstractTableModel, QModelIndex, QSortFilterProxyModel, Qt,
                             QTimer)
-from PySide6.QtGui import QBrush, QColor
+from PySide6.QtGui import QBrush, QColor, QPalette
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QDialog,
                                QHBoxLayout, QLabel, QMenu, QPushButton, QTableView, QTabWidget,
                                QVBoxLayout, QWidget)
 
 from poe_view.extras import api
 from poe_view.extras.api import (PLACEHOLDER, RARITY_COLORS, Dust, FilterHeader, Item, ItemPlace,
-                                 PriceIndex, dust_for, explain_dust, expression_matches,
-                                 format_chaos_value)
+                                 PriceIndex, Tile, TileRow, dust_for, explain_dust, expression_matches,
+                                 format_chaos_value, tone_color)
+from pvx_kingsmarch import crew, look
 from pvx_kingsmarch.crew_panel import CrewPanel
 from pvx_kingsmarch.recruit_panel import RecruitPanel
 
@@ -41,6 +42,8 @@ _ERKLAERUNG = {
 SORT_ROLE = Qt.ItemDataRole.UserRole
 # Rogs Fenster: 12 x 10 Felder (poewiki.net, "Disenchanting").
 ROG_SLOTS = 120
+# Blau wie der Staub im Spiel, je (dunkles Windows?), mindestens 4,5 : 1.
+DUST_COLORS = {True: "#8fc1f0", False: "#1f5f99"}
 _TAB_KEY = "extras/kingsmarch/tab"
 # So oft wird nachgesehen, ob in einer anderen Liga gespielt wird oder die
 # Preise inzwischen da sind. Neu gelesen wird nur dann.
@@ -93,6 +96,8 @@ class DustModel(QAbstractTableModel):
         super().__init__()
         self.rows: list[Row] = []
         self.prices: PriceIndex | None = None
+        # Je Windows-Darstellung; das Fenster setzt sie.
+        self.legacy_color, self.dust_color = RARITY_COLORS[3], RARITY_COLORS[3]
 
     def set_rows(self, rows: list[Row], prices: PriceIndex | None) -> None:
         self.beginResetModel()
@@ -150,7 +155,9 @@ class DustModel(QAbstractTableModel):
         if role == Qt.ItemDataRole.TextAlignmentRole and col not in (NAME_COL, BASE_COL, PLACE_COL):
             return int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         if role == Qt.ItemDataRole.ForegroundRole and col == NAME_COL:
-            return QBrush(QColor(RARITY_COLORS[3]))
+            return QBrush(QColor(self.legacy_color if zeile.legacy else RARITY_COLORS[3]))
+        if role == Qt.ItemDataRole.ForegroundRole and col == DUST_COL:
+            return QBrush(QColor(self.dust_color))
         if role == Qt.ItemDataRole.ToolTipRole:
             ort = zeile.place
             teile = [html.escape(explain_dust(zeile.dust, zeile.item.ilvl)),
@@ -218,6 +225,9 @@ class DustWindow(QDialog):
         self.proxy = DustProxy()
         self.proxy.setSourceModel(self.model)
         self.view = QTableView()
+        dunkel = self.palette().color(QPalette.ColorRole.Window).lightnessF() < 0.5
+        self.model.legacy_color = tone_color(self, look.BAD)
+        self.model.dust_color = DUST_COLORS[dunkel]
         kopf = FilterHeader(self.view)
         self.view.setHorizontalHeader(kopf)
         self.view.setModel(self.proxy)
@@ -241,37 +251,45 @@ class DustWindow(QDialog):
             kopf.resizeSection(col, masse.horizontalAdvance(muster.get(col, "Copies 000")) + 28)
         kopf.setStretchLastSection(True)
 
+        self.tiles = TileRow()
         self.summary = QLabel()
+        self.summary.setWordWrap(True)
         self.selection = QLabel()
         # Wie im Delve-Fenster: oben die Liga, in der gespielt wird, darunter
-        # die übrigen mit geladenen Items; mit nur einer keine Auswahl.
+        # die übrigen, zu denen es etwas gibt; mit nur einer keine Auswahl. Über
+        # den Reitern, weil sie für alle gilt (Peter, 2026-12-27).
         self.league_label = QLabel("League:")
         self.league_combo = QComboBox()
         self.league_combo.setToolTip("The first entry is the league you are playing in. Below it: "
-                                     "every other league PoE-VIEW2 has loaded items from.")
+                                     "every other league PoE-VIEW2 has loaded items from or you have\n"
+                                     "read workers in. It counts for all three tabs.")
         self.league_combo.currentIndexChanged.connect(lambda _i: self.refresh())
         neu = QPushButton("Refresh")
         neu.setToolTip("Read the items PoE-VIEW2 has loaded again")
         neu.setAutoDefault(False)
         neu.clicked.connect(self.refresh)
+        ligazeile = QHBoxLayout()
+        ligazeile.addWidget(self.league_label)
+        ligazeile.addWidget(self.league_combo)
+        ligazeile.addStretch(1)
         oben = QHBoxLayout()
-        oben.addWidget(self.league_label)
-        oben.addWidget(self.league_combo)
+        oben.addWidget(self.tiles)
         oben.addWidget(self.summary, 1)
-        oben.addWidget(neu)
+        oben.addWidget(neu, 0, Qt.AlignmentFlag.AlignTop)
         dust = QWidget()
         seite = QVBoxLayout(dust)
         seite.addLayout(oben)
         seite.addWidget(self.view, 1)
         seite.addWidget(self.selection)
-        self.recruits = RecruitPanel(league, area, on_read=lambda: self.crew.refresh(),
-                                     account=account)
-        self.crew = CrewPanel(league, self.recruits.idle_spin.value, account)
+        self.recruits = RecruitPanel(self.shown_league, area, on_read=self._gelesen,
+                                     account=account, playing=league)
+        self.crew = CrewPanel(self.shown_league, self.recruits.idle_spin.value, account)
         self.tabs = QTabWidget()
-        self.tabs.addTab(dust, "Dust from uniques")
-        self.tabs.addTab(self.recruits, "Recruits")
-        self.tabs.addTab(self.crew, "Your workers")
+        self.tabs.addTab(dust, "✨ Dust from uniques")
+        self.tabs.addTab(self.recruits, "📜 Recruits")
+        self.tabs.addTab(self.crew, "👷 Your workers")
         aufbau = QVBoxLayout(self)
+        aufbau.addLayout(ligazeile)
         aufbau.addWidget(self.tabs)
 
         self.refresh()
@@ -285,6 +303,15 @@ class DustWindow(QDialog):
     def shown_league(self) -> str:
         wahl = self.league_combo.currentData()
         return self._league() if wahl in (None, _PLAYING) else wahl
+
+    def _gelesen(self) -> None:
+        """Die Taste liest immer die gespielte Liga. Steht eine andere da, wird
+        umgeschaltet: Sonst sähe man vom Gelesenen nichts."""
+        self._ligen_fuellen()
+        if self.shown_league() != self._league():
+            self.league_combo.setCurrentIndex(0)            # zeigt alles neu
+        else:
+            self.crew.refresh()
 
     def follow(self) -> None:
         """Mit Konto und gespielter Liga mitgehen, solange keine andere gewählt
@@ -312,7 +339,7 @@ class DustWindow(QDialog):
         box.blockSignals(True)
         box.clear()
         box.addItem(jetzt or "No league", _PLAYING)
-        for name in self._leagues():
+        for name in dict.fromkeys([*self._leagues(), *crew.leagues(self._account())]):
             if name != jetzt:
                 box.addItem(name, name)
         box.setCurrentIndex(max(0, box.findData(gewaehlt)))
@@ -342,22 +369,31 @@ class DustWindow(QDialog):
         alle = self.model.rows
         gezeigt = [alle[self.proxy.mapToSource(self.proxy.index(z, 0)).row()]
                    for z in range(self.proxy.rowCount())]
-        text = f"{_anzahl(gezeigt)}, {sum(z.dust.total for z in gezeigt):,} dust"
-        if len(gezeigt) != len(alle):
-            text += f" (of {len(alle):,}, filtered)"
+        gefiltert = f" of {len(alle):,}, filtered" if len(gezeigt) != len(alle) else ""
+        self.tiles.show_tiles([
+            Tile(f"🗃\ufe0f {len(gezeigt):,}", ("unique" if len(gezeigt) == 1 else "uniques") + gefiltert),
+            Tile(f"✨ {sum(z.dust.total for z in gezeigt):,}", "Thaumaturgic Dust"),
+            Tile(f"🎒 {sum(z.slots for z in gezeigt):,}", f"slots, Rog's window holds {ROG_SLOTS}")]
+            if alle else [])
+        text = ""
         if not alle:
             text = ("No identified uniques loaded for this league — load its stash tabs "
                     "in the main window, then press Refresh.")
         self.summary.setText(text)
         wahl = self.selected_rows()
         if not wahl:
+            self.selection.setStyleSheet("")
             self.selection.setText("Select rows to add them up; Rog's window holds "
                                    f"{ROG_SLOTS} slots.")
             return
         felder = sum(z.slots for z in wahl)
         text = (f"Selected: {_anzahl(wahl)}, {sum(z.dust.total for z in wahl):,} dust, "
                 f"{felder} of {ROG_SLOTS} slots")
-        if legacy := sum(z.legacy for z in wahl):
+        legacy = sum(z.legacy for z in wahl)
+        # Zerlegen ist endgültig: alte Fassungen und zu viele Felder fallen auf.
+        ton = look.BAD if legacy else look.WARN if felder > ROG_SLOTS else look.GOOD
+        self.selection.setStyleSheet(f"color: {tone_color(self, ton)};")
+        if legacy:
             text += f", {legacy} legacy!"
         if any(z.price for z in wahl):
             text += f", worth {format_chaos_value(sum(z.price or 0 for z in wahl), self.model.prices)}"

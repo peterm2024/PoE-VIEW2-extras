@@ -999,6 +999,14 @@ mit dem Beruf hat (sonst gilt §4.86). Jeder Arbeiter tut immer nur
 eins, also zählt sein bester gesuchter Beruf. Bei Shipping und Mapping senkt
 der Rang das Risiko, dafür gibt es den Mindestrang je Beruf.
 
+**Eine Farbe heißt überall dasselbe** (`look.py`; Peter, 2026-12-27: "Bring auch
+noch ein bisschen Farbe und Symbole in den Kingsmarch-Bereich"): grün mit ✅
+anheuern oder arbeiten lassen, gelb mit 💤 stehen lassen, rot mit 🚪
+entlassen, im Fenster wie auf den Schildern. Das Symbol steht immer dabei, die
+Farbe sagt also nie allein etwas. Die Schilder sind schmal: Mit Symbol passte
+"leave idle, 1,789/h is 23% cheaper" nicht mehr, dort heißt es "idle, …" (alle
+Schilder nativ gemessen).
+
 **Die Schilder verschwinden beim ersten Klick**, spätestens nach 30
 Sekunden: Neu würfeln und anheuern ändern die Liste, und nachsehen darf das
 Programm nicht von selbst.
@@ -1037,6 +1045,12 @@ Schrift, ob dort "Idling" steht. In Raulfs Liste ist dieselbe Schrift zu blass
 dafür, dort bleibt der letzte bekannte Ort stehen. Deshalb heißt die Spalte
 "Last seen at".
 
+**Eine Liga-Auswahl für alle drei Reiter** (Peter, 2026-12-27). Sie steht über
+den Reitern und nennt auch Ligen, in denen nur Arbeiter gelesen wurden. Die
+Taste liest immer für die gespielte Liga und schaltet dorthin zurück; die
+zuletzt gelesene Liste steht nur bei ihrer Liga, sonst würde sie mit den
+Arbeitern einer anderen verglichen.
+
 Menge und Wert rechnen mit dem wertvollsten Erz (Verisium); welches gerade
 dran ist, steht nur auf den Schildern. Eine unlesbare Datei wird nicht
 überschrieben. An zehn Bildern kamen genau die 18 Arbeiter heraus, die das
@@ -1066,6 +1080,21 @@ Arbeitsstunden sind die Kosten wieder drin? Grün wird es bis 24 Stunden. Der
 Reroll (2.000 oder 16.000 Gold) steckt nicht darin, der ist beim Lesen schon
 bezahlt. Ein billigerer Kartenläufer mit niedrigerem Rang wird nicht grün
 ("saves 479/h, but more risk").
+
+**Genannt wird der Beruf, in dem jemand gebraucht wird** (`needed_for`). Vorher
+stand immer der übliche da: Peters einziger Shipping V hieß "leave idle", weil
+er auch schmelzen kann und andere das billiger tun.
+
+**Entlassen** (`dispensable`; Peter, 2026-12-27: "Infos zum Releasen der Worker
+(Warnung: zu teuer)"). Rot wird nur, wer in JEDEM seiner Berufe ersetzbar ist:
+Ein anderer eigener ist um die eingestellte Schwelle billiger, beim Segeln
+sechs, eine volle Mannschaft. Der Billigste je Beruf ist es also nie, und man
+kann allen Hinweisen auf einmal folgen. Entlassen ist endgültig, deshalb
+schweigt das Programm, bis so viele Arbeiter gelesen sind, wie das Spiel nennt:
+Sonst wäre der "billigere andere" womöglich schon auf See geblieben. Von Peters
+19 Arbeitern trifft es einen, einen Kartenläufer für 2.322 je Stunde. Untätige
+kosten nichts; gewonnen ist also Platz und Übersicht, kein Gold. Ob das Spiel
+beim Entlassen etwas verlangt oder erstattet, steht in keiner Quelle.
 
 Verglichen wird mit allen, die einmal gelesen wurden (§4.85). Ob der
 Billigere gerade woanders arbeitet, sagt nur die Tabelle, soweit bekannt

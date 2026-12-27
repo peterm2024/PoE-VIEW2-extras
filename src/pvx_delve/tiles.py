@@ -4,35 +4,20 @@ zuletzt gelesene Vorrat.
 Peter, 2026-12-20: "ja, mach die Kopfzeile mit Kacheln". Vorher standen
 beide als Textzeilen da ("3 areas · 22:29 in the mine · 0 deaths · …"), und
 ein leerer Flare-Vorrat ging darin unter. Inhalt und Stufe kommen aus
-reinen Funktionen (``trip_tiles``, ``supply_tiles``), das Widget zeigt
-nur an."""
+reinen Funktionen (``trip_tiles``, ``supply_tiles``), das Widget
+(``api.TileRow``) zeigt nur an."""
 
 from __future__ import annotations
 
 import re
 from datetime import datetime
-from typing import NamedTuple
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QPalette
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
-
-from poe_view.extras.api import blend, format_duration, short_number
+from poe_view.extras.api import TILE_BAD as BAD
+from poe_view.extras.api import TILE_OK as OK
+from poe_view.extras.api import TILE_WARN as WARN
+from poe_view.extras.api import Tile, format_duration, short_number
 from pvx_delve import trips as dl
 from pvx_delve.depth import best_range
-
-OK, WARN, BAD = "", "warn", "bad"
-# Schrift der Warnstufen, je (dunkles Windows?). Gerechnet gegen den Grund
-# der Kachel (palette(base)), mindestens 4,5 : 1 (§4.73).
-TONE_COLORS = {True: {WARN: "#e6c35c", BAD: "#ff8a7a"},
-               False: {WARN: "#7a5a00", BAD: "#b3261e"}}
-
-
-class Tile(NamedTuple):
-    value: str
-    caption: str
-    tone: str = OK
-    tip: str = ""
 
 
 def _spanne(von: int, bis: int) -> str:
@@ -99,53 +84,3 @@ def supply_tiles(readings: list[dl.Reading], now: datetime) -> list[Tile]:
     for name, da, voll in _VORRAT.findall(r.note):
         kacheln.append(Tile(f"{da}/{voll}", name, _stufe(int(da), int(voll)), tip))
     return kacheln
-
-
-class TileRow(QWidget):
-    """Eine Reihe Kacheln, die ``show`` jedes Mal neu füllt."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self._aufbau = QHBoxLayout(self)
-        self._aufbau.setContentsMargins(0, 0, 0, 0)
-        self._aufbau.setSpacing(6)
-        self.tiles: list[Tile] = []
-        self.hide()                     # bis es etwas zu zeigen gibt
-
-    def show_tiles(self, kacheln: list[Tile]) -> None:
-        if kacheln == self.tiles:
-            return
-        self.tiles = kacheln
-        while self._aufbau.count():
-            alt = self._aufbau.takeAt(0).widget()
-            alt.hide()                  # sofort weg, gelöscht wird später
-            alt.deleteLater()
-        for k in kacheln:
-            self._aufbau.addWidget(self._kachel(k))
-        self.setVisible(bool(kacheln))
-
-    def _kachel(self, k: Tile) -> QFrame:
-        rahmen = QFrame()
-        rahmen.setObjectName("tile")
-        rahmen.setStyleSheet("#tile { background: palette(base); border-radius: 6px; }")
-        rahmen.setToolTip(k.tip)
-        innen = QVBoxLayout(rahmen)
-        innen.setContentsMargins(10, 4, 10, 5)
-        innen.setSpacing(0)
-        wert, unter = QLabel(k.value), QLabel(k.caption)
-        wert.setObjectName("value")
-        schrift = wert.font()
-        schrift.setPointSizeF(schrift.pointSizeF() * 1.45)
-        schrift.setBold(True)
-        wert.setFont(schrift)
-        palette = self.palette()
-        dunkel = palette.color(QPalette.ColorRole.Window).lightnessF() < 0.5
-        if k.tone:
-            wert.setStyleSheet(f"color: {TONE_COLORS[dunkel][k.tone]};")
-        grau = blend(palette.color(QPalette.ColorRole.Text),
-                     palette.color(QPalette.ColorRole.Base), 0.35)
-        unter.setStyleSheet(f"color: {grau.name()};")
-        for label in (wert, unter):
-            label.setAlignment(Qt.AlignmentFlag.AlignLeft)
-            innen.addWidget(label)
-        return rahmen

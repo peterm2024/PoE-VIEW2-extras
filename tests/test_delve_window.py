@@ -1254,12 +1254,16 @@ def test_the_trip_in_tiles(qapp) -> None:
 
 
 def test_tiles_in_colour_and_only_the_new_ones_are_seen(qapp) -> None:
-    reihe = dt.TileRow()
+    from PySide6.QtGui import QPalette
+    from PySide6.QtWidgets import QLabel
+
+    from poe_view.extras.api import TileRow, tone_color
+    reihe = TileRow()
     reihe.show_tiles([dt.Tile("3/10", "flares", dt.BAD), dt.Tile("9/9", "flares")])
-    rot, normal = (reihe._aufbau.itemAt(i).widget().findChild(dt.QLabel, "value")
+    rot, normal = (reihe._aufbau.itemAt(i).widget().findChild(QLabel, "value")
                    for i in range(2))
-    dunkel = reihe.palette().color(dt.QPalette.ColorRole.Window).lightnessF() < 0.5
-    assert dt.TONE_COLORS[dunkel][dt.BAD] in rot.styleSheet() and normal.styleSheet() == ""
+    assert reihe.palette().color(QPalette.ColorRole.Window).lightnessF() >= 0.5
+    assert tone_color(reihe, dt.BAD) == "#b3261e" and "#b3261e" in rot.styleSheet() and normal.styleSheet() == ""
     alte = [reihe._aufbau.itemAt(i).widget() for i in range(2)]
     reihe.show_tiles([dt.Tile("2", "deaths", dt.BAD)])
     assert reihe._aufbau.count() == 1 and all(w.isHidden() for w in alte)

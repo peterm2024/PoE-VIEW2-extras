@@ -123,7 +123,7 @@ is loaded.
 
 Shows how much Thaumaturgic Dust your uniques give when Rog disenchants
 them, one line per unique of the league you are playing in, or of another
-one chosen from the list above the table — loaded stash tabs and character
+one chosen at the top of the window (it counts for all three tabs) — loaded stash tabs and character
 inventories, not what a character wears — with item level, quality, dust,
 price, dust per chaos, dust per inventory slot, how many copies you have and
 where it lies. The cheapest dust is on top; every column sorts and filters
@@ -153,7 +153,9 @@ repeats the wage it read and, for miners, smelters and farmers, says how
 much they make per hour and what 1,000 bars, ore or crops cost in wages.
 Workers without work cost nothing, so your own get an order per job: who
 does the same work for the least gold comes first, and whoever is clearly
-dearer should stay idle. For a new worker it says how much gold they save
+dearer should stay idle (💤). Whoever could be replaced by a cheaper one of
+yours in every job they have is marked 🚪 *release: too costly*, once all
+your workers have been read. For a new worker it says how much gold they save
 against your cheapest and after how many hours of work the cost of hiring
 is back. The *Your workers* tab lists everyone you have hired, as far
 as you have read them, with wage, output and where they were last seen;

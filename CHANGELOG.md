@@ -143,6 +143,15 @@ Gegenüber v0.35.0 hat sich geändert:
   wer deutlich teurer ist als der billigste (einstellbar, Vorgabe 15 %),
   soll idlen. Bei Raulf steht, was ein Neuer gegenüber dem billigsten
   eigenen spart und wann seine Kosten wieder drin sind.
+- **Kingsmarch: Wen man entlassen kann** (Peter: "Infos zum Releasen der
+  Worker (Warnung: zu teuer)"). "🚪 release: too costly" steht bei Arbeitern,
+  die in jedem ihrer Berufe ein deutlich billigerer eigener ersetzt (beim
+  Segeln sechs, eine volle Mannschaft), und erst, wenn alle Arbeiter gelesen
+  sind. Wer in einem anderen seiner Berufe gebraucht wird, bekommt diesen
+  genannt statt "leave idle".
+- **Kingsmarch: eine Liga-Auswahl für alle drei Reiter**, dazu Kacheln,
+  Farben und Symbole: Grün ✅ anheuern oder arbeiten lassen, Gelb 💤 stehen
+  lassen, Rot 🚪 entlassen, im Fenster wie auf den Schildern.
 
 ## Lab 1.0 - unveröffentlicht
 

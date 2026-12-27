@@ -6,6 +6,8 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 import pytest
+
+from poe_view.extras.api import tone_color
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage, QPainter
 from tests.test_kingsmarch_recruits import (EIGENE, FREI, HIER, LINKS, TINTE, ZEILEN, _bild, _fenster,
@@ -166,16 +168,19 @@ def _spalte(p: cp.CrewPanel, col: int) -> list[str]:
 
 
 def test_the_table_shows_wage_output_and_verdict(tabelle) -> None:
-    assert "No workers read" in tabelle.summary.text() and "Show Idle Only" in tabelle.hint.text()
+    assert tabelle.tiles.isHidden() and "No workers read" in tabelle.hint.text() and "Show Idle Only" in tabelle.hint.text()
     crew.add(KONTO, "Covens", [_da("Farming", 3, 417), FARMER, _da("Smelting", 4, 1094, "Smelting"),
                         _da("Shipping", 3, 254)], 5, JETZT)
     tabelle.refresh()
-    assert "4 of your 5 workers read, 2,084 gold per hour" in tabelle.summary.text()
+    kacheln = [t[:3] for t in tabelle.tiles.tiles]
+    assert kacheln[:3] == [("👷 4", "of 5 read", "warn"), ("💰 2,084/h", "if all of them work", ""),
+                           ("🚪 ?", "to release: read all first", "warn")]
+    assert ("🌾 2", "Farming, from 319/h", "") in kacheln and ("🔮 0", "nobody for Disenchanting", "warn") in kacheln
     assert not tabelle.hint.isHidden()
-    assert _spalte(tabelle, cp.BEST_COL) == ["Farming IV", "Farming III", "Shipping III",
-                                             "Smelting IV"]
-    assert _spalte(tabelle, cp.VERDICT_COL) == ["use first", "leave idle, 319/h is 42% cheaper",
-                                                "use first at rank III", "use first"]
+    assert _spalte(tabelle, cp.BEST_COL) == ["🌾 Farming IV", "🌾 Farming III", "⛵ Shipping III",
+                                             "🔨 Smelting IV"]
+    assert _spalte(tabelle, cp.VERDICT_COL) == ["✅ use first", "💤 leave idle, 319/h is 42% cheaper",
+                                                "✅ use first at rank III", "✅ use first"]
     # Peter, 2026-12-27: "mache eine weitere Spalte mit Gold pro 1000 Barren".
     assert _spalte(tabelle, cp.THOUSAND_COL) == ["1,303", "2,260", "", "2,979"]
     assert _spalte(tabelle, cp.VALUE_COL) == ["18", "11", "", "23"]
@@ -185,7 +190,14 @@ def test_the_table_shows_wage_output_and_verdict(tabelle) -> None:
     assert _spalte(tabelle, cp.WAGE_COL) == ["254", "319", "417", "1,094"]
     crew.add(KONTO, "Covens", [], 4, JETZT)
     tabelle.refresh()
-    assert tabelle.hint.isHidden()
+    assert tabelle.hint.isHidden() and tabelle.tiles.tiles[0].caption == "workers, 86 places free"
+    # Jetzt ist die Liste vollständig, und der zweite Farmer ist entbehrlich.
+    assert tabelle.tiles.tiles[2][:3] == ("🚪 1", "too expensive, release", "bad")
+    [rot] = [z for z in range(4) if "release" in tabelle.table.item(z, cp.VERDICT_COL).text()]
+    zelle = tabelle.table.item(rot, cp.VERDICT_COL)
+    assert zelle.text() == "🚪 too expensive, release: 319/h is 42% cheaper"
+    assert zelle.foreground().color().name() == tone_color(tabelle, "bad")
+    assert tabelle.table.item(rot, cp.WAGE_COL).text() == "417"
 
 
 def test_every_job_has_its_advice_and_says_where_the_cheaper_one_is(tabelle) -> None:
@@ -208,14 +220,11 @@ def test_when_too_many_are_known_it_says_what_to_do(tabelle) -> None:
     assert "Kingsmarch says you have 2" in tabelle.hint.text()
 
 
-def test_the_league_you_play_in_is_shown_first(tabelle, liga) -> None:
+def test_the_table_follows_the_league_of_the_window(tabelle, liga) -> None:
     crew.add(KONTO, "Covens", [MINER], 1, JETZT)
     crew.add(KONTO, "Ruthless", [SMELTER, FARMER], 2, JETZT)
     tabelle.refresh()
-    assert tabelle.table.rowCount() == 1 and not tabelle.league_combo.isHidden()
-    tabelle.league_combo.setCurrentIndex(1)
-    assert tabelle.table.rowCount() == 2
-    tabelle.league_combo.setCurrentIndex(0)
+    assert tabelle.table.rowCount() == 1
     liga["name"] = "Ruthless"
     tabelle.refresh()
     assert tabelle.table.rowCount() == 2
@@ -227,10 +236,10 @@ def test_every_account_has_its_own_workers(liga, tabelle) -> None:
     crew.add("Jäger#1234", "Standard", [FARMER], 1, JETZT)
     assert crew.leagues(KONTO) == ["Covens"]
     tabelle.refresh()
-    assert tabelle.table.rowCount() == 1 and tabelle.league_combo.count() == 1
+    assert tabelle.table.rowCount() == 1
     liga["konto"] = "Jäger#1234"
     tabelle.refresh()
-    assert tabelle.table.rowCount() == 2 and tabelle.league_combo.count() == 2
+    assert tabelle.table.rowCount() == 2
 
 
 def test_a_key_press_goes_to_the_account_playing(monkeypatch) -> None:
@@ -252,6 +261,28 @@ def test_a_key_press_goes_to_the_account_playing(monkeypatch) -> None:
     fenster.close()
 
 
+def test_a_key_press_shows_the_league_being_played(monkeypatch) -> None:
+    """Gelesen wird immer für die gespielte Liga, auch wenn eine andere dasteht;
+    die Liste davon steht nur bei ihrer Liga."""
+    from pvx_kingsmarch.window import DustWindow
+    from poe_view.extras import api
+    monkeypatch.setattr(api, "game_is_foreground", lambda: False)
+    monkeypatch.setattr(api, "game_to_screen", lambda rechteck: rechteck)
+    fenster = DustWindow(lambda _l: [], lambda _l: None, lambda: "Covens",
+                         lambda: ["Covens", "Standard"], account=lambda: KONTO)
+    monkeypatch.setattr(fenster.recruits, "_grab", lambda: _fenster("Smelting", FREI, HIER))
+    fenster.league_combo.setCurrentIndex(1)
+    fenster.recruits.read_now()
+    assert fenster.shown_league() == "Covens" and crew.leagues(KONTO) == ["Covens"]
+    assert fenster.recruits.table.rowCount() == len(FREI + HIER) == fenster.crew.table.rowCount()
+    assert "use first" in "".join(label.text() for label in fenster.recruits.overlay.labels)
+    fenster.league_combo.setCurrentIndex(1)
+    assert fenster.recruits.table.rowCount() == 0 == fenster.crew.table.rowCount()
+    fenster.league_combo.setCurrentIndex(0)
+    assert fenster.recruits.table.rowCount() == len(FREI + HIER)
+    fenster.close()
+
+
 def test_a_key_press_fills_the_table(monkeypatch) -> None:
     from pvx_kingsmarch.window import DustWindow
     from poe_view.extras import api
@@ -260,10 +291,10 @@ def test_a_key_press_fills_the_table(monkeypatch) -> None:
     fenster = DustWindow(lambda _l: [], lambda _l: None, lambda: "Covens")
     monkeypatch.setattr(fenster.recruits, "_grab", lambda: _fenster("Smelting", FREI, HIER))
     fenster.recruits.read_now()
-    assert fenster.tabs.tabText(2) == "Your workers"
+    assert fenster.tabs.tabText(2) == "👷 Your workers"
     assert fenster.crew.table.rowCount() == len(FREI + HIER)
     spalte = _spalte(fenster.crew, cp.VERDICT_COL)
     fenster.recruits.idle_spin.setValue(1)              # gilt sofort auch hier
-    assert "use 2nd, 581/h is 2% cheaper" in spalte
-    assert "leave idle, 581/h is 2% cheaper" in _spalte(fenster.crew, cp.VERDICT_COL)
+    assert "✅ use 2nd, 581/h is 2% cheaper" in spalte
+    assert "💤 leave idle, 581/h is 2% cheaper" in _spalte(fenster.crew, cp.VERDICT_COL)
     fenster.close()

@@ -71,6 +71,13 @@ class Crew(NamedTuple):
     total: int | None           # laut Spiel, ``None`` = noch nie gelesen
     workers: tuple[Worker, ...]     # ohne die entlassenen
 
+    @property
+    def complete(self) -> bool:
+        """Ob die Liste mit der Zahl im Spiel übereinstimmt. Nur dann rät das
+        Programm zum Entlassen: Wer auf See geblieben ist und noch in der
+        Liste steht, wäre sonst der "billigere andere"."""
+        return bool(self.workers) and len(self.workers) == self.total
+
 
 # --- Vom Bild ------------------------------------------------------------------ #
 

@@ -14,6 +14,7 @@ from PySide6.QtGui import QColor, QImage, QPainter, QPen
 
 from poe_view import config, extras
 import pvx_kingsmarch as kingsmarch
+from pvx_kingsmarch import look
 from pvx_kingsmarch import output as out
 from pvx_kingsmarch import recruit_log as rl
 from pvx_kingsmarch import recruit_panel as rp
@@ -518,7 +519,7 @@ def test_own_workers_get_labels_whatever_rank_is_wanted(panel, welt) -> None:
     assert "5 workers read, 2 of them yours" in panel.status.text()
     assert len(rl.load()) == 3 and panel.table.item(4, 1).text() == "yours"
     farmer = panel.overlay.labels[4]
-    assert farmer.text() == "<b>Farming I</b> · 117/h<br>1,300 gold/1k Zanthimum<br>use first"
+    assert farmer.text() == "<b>Farming I</b> · 117/h<br>1,300 gold/1k crops<br>" + look.note(look.GOOD, "use first")
     assert DASH_OK in farmer.styleSheet()
     # Es endet vor dem "Idling" der rechten Liste.
     schild = panel.overlay.labels[4].geometry().translated(panel.overlay.geometry().topLeft())
@@ -535,7 +536,7 @@ def test_at_a_station_green_marks_who_belongs_there(panel, welt) -> None:
     emelie, stefaan, adam, barnaby, sebire, arjan = panel.overlay.labels
     assert "better used for Shipping V" in emelie.text() and DASH_OK not in emelie.styleSheet()
     assert "<b>Smelting IV</b> · 957/h<br>612 Bismuth/h" in emelie.text()     # was er HIER schafft
-    assert "leave idle, 581/h is 19% cheaper" in emelie.text()
+    assert "💤 idle, 581/h is 19% cheaper" in emelie.text()
     for passt, rat in ((arjan, "use first"), (stefaan, "use 2nd, 581/h is 2% cheaper"),
                        (sebire, "use 3rd, 581/h is 8% cheaper")):
         assert rat in passt.text() and DASH_OK in passt.styleSheet()
@@ -556,7 +557,7 @@ def test_who_costs_more_than_they_bring_should_idle(panel, welt) -> None:
     welt["bild"] = _fenster("Farming", [teuer, FREI[3]], ())
     panel.read_now()
     lang, gut = panel.overlay.labels
-    assert "leave idle, 319/h is 42% cheaper" in lang.text() and DASH_OK not in lang.styleSheet()
+    assert "💤 idle, 319/h is 42% cheaper" in lang.text() and DASH_OK not in lang.styleSheet()
     assert "use first" in gut.text() and DASH_OK in gut.styleSheet()
     panel.idle_spin.setValue(43)
     assert panel.overlay.isHidden()                     # die Schilder galten der alten Grenze

@@ -83,7 +83,7 @@ def test_filters_compare_the_number_not_its_display(fenster) -> None:
     fenster.header.set_filter_text(w.DUST_COL, ">=100,000")
     assert "Headhunter" in _spalte(fenster, w.NAME_COL)
     assert "The Scourge (legacy)" not in _spalte(fenster, w.NAME_COL)
-    assert "filtered" in fenster.summary.text()
+    assert "filtered" in fenster.tiles.tiles[0].caption
     fenster.header.set_filter_text(w.DUST_COL, "")
     fenster.header.set_filter_text(w.VALUE_COL, "<=5")
     assert set(_spalte(fenster, w.NAME_COL)) == {"The Scourge", "The Scourge (legacy)"}
@@ -103,7 +103,8 @@ def test_the_selection_adds_up_dust_slots_and_worth(fenster) -> None:
 def test_one_row_is_one_unique(fenster) -> None:
     fenster.header.set_filter_text(w.NAME_COL, "Headhunter")
     fenster.view.selectRow(0)
-    assert fenster.summary.text().startswith("1 unique, 2,227,900 dust")
+    assert [t.value.split()[-1] for t in fenster.tiles.tiles] == ["1", "2,227,900", "2"]
+    assert fenster.tiles.tiles[0].caption.startswith("unique of 4")
     assert fenster.selection.text().startswith("Selected: 1 unique, ")
 
 
@@ -157,6 +158,44 @@ def test_another_league_can_be_chosen_and_stays(qapp) -> None:
     f.follow()                                      # der oberste Eintrag geht mit
     assert f.shown_league() == "Covens" == gelesen[-1]
     f.close()
+
+
+def test_one_choice_of_league_counts_for_all_tabs(qapp) -> None:
+    """Peter, 2026-12-27: "Der League-Switcher im Kingsmarch-Fenster sollte für
+    alle Reiter gelten". Auch eine Liga ohne geladene Items steht darin, wenn
+    dort Arbeiter gelesen wurden."""
+    from PySide6.QtGui import QImage
+    from pvx_kingsmarch import crew
+    from pvx_kingsmarch.recruits import Recruit, Skill
+    name = QImage(160, 34, QImage.Format.Format_RGB32)
+    def arbeiter(lohn: int) -> crew.Seen:
+        return crew.Seen(Recruit(0, (Skill("Mining", 1),), None, lohn, own=True), None, name)
+    crew.add("Demo#1", "Covens", [arbeiter(91)], 1)
+    crew.add("Demo#1", "Ruthless", [arbeiter(102), arbeiter(117)], 2)
+    f = w.DustWindow(lambda liga: _orte(), lambda liga: None, lambda: "Covens",
+                     lambda: ["Covens", "Standard"], account=lambda: "Demo#1")
+    box = f.league_combo
+    assert [box.itemText(i) for i in range(box.count())] == ["Covens", "Standard", "Ruthless"]
+    assert not f.tabs.isAncestorOf(box)
+    zahlen = []
+    for i in range(3):
+        box.setCurrentIndex(i)
+        zahlen.append((f.crew.table.rowCount(), len(f.recruits._eigene)))
+    assert zahlen == [(1, 1), (0, 0), (2, 2)]
+    f.close()
+
+
+def test_old_versions_and_too_many_slots_stand_out(fenster) -> None:
+    from poe_view.extras.api import RARITY_COLORS, tone_color
+    farben = [fenster.proxy.index(z, w.NAME_COL).data(Qt.ItemDataRole.ForegroundRole).color().name()
+              for z in range(2)]
+    assert farben == [RARITY_COLORS[3].lower(), tone_color(fenster, "bad")]
+    fenster.view.selectRow(0)
+    assert tone_color(fenster, "good") in fenster.selection.styleSheet()
+    fenster.view.selectRow(1)
+    assert tone_color(fenster, "bad") in fenster.selection.styleSheet()
+    fenster.view.clearSelection()
+    assert fenster.selection.styleSheet() == ""
 
 
 def test_a_single_league_needs_no_choice(fenster) -> None:

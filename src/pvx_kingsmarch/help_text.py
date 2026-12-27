@@ -4,8 +4,8 @@ HELP = """
 <h3>⚓ Kingsmarch</h3>
 <p><b>Extras → ⚓ Kingsmarch</b> lists the uniques of the league you are
 playing in with the Thaumaturgic Dust they give when Rog disenchants
-them, next to their price; the cheapest dust is on top. Other leagues can
-be chosen above the table. Only loaded stash
+them, next to their price; the cheapest dust is on top. Another league can
+be chosen at the top, for all three tabs. Only loaded stash
 tabs and character inventories count, and nothing a character wears. Every
 column sorts and filters. Select rows to see their dust, price and slots
 added up — Rog's window holds 120. <i>(legacy)</i> marks old versions: they
@@ -28,7 +28,13 @@ cost in wages (<i>gold/1k</i>). A higher rank only gets the same work done
 sooner, and idle workers cost nothing. So your own are put in order: <i>use
 first</i> is whoever does the same work for the least gold, and from the
 difference set under <i>Leave idle if another is</i> on, the note says
-<i>leave idle</i>. In Raulf's window there is less room: <i>best −8%</i> means
+<i>leave idle</i>. If they are needed in another of their jobs, that job is
+named instead. <b>🚪 Release: too costly</b> means that for <i>every</i> job
+of theirs another of your own is that much cheaper; for Shipping it takes
+six, a full crew. Releasing cannot be undone, so the note only appears once
+as many workers are read as Kingsmarch says you have. The ranks of several
+Mappers on one map add up: if you send them out together, keep them.
+In Raulf's window there is less room: <i>best −8%</i> means
 your cheapest costs 8% less. A new worker is measured against your cheapest: <i>saves 38/h, cost
 back after 14 h</i> counts hours of work, and up to 24 the frame is green. For
 Shipping and Mapping only workers of at least the same rank are compared,

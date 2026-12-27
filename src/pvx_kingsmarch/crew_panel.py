@@ -6,19 +6,20 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QHBoxLayout, QLabel, QTableWidget,
-                               QTableWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtGui import QBrush, QColor, QPixmap
+from PySide6.QtWidgets import (QAbstractItemView, QLabel, QTableWidget, QTableWidgetItem,
+                               QVBoxLayout, QWidget)
 
-from pvx_kingsmarch import advice, crew, output, recruit_log
-from pvx_kingsmarch.recruits import RANKS
+from poe_view.extras.api import Tile, TileRow, tone_color
+from pvx_kingsmarch import advice, crew, look, output, recruit_log
+from pvx_kingsmarch.recruits import JOBS, RANKS
 
 COLUMNS = ("Name", "Jobs", "Wage/h", "Seen at", "Best for", "Makes/h",
            "Gold/1,000", "Value/gold", "Use")
 (NAME_COL, JOBS_COL, WAGE_COL, WORKS_COL, BEST_COL, MAKES_COL, THOUSAND_COL, VALUE_COL,
  VERDICT_COL) = range(len(COLUMNS))
 _NAME = QSize(147, 28)
-_PLAYING = "playing"
+MAX_WORKERS = 90                # so viele Plätze hat Kingsmarch ("19/90")
 # Qts eigene Breite reicht am echten Windows nicht: "Disenchanti…" (2026-12-27).
 _LUFT = 14
 
@@ -34,21 +35,40 @@ class _Zelle(QTableWidgetItem):
         return self.wert < andere.wert
 
 
+def tiles(stand: crew.Crew, zu_viele: int | None) -> list[Tile]:
+    """Wie viele es sind, was sie kosten, wer gehen kann, und je Beruf, wie
+    viele ihn können. ``zu_viele``: ``None`` = noch nicht zu sagen."""
+    da = len(stand.workers)
+    if not da:
+        return []
+    alle = max(stand.total or 0, da)
+    lohn = sum(w.wage for w in stand.workers)
+    kacheln = [
+        Tile(f"👷 {da}", f"of {alle} read" if da < alle else f"workers, {MAX_WORKERS - da} places free",
+             look.WARN if da < alle else look.PLAIN),
+        Tile(f"💰 {lohn:,}/h", "if all of them work",
+             tip="Workers without work cost nothing. They are paid from the treasury;\n"
+                 "when it is empty, all work stops."),
+        Tile("🚪 ?", "to release: read all first", look.WARN,
+             "Releasing cannot be undone, so this waits until as many workers are\n"
+             "read as Kingsmarch says you have.") if zu_viele is None else
+        Tile(f"🚪 {zu_viele}", "too expensive, release" if zu_viele else "nobody to release",
+             look.BAD if zu_viele else look.GOOD,
+             "For every job of theirs, another worker of yours is clearly cheaper.")]
+    for job in JOBS:
+        loehne = [w.wage for w in stand.workers for s in w.skills if s.job == job]
+        kacheln.append(Tile(look.with_symbol(job, str(len(loehne))),
+                            f"{job}, from {min(loehne):,}/h" if loehne else f"nobody for {job}",
+                            look.PLAIN if loehne else look.WARN))
+    return kacheln
+
+
 class CrewPanel(QWidget):
     def __init__(self, league: Callable[[], str], idle_from: Callable[[], int],
                  account: Callable[[], str] = lambda: "", parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._league, self._idle_from, self._account = league, idle_from, account
-        self.league_label = QLabel("League:")
-        self.league_combo = QComboBox()
-        self.league_combo.setToolTip("The first entry is the league you are playing in. Below it: "
-                                     "every other league you have read workers in.")
-        self.league_combo.currentIndexChanged.connect(lambda _i: self.refresh())
-        self.summary = QLabel()
-        oben = QHBoxLayout()
-        oben.addWidget(self.league_label)
-        oben.addWidget(self.league_combo)
-        oben.addWidget(self.summary, 1)
+        self.tiles = TileRow()
         self.hint = QLabel()
         self.hint.setWordWrap(True)
         self.table = QTableWidget(0, len(COLUMNS))
@@ -59,7 +79,8 @@ class CrewPanel(QWidget):
                 (VALUE_COL, "Shipment value the work adds for each gold of wage."),
                 (VERDICT_COL, "Who does the same work for the least gold? How long it takes does\n"
                               "not count. Shipping and Mapping: compared by wage with workers of\n"
-                              "at least the same rank. Hover over a cell for the other jobs.")):
+                              "at least the same rank. Release: that is so for every job they have.\n"
+                              "Hover over a cell for the other jobs.")):
             self.table.horizontalHeaderItem(col).setToolTip(text)
         self.table.verticalHeader().setVisible(False)
         self.table.verticalHeader().setDefaultSectionSize(_NAME.height() + 4)
@@ -72,55 +93,35 @@ class CrewPanel(QWidget):
         self.table.sortByColumn(BEST_COL, Qt.SortOrder.AscendingOrder)
         self.table.setSortingEnabled(True)
         aufbau = QVBoxLayout(self)
-        aufbau.addLayout(oben)
+        aufbau.addWidget(self.tiles)
         aufbau.addWidget(self.hint)
         aufbau.addWidget(self.table, 1)
         self.refresh()
 
-    def shown_league(self) -> str:
-        wahl = self.league_combo.currentData()
-        return self._league() if wahl in (None, _PLAYING) else wahl
-
-    def _ligen_fuellen(self) -> None:
-        jetzt, box = self._league(), self.league_combo
-        gewaehlt = box.currentData() or _PLAYING
-        box.blockSignals(True)
-        box.clear()
-        box.addItem(jetzt or "No league", _PLAYING)
-        for name in crew.leagues(self._account()):
-            if name != jetzt:
-                box.addItem(name, name)
-        box.setCurrentIndex(max(0, box.findData(gewaehlt)))
-        box.blockSignals(False)
-        for teil in (box, self.league_label):
-            teil.setVisible(box.count() > 1)
-
     def refresh(self) -> None:
-        self._ligen_fuellen()
-        liga = self.shown_league()
+        liga = self._league()
         stand = crew.load(self._account(), liga)
         gelesen = [w for name, w in recruit_log.load() if name == liga]
-        self._texte(stand)
+        weg = {w for w in stand.workers if stand.complete
+               and advice.dispensable(w.recruit, stand.workers, self._idle_from())}
+        self._texte(stand, len(weg) if stand.complete else None)
         self.table.setSortingEnabled(False)         # sonst wandern Zeilen beim Füllen
         self.table.setRowCount(len(stand.workers))
         for zeile, w in enumerate(stand.workers):
-            self._zeile(zeile, w, gelesen, stand.workers)
+            self._zeile(zeile, w, gelesen, stand.workers, w in weg)
         self.table.setSortingEnabled(True)
         self.table.resizeColumnsToContents()
         for col in range(len(COLUMNS) - 1):
             self.table.setColumnWidth(col, self.table.columnWidth(col) + _LUFT)
         self.table.setColumnWidth(NAME_COL, _NAME.width() + 12)
 
-    def _texte(self, stand: crew.Crew) -> None:
+    def _texte(self, stand: crew.Crew, zu_viele: int | None) -> None:
         da, soll = len(stand.workers), stand.total
-        lohn = sum(w.wage for w in stand.workers)
-        self.summary.setText(
-            f"{da:,} of your {max(soll or 0, da):,} workers read, {lohn:,} gold per hour if all of "
-            "them work" if da else "No workers read in this league yet.")
+        self.tiles.show_tiles(tiles(stand, zu_viele))
         lesen = ("In Kingsmarch, open Raulf's Recruitment window, untick \"Show Idle Only\" and press "
                  "the key from the Recruits tab, once per page of your list.")
         if not da or (soll and da < soll):
-            self.hint.setText(lesen + " A station's Workers window adds where they work.")
+            self.hint.setText(("" if da else "No workers read in this league yet. ") + lesen + " A station's Workers window adds where they work.")
         elif soll and da > soll:
             self.hint.setText(f"Kingsmarch says you have {soll:,}. Read your whole list once, and "
                               "those who left disappear here. " + lesen)
@@ -129,35 +130,43 @@ class CrewPanel(QWidget):
         self.hint.setVisible(bool(self.hint.text()))
 
     def _zeile(self, zeile: int, w: crew.Worker, gelesen: list,
-               alle: tuple[crew.Worker, ...]) -> None:
+               alle: tuple[crew.Worker, ...], weg: bool) -> None:
         urteil = recruit_log.judge(w.recruit, gelesen, dict.fromkeys(
             (s.job for s in w.skills), 1))
         assert urteil is not None               # gespeichert wird nur vollständig Gelesenes
-        best = urteil.skill
+        best = advice.needed_for(w.recruit, urteil.skill, alle, self._idle_from(), JOBS)
         ertrag = output.output(best.job, best.rank)
         je_gold = round(ertrag.per_gold(w.wage)) if ertrag else None
         je_tausend = ertrag.per_thousand(w.wage) if ertrag else None
         platz = {s: advice.place(w.recruit, s, alle) for s in w.skills}
-        rat = {s: advice.advise(s, p, self._idle_from())[0]
+        toene = {s: advice.advise(s, p, self._idle_from()) for s, p in platz.items()}
+        rat = {s: toene[s][0]
                + (f" (now {p.best.works})" if p.best and p.best.works not in ("", crew.IDLE, s.job)
                   else "") for s, p in platz.items()}
+        ton, urteilstext = toene[best][1], rat[best]
+        if weg:
+            ton, urteilstext = look.BAD, "too expensive, release: " + rat[best].partition(", ")[2]
         werte: list[tuple[str, float | str]] = [
             ("", w.name),
-            (", ".join(f"{s.job} {RANKS[s.rank - 1]}" for s in w.skills), w.skills[0].job),
+            ("  ".join(look.with_symbol(s.job, RANKS[s.rank - 1]) for s in w.skills), w.skills[0].job),
             (f"{w.wage:,}", w.wage),
             (w.works, w.works),
-            (f"{best.job} {RANKS[best.rank - 1]}", f"{best.job} {platz[best].position:02}"),
+            (look.with_symbol(best.job, f"{best.job} {RANKS[best.rank - 1]}"), f"{best.job} {platz[best].position:02}"),
             (f"{ertrag.per_hour:,.0f} {ertrag.what}" if ertrag else "",
              ertrag.per_hour if ertrag else -1),
             ("" if je_tausend is None else f"{je_tausend:,.0f}",
              float("inf") if je_tausend is None else je_tausend),
             (str(je_gold) if je_gold is not None else "", -1 if je_gold is None else je_gold),
-            (rat[best], platz[best].cheaper),
+            (look.verdict(ton, urteilstext), 1 + platz[best].cheaper if weg else platz[best].cheaper),
         ]
         for col, (text, wert) in enumerate(werte):
             zelle = _Zelle(text, wert)
             if col in (WAGE_COL, MAKES_COL, THOUSAND_COL, VALUE_COL):
                 zelle.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            if col == JOBS_COL:
+                zelle.setToolTip("\n".join(f"{s.job} {RANKS[s.rank - 1]}" for s in w.skills))
+            if col == VERDICT_COL and ton:
+                zelle.setForeground(QBrush(QColor(tone_color(self.table, ton))))
             if col == VERDICT_COL:
                 zelle.setToolTip("\n".join(f"{s.job} {RANKS[s.rank - 1]}: {t}" for s, t in rat.items()))
             if col in (NAME_COL, WORKS_COL):
