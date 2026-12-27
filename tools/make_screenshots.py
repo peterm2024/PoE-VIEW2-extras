@@ -39,7 +39,7 @@ from pvx_delve import trips  # noqa: E402
 from pvx_delve import window as delve_window  # noqa: E402
 from pvx_delve.depth import monster_level  # noqa: E402
 from pvx_delve.mine import STEP, MapStore, MineMap  # noqa: E402
-from pvx_kingsmarch import crew, recruit_panel  # noqa: E402
+from pvx_kingsmarch import crew, recruit_panel, shipping, shipping_log  # noqa: E402
 from pvx_kingsmarch.recruits import Recruit, Skill  # noqa: E402
 from pvx_kingsmarch.window import DustWindow  # noqa: E402
 from pvx_lab.board import LabBoard  # noqa: E402
@@ -167,6 +167,12 @@ def _name(text: str) -> QImage:
     return bild
 
 
+# ERFUNDEN: Was die Häfen wirklich geben, soll jeder selbst herausfinden.
+_FAHRTEN = ((0, ("Corn",), ("Flasks",)), (0, ("Corn",), ("Flasks",)), (1, ("Bismuth",), ("Boots", "Jewels")),
+            (1, ("Pumpkin",), ("Wands", "Jewels")), (3, ("Wheat", "Verisium"), ("Quivers",)),
+            (4, ("Orgourd",), ("Shields",)), (2, ("Wheat",), ()), (4, ("Verisium",), ()))
+
+
 def _kingsmarch() -> None:
     orte = [ItemPlace(Item.model_validate({
         "name": n, "typeLine": b, "baseType": b, "ilvl": lvl, "frameType": 3, "identified": True,
@@ -180,6 +186,13 @@ def _kingsmarch() -> None:
     _bild(fenster, "kingsmarch-dust.png", 1280, 545)
     fenster.tabs.setCurrentIndex(2)
     _bild(fenster, "kingsmarch-workers.png", 1280, 440)
+    for i, (hafen, ladung, fund) in enumerate(_FAHRTEN):
+        shipping_log.put("", LIGA, shipping.Voyage(
+            JETZT + timedelta(hours=i), LIGA, shipping.PORTS[hafen], ladung,
+            shipping.BACK if fund else shipping.AT_SEA, None, {a: {"": 1} for a in fund}))
+    fenster.shipping.refresh()
+    fenster.tabs.setCurrentIndex(3)
+    _bild(fenster, "kingsmarch-shipping.png", 1280, 750)
     fenster.close()
 
 

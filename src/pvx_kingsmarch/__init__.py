@@ -2,10 +2,10 @@
 
 Peter, 2026-12-21: "für Kingsmarch benötige ich unbedingt ein Tool";
 2026-12-26: "fang mit dem Dust-Wert an. Lass uns Kingsmarch gemeinsam
-erforschen". Zwei Reiter: Was bringen meine Uniques bei Rog an
-Thaumaturgic Dust, und was kostet mich das? Und welcher Arbeiter bei Raulf
-ist seinen Lohn wert (§4.84)? Uhr und Lieferplaner sind vorgeschlagen,
-nicht gebaut.
+erforschen". Vier Reiter: Was bringen meine Uniques bei Rog an
+Thaumaturgic Dust, und was kostet mich das? Welcher Arbeiter bei Raulf ist
+seinen Lohn wert (§4.84), welche habe ich (§4.85)? Und welche Ware bringt in
+welchem Hafen was (§4.94)?
 """
 
 from __future__ import annotations
@@ -14,8 +14,17 @@ from shiboken6 import isValid
 
 from poe_view.extras.api import Extra, ExtraContext
 from pvx_kingsmarch.help_text import HELP
+from pvx_kingsmarch.live import KingsmarchListener
 
 _window = None
+
+
+def _visit_changed() -> None:
+    if _alive():
+        _window.shipping.visit_changed()
+
+
+listener = KingsmarchListener(_visit_changed)
 
 
 def open_window(context: ExtraContext) -> None:
@@ -30,7 +39,9 @@ def open_window(context: ExtraContext) -> None:
     close_window()
     _window = DustWindow(context.league_items, context.price_index, context.current_league,
                          context.leagues, context.is_legacy, context.parent, context.current_area,
-                         context.account_name)
+                         context.account_name, listener.visit)
+    if context.current_area() == _window.AREA:
+        context.request_items()         # der Stand, mit dem später verglichen wird
     _window.show()
 
 
@@ -59,11 +70,13 @@ EXTRA = Extra(
     key="kingsmarch",
     title="⚓ Kingsmarch",
     tooltip="How much Thaumaturgic Dust your uniques are worth at Rog in Kingsmarch, "
-            "and which of Raulf's workers are worth their wage",
+            "which of Raulf's workers are worth their wage, and orders for your ships",
     description="⚓ Kingsmarch — how much Thaumaturgic Dust each of your uniques gives "
-                "when disenchanted, next to its price, and which recruits are worth their wage",
+                "when disenchanted, next to its price, which recruits are worth their wage, "
+                "and orders for your ships to find out what each port gives",
     open=open_window,
     close=close_window,
     help_html=HELP,
     wants_key=wants_key,
+    listener=listener,
 )

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import html
 import re
+import time
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -24,9 +25,11 @@ from poe_view.extras import api
 from poe_view.extras.api import (PLACEHOLDER, RARITY_COLORS, Dust, FilterHeader, Item, ItemPlace,
                                  PriceIndex, Tile, TileRow, dust_for, explain_dust, expression_matches,
                                  format_chaos_value, tone_color)
-from pvx_kingsmarch import crew, look
+from pvx_kingsmarch import crew, look, shipping_log
 from pvx_kingsmarch.crew_panel import CrewPanel
 from pvx_kingsmarch.recruit_panel import RecruitPanel
+from pvx_kingsmarch.shipping_panel import ShippingPanel
+from pvx_kingsmarch.visit import AREA, Visit
 
 COLUMNS = ("Name", "Base", "iLvl", "Qual.", "Dust", "Value", "Dust per c", "Dust per slot",
            "Copies", "Place")
@@ -202,6 +205,8 @@ def _anzahl(zeilen: list[Row]) -> str:
 
 
 class DustWindow(QDialog):
+    AREA = AREA
+
     def __init__(self, league_items: Callable[[str], list[ItemPlace]],
                  price_index: Callable[[str], PriceIndex | None],
                  league: Callable[[], str],
@@ -209,7 +214,8 @@ class DustWindow(QDialog):
                  is_legacy: Callable[[Item], bool] = lambda item: False,
                  parent: QWidget | None = None,
                  area: Callable[[], str] = lambda: "",
-                 account: Callable[[], str] = lambda: "") -> None:
+                 account: Callable[[], str] = lambda: "",
+                 visit: Visit | None = None) -> None:
         super().__init__(parent)
         self._league_items, self._price_index = league_items, price_index
         self._league, self._leagues, self._is_legacy = league, leagues, is_legacy
@@ -262,7 +268,7 @@ class DustWindow(QDialog):
         self.league_combo = QComboBox()
         self.league_combo.setToolTip("The first entry is the league you are playing in. Below it: "
                                      "every other league PoE-VIEW2 has loaded items from or you have\n"
-                                     "read workers in. It counts for all three tabs.")
+                                     "read workers in or sent ships from. It counts for all tabs.")
         self.league_combo.currentIndexChanged.connect(lambda _i: self.refresh())
         neu = QPushButton("Refresh")
         neu.setToolTip("Read the items PoE-VIEW2 has loaded again")
@@ -284,10 +290,13 @@ class DustWindow(QDialog):
         self.recruits = RecruitPanel(self.shown_league, area, on_read=self._gelesen,
                                      account=account, playing=league)
         self.crew = CrewPanel(self.shown_league, self.recruits.idle_spin.value, account)
+        self.shipping = ShippingPanel(self.shown_league, account, visit)
+        self.shipping.start(area(), time.monotonic())
         self.tabs = QTabWidget()
         self.tabs.addTab(dust, "✨ Dust from uniques")
         self.tabs.addTab(self.recruits, "📜 Recruits")
         self.tabs.addTab(self.crew, "👷 Your workers")
+        self.tabs.addTab(self.shipping, "⛵ Shipping")
         aufbau = QVBoxLayout(self)
         aufbau.addLayout(ligazeile)
         aufbau.addWidget(self.tabs)
@@ -331,6 +340,7 @@ class DustWindow(QDialog):
         self._summe()
         self.recruits.refresh()
         self.crew.refresh()
+        self.shipping.refresh()
 
     def _ligen_fuellen(self) -> None:
         jetzt = self._league()
@@ -339,7 +349,8 @@ class DustWindow(QDialog):
         box.blockSignals(True)
         box.clear()
         box.addItem(jetzt or "No league", _PLAYING)
-        for name in dict.fromkeys([*self._leagues(), *crew.leagues(self._account())]):
+        for name in dict.fromkeys([*self._leagues(), *crew.leagues(self._account()),
+                                   *shipping_log.leagues(self._account())]):
             if name != jetzt:
                 box.addItem(name, name)
         box.setCurrentIndex(max(0, box.findData(gewaehlt)))

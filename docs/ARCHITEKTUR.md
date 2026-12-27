@@ -1045,7 +1045,7 @@ Schrift, ob dort "Idling" steht. In Raulfs Liste ist dieselbe Schrift zu blass
 dafür, dort bleibt der letzte bekannte Ort stehen. Deshalb heißt die Spalte
 "Last seen at".
 
-**Eine Liga-Auswahl für alle drei Reiter** (Peter, 2026-12-27). Sie steht über
+**Eine Liga-Auswahl für alle Reiter** (Peter, 2026-12-27). Sie steht über
 den Reitern und nennt auch Ligen, in denen nur Arbeiter gelesen wurden. Die
 Taste liest immer für die gespielte Liga und schaltet dorthin zurück; die
 zuletzt gelesene Liste steht nur bei ihrer Liga, sonst würde sie mit den
@@ -1099,3 +1099,47 @@ beim Entlassen etwas verlangt oder erstattet, steht in keiner Quelle.
 Verglichen wird mit allen, die einmal gelesen wurden (§4.85). Ob der
 Billigere gerade woanders arbeitet, sagt nur die Tabelle, soweit bekannt
 ("now Farming").
+
+## 4.94 Forschungsfahrten (`shipping.py`, `visit.py`, `shipping_panel.py`)
+
+Peter, 2026-12-27: "Ich möchte ungern fertiges Wissen aus dem Wiki hier
+einsetzen. ... Dadurch könnten wir hier sozusagen ein 'Minigame' unterbringen:
+Du als Auftraggeber gibts vor, was der Spieler in welcher Menge wohin liefern
+soll ... Aber das Wissen muss der Spieler sich erarbeiten." Welche Ware in
+welchem Hafen was bringt, steht deshalb nirgends in diesem Repo, auch nicht
+in Tests oder Kommentaren; deren Ergebnisse sind erfunden.
+
+**Aufträge** (`orders`). Drei stehen zur Wahl, in verschiedenen Häfen und mit
+verschiedenen Waren, denn was im Lager liegt, weiß das Programm (noch) nicht.
+Statt einer Stückzahl nennt der Auftrag den Shipment Value, den das Spiel beim
+Beladen zeigt: So braucht es auch die Werte je Stück nicht. Ist von einer Ware
+in diesem Hafen schon etwas bekannt, fährt sie neben einer unbekannten mit;
+das spart die eigene Fahrt für den zweiten Beweis (60 Felder in unter 100
+statt 120 Fahrten, mit einer erfundenen Welt durchgespielt). Dust bleibt weg.
+
+**Wissen** (`knowledge`). Eine Fahrt ergibt eine Vermutung, zwei einen
+Beweis. Allein an Bord zählt immer; bei gemischter Ladung gehört, was keine
+bekannte Ware erklärt, der einzigen unbekannten, sonst bleibt es eine offene
+Frage. Kommt etwas mit einer Frucht und mit einem Metall, liegt es am Hafen
+selbst (letzte Zeile der Karte). Nichts bekommen zählt nie als "gibt es
+nicht": Bei kleinen Ladungen ist vieles Zufall. Uniques zählen nicht, sie
+belohnen erfüllte Wünsche des Hafens. Widersprechen die letzten beiden Fahrten
+allem davor, warnt das Feld; umgeschrieben wird nichts.
+
+**Ohne Tippen** (`visit.py`). GGG zeigt das Inventar erst beim Zonenwechsel.
+Verglichen wird also der Stand nach der Ankunft in Kingsmarch mit dem ersten
+neuen nach dem Verlassen. Der darf kommen, bis eine Zone mit Beute wieder
+verlassen wird; Städte und Hideout zählen nicht. Mit `/hideout` und
+`/kingsmarch` (Peters Weg) ist man oft schon zurück, bevor er da ist, dann wird
+noch gegen den Anfang des vorigen Besuchs verglichen. Jeder Besuch ergibt einen
+eigenen Eintrag, der auf sein Schiff wartet: drei Schiffe, dreimal
+`/hideout`. Was vorher in einem Fach lag, zählt nicht, Stapel zählen
+nach Menge. Kurz nach der Ankunft kommt manchmal noch der Stand von davor,
+deshalb gilt bis 60 s der jeweils letzte als Anfang. Bestätigt wird von Hand:
+Zwei in EINEM Besuch geleerte Schiffe lassen sich nicht trennen. Der
+Vergleich läuft auch ohne offenes Fenster (`live.py`). **Im Spiel noch nicht
+erprobt**, vor allem nicht, wie schnell der neue Stand kommt.
+
+**Das Logbuch** gilt über Ligen hinweg, für Ruthless ein eigenes. "New
+chapter" leert die Karte, nicht die Datei (Regel: verworfen wird nur von Hand);
+Schiffe auf See kommen mit. Ist die Datei unlesbar, wird nie geschrieben.

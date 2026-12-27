@@ -149,7 +149,15 @@ Gegenüber v0.35.0 hat sich geändert:
   Segeln sechs, eine volle Mannschaft), und erst, wenn alle Arbeiter gelesen
   sind. Wer in einem anderen seiner Berufe gebraucht wird, bekommt diesen
   genannt statt "leave idle".
-- **Kingsmarch: eine Liga-Auswahl für alle drei Reiter**, dazu Kacheln,
+- **Kingsmarch: Aufträge für die Schiffe** (Peter: "Du als Auftraggeber
+  gibts vor, was der Spieler in welcher Menge wohin liefern soll ... das
+  Wissen muss der Spieler sich erarbeiten"). Neuer Reiter "Shipping": drei
+  Aufträge zur Wahl, die Schiffe auf See und eine Karte aus 6 Häfen und 10
+  Waren, die sich mit jeder Fahrt füllt. PoE-VIEW2 verrät nicht, was die Häfen
+  geben. Was ein Schiff brachte, liest es aus dem Inventar vor und nach dem
+  Besuch (kurz `/hideout` und `/kingsmarch` genügt), eingetippt wird nichts. Dazu Titel vom Landlubber aufwärts und
+  neue Kapitel, bei denen das alte in der Datei bleibt.
+- **Kingsmarch: eine Liga-Auswahl für alle Reiter**, dazu Kacheln,
   Farben und Symbole: Grün ✅ anheuern oder arbeiten lassen, Gelb 💤 stehen
   lassen, Rot 🚪 entlassen, im Fenster wie auf den Schildern.
 

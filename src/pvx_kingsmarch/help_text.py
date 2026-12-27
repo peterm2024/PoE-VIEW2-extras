@@ -5,7 +5,7 @@ HELP = """
 <p><b>Extras → ⚓ Kingsmarch</b> lists the uniques of the league you are
 playing in with the Thaumaturgic Dust they give when Rog disenchants
 them, next to their price; the cheapest dust is on top. Another league can
-be chosen at the top, for all three tabs. Only loaded stash
+be chosen at the top, for all tabs. Only loaded stash
 tabs and character inventories count, and nothing a character wears. Every
 column sorts and filters. Select rows to see their dust, price and slots
 added up — Rog's window holds 120. <i>(legacy)</i> marks old versions: they
@@ -46,4 +46,26 @@ as soon as that many have been read within 15 minutes, the others count as gone.
 The notes disappear with your
 next click. In Kingsmarch the key belongs to this window, everywhere else to
 the Delve ring.</p>
+<p>The tab <b>Shipping</b> is a small game. PoE-VIEW2 does not know what the
+six ports give for your goods, and it does not tell you that other people do.
+It gives you orders instead, and you find out. Pick an order you have the
+goods for, load your ship in the harbour as it says, without dust, and press
+<i>Sent</i>. When the ship is back, press <i>Rewards taken</i>, take
+everything into your inventory and leave Kingsmarch. The game reports your
+inventory when you change the zone, so PoE-VIEW2 can compare it with the one
+you came with and shows what is new: click away what did not come from the
+ship and confirm. The quickest way is typing <i>/hideout</i> in the chat and
+then <i>/kingsmarch</i>. Do that after every ship, or their rewards mix. For this
+PoE-VIEW2 has to be running and logged in, with the Client.txt set; otherwise
+<i>Add</i> lets you pick the kinds by hand.</p>
+<p>The map below shows what you have found out. <b>?</b> is unknown, <b>❔</b>
+was seen once, <b>✅</b> at least twice. <b>⚠</b> means the last two voyages
+brought something else than before, perhaps because a patch changed it. The
+last row collects what a port sends no matter what you load. Hover over a
+field for the single finds. Ordinary shipments count as well: <i>I sent
+something else</i>. A mixed cargo only counts as far as it can be told
+apart. Under <i>I need</i> you can look up the way to a thing you have
+already found. What you learn stays when a league ends; Ruthless keeps its
+own logbook. <i>New chapter</i> empties the map, the old one stays in the
+file.</p>
 """

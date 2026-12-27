@@ -9,7 +9,7 @@ works without any of them; pick the ones you want.
 | 🧭 [**Atlas**](#-atlas) | your atlas as a picture: done, entered, still open |
 | 📜 [**Client log**](#-client-log) | the game's `Client.txt` as a searchable table |
 | ⛏ [**Delve**](#-delve) | your trips into the Azurite Mine node by node, the best depth for your level, and a map of your mine |
-| ⚓ [**Kingsmarch**](#-kingsmarch) | dust values of your uniques, and which workers are worth their wage |
+| ⚓ [**Kingsmarch**](#-kingsmarch) | dust values of your uniques, which workers are worth their wage, and orders for your ships |
 | 🏆 [**Lab**](#-lab) | your Labyrinth best times when Izaro falls, chamber times and a stopwatch |
 
 Client log, Delve and Lab were part of PoE-VIEW2 up to v0.35.0. What they
@@ -123,7 +123,7 @@ is loaded.
 
 Shows how much Thaumaturgic Dust your uniques give when Rog disenchants
 them, one line per unique of the league you are playing in, or of another
-one chosen at the top of the window (it counts for all three tabs) — loaded stash tabs and character
+one chosen at the top of the window (it counts for all tabs) — loaded stash tabs and character
 inventories, not what a character wears — with item level, quality, dust,
 price, dust per chaos, dust per inventory slot, how many copies you have and
 where it lies. The cheapest dust is on top; every column sorts and filters
@@ -172,6 +172,25 @@ compares it with small stored shapes on your computer. The picture is never
 sent anywhere. Pictures that could not be read completely, and those showing
 rank V, which has rarely been seen so far, are kept in PoE-VIEW2's log folder,
 the last 20 of them, so a reading error can be traced.
+
+### Shipping
+
+![Three orders, two ships at sea and the map of what has been found out so far](docs/screenshots/kingsmarch-shipping.png)
+
+A small game: what does each of the six ports give for each of your goods?
+PoE-VIEW2 does not tell you. It gives you orders, you send the ships, and a
+map fills in with what you find. (The finds in the picture are made up.) Pick
+one of three orders, load the ship as it says and press *Sent*. When it is
+back, press *Rewards taken*, take everything into your inventory and leave
+Kingsmarch, quickest with `/hideout` and back with `/kingsmarch`: PoE-VIEW2
+compares your inventory before and after the visit, and you confirm what came
+from the ship. Do that after every ship, or their rewards mix. One voyage makes a field suspected, a
+second one certain. Ordinary shipments count too, and *I need* looks up the
+way to anything you have already found. This is new and has not been tried in
+the game yet.
+
+It needs PoE-VIEW2 running and logged in, with the Client.txt set. What you
+learn stays when a league ends; Ruthless keeps its own logbook.
 
 ## 🏆 Lab
 
