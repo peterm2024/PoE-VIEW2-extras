@@ -39,7 +39,7 @@ from pvx_delve import trips  # noqa: E402
 from pvx_delve import window as delve_window  # noqa: E402
 from pvx_delve.depth import monster_level  # noqa: E402
 from pvx_delve.mine import STEP, MapStore, MineMap  # noqa: E402
-from pvx_kingsmarch import crew, recruit_panel, shipping, shipping_log  # noqa: E402
+from pvx_kingsmarch import crew, ports, recruit_panel, shipping, shipping_log, stock  # noqa: E402
 from pvx_kingsmarch.recruits import Recruit, Skill  # noqa: E402
 from pvx_kingsmarch.window import DustWindow  # noqa: E402
 from pvx_lab.board import LabBoard  # noqa: E402
@@ -190,6 +190,13 @@ def _kingsmarch() -> None:
         shipping_log.put("", LIGA, shipping.Voyage(
             JETZT + timedelta(hours=i), LIGA, shipping.PORTS[hafen], ladung,
             shipping.BACK if fund else shipping.AT_SEA, None, {a: {"": 1} for a in fund}))
+    # Erfunden wie alles hier; nach der letzten Fahrt gelesen, sonst fehlen deren Waren.
+    stock.put("", LIGA, shipping.Stock(
+        JETZT + timedelta(hours=20), (0, 350, 0, 0, 0, 2100, 2650, 420, 1150, 260, 5200, 900, 0, 2700, 0), 480))
+    fenster.shipping.refresh()
+    erster = fenster.shipping.orders[0]
+    ports.put("", LIGA, ports.Port(erster.port, (ports.Wish(erster.cargo[0], 0, 40000, 50),),
+                                   JETZT + timedelta(hours=20)))
     fenster.shipping.refresh()
     fenster.tabs.setCurrentIndex(3)
     _bild(fenster, "kingsmarch-shipping.png", 1280, 750)

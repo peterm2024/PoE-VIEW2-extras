@@ -13,7 +13,7 @@ from PySide6.QtCore import QRect
 from PySide6.QtGui import QColor, QImage, QPainter
 
 from poe_view.extras.api import Word
-from pvx_kingsmarch import ports, shipping
+from pvx_kingsmarch import league_file, ports, shipping
 from pvx_kingsmarch.ports import Port, Wish
 from pvx_kingsmarch.shipping import AT_SEA, BACK, Voyage
 from tests.test_kingsmarch_recruits import PAPIER, _grau, _muster
@@ -154,7 +154,7 @@ def test_each_league_keeps_the_last_reading_of_each_port() -> None:
 
 
 def test_an_unreadable_file_is_never_overwritten() -> None:
-    pfad = ports.path(KONTO)
+    pfad = league_file.path("kingsmarch-ports", KONTO)
     pfad.parent.mkdir(parents=True, exist_ok=True)
     pfad.write_text('{"Covens": {"Pon', encoding="utf-8")
     assert not ports.put(KONTO, LIGA, Port("Pondium", (), T0))

@@ -35,7 +35,8 @@ whoever costs twice as much per rank as your cheapest is <i>too costly</i>,
 whatever their rank. You need not take all six: add sailors in the order of the
 notes until the game's risk bar suits you. Everyone aboard costs their wage for
 the whole voyage, and the game says that risk does not change the chance of
-losing crew. The game also lets you take workers with <i>no rank in Shipping</i>. <b>🚪 Release: too costly</b> means that for <i>every</i> job
+losing crew. Workers with <i>no rank in Shipping</i> can go too: they lower the
+risk less than a sailor, but an empty ship is worse. <b>🚪 Release: too costly</b> means that for <i>every</i> job
 of theirs another of your own is that much cheaper; for Shipping and Mapping it
 takes a full crew of six, one of them with at least their rank. Releasing cannot be undone, so the note only appears once
 as many workers are read as Kingsmarch says you have. The notes stay
@@ -67,6 +68,12 @@ several times: every trip is added until you confirm. Take one ship after the
 other, or their rewards mix. For this
 PoE-VIEW2 has to be running and logged in, with the Client.txt set; otherwise
 <i>Add</i> lets you pick the kinds by hand.</p>
+<p>PoE-VIEW2 can read your stock: open <i>Shipment</i> of a ship in the harbour
+and press the same key as for the workers. From then on the orders prefer what
+you have, name the amounts, and a note beside the game's window repeats them.
+Each order has its own share, so you can load all three. If one good is not
+enough for a ship, others fill it up. When a ship has left, its goods are left
+out until you press the key again, because nobody counted what you loaded.</p>
 <p>Every port wants certain goods and pays a bonus on them. Point at a port in the
 harbour and press the same key as for the workers: PoE-VIEW2 reads what it
 wants, writes below it what you have found out about these goods, and marks

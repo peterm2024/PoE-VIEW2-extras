@@ -6,7 +6,7 @@ diesem Modul nirgends, was eine Ware bringt, auch nicht als Kommentar oder im
 Test. Namen von Häfen und Waren zeigt das Spiel selbst.
 
 Reine Funktionen ohne Qt: aus den Fahrten (§shipping_log) das Wissen, aus dem
-Wissen die nächsten Aufträge.
+Wissen und dem Lager (§stock) die nächsten Aufträge.
 """
 
 from __future__ import annotations
@@ -15,6 +15,8 @@ import random
 from collections import Counter
 from datetime import datetime
 from typing import NamedTuple
+
+from pvx_kingsmarch.output import ORES
 
 PORTS = ("Riben Fell", "Ngakanu", "Pondium", "Te Onui", "Kalguur", "Moti Aro")
 # Erz und Barren sind für einen Hafen dieselbe Ware: Unter "Favoured
@@ -30,6 +32,21 @@ _NO_CLUE = (UNIQUES, OTHER)
 UNKNOWN, SUSPECTED, CONFIRMED = 0, 1, 2
 ORDERS = 3                      # so viele stehen zur Wahl, wie es Schiffe gibt
 AT_SEA, BACK, LOST, CANCELLED = "at sea", "back", "lost", "cancelled"
+
+_LEAST = 10_000                 # so viel Wert je Ware, sonst sagt die Fahrt über sie nichts
+
+
+class Row(NamedTuple):
+    """Eine Zeile in "Prepare Shipment"."""
+
+    good: str
+    form: str                   # "ore", "bars" oder "" bei Früchten
+    value: int                  # Shipment Value je Stück, zeigt das Spiel beim Beladen
+
+
+ROWS = (*(Row(m, "ore", o.ore) for m, o in zip(METALS, ORES)),
+        *(Row(m, "bars", o.bar) for m, o in zip(METALS, ORES)),
+        *(Row(c, "", wert) for c, wert in zip(CROPS, (12, 15, 18, 21, 24))))
 
 RANKS = ((0, "Landlubber"), (1, "Deckhand"), (6, "Sailor"), (15, "Navigator"),
          (30, "Cartographer"), (45, "Harbour Master"), (60, "Legend of the Seas"))
@@ -79,10 +96,18 @@ class Knowledge(NamedTuple):
         return sorted(wege, key=lambda w: (-w[0], PORTS.index(w[2])))
 
 
+class Stock(NamedTuple):
+    read: datetime
+    counts: tuple[int | None, ...]              # wie ``ROWS``; ``None`` = nicht lesbar
+    dust: int | None = None
+
+
 class Order(NamedTuple):
     port: str
     cargo: tuple[str, ...]
     reason: str
+    load: tuple[tuple[Row, int], ...] = ()      # so viel davon; leer, solange kein Lager bekannt ist
+    missing: int = 0                            # so viel Wert fehlt im Lager noch
 
 
 def _arten(fahrt: Voyage) -> set[str]:
@@ -152,9 +177,11 @@ def at_sea(fahrten: list[Voyage], liga: str | None = None) -> list[Voyage]:
 
 
 def orders(fahrten: list[Voyage], runde: int = 0, stehen: list[Order] | None = None,
-           boni: dict[tuple[str, str], int] | None = None) -> list[Order]:
+           boni: dict[tuple[str, str], int] | None = None,
+           lager: dict[Row, int] | None = None) -> list[Order]:
     """Die nächsten Aufträge, jeder für einen anderen Hafen und, solange es
-    geht, für andere Waren: Was im Lager liegt, weiß das Programm nicht.
+    geht, für andere Waren. ``lager`` (``available``): Was daraus zu beladen ist,
+    geht vor, und jeder Auftrag bekommt seinen Teil. ``None`` = nicht bekannt.
     ``runde`` zählt "andere Aufträge" hoch. ``stehen`` sind die gezeigten: Wer
     einen annimmt, behält die beiden übrigen. ``boni``: (Ware, Hafen) → Prozent;
     unter gleich guten Fragen gewinnt die, die mehr einbringt."""
@@ -165,31 +192,120 @@ def orders(fahrten: list[Voyage], runde: int = 0, stehen: list[Order] | None = N
               if wissen.status(w, h) < CONFIRMED and (w, h) not in unterwegs]
     random.Random(f"{len(fahrten)}/{runde}").shuffle(felder)
     gewaehlt: list[Order] = []
+    rest = None if lager is None else dict(lager)
+
+    def nehmen(feld: tuple[int, str, str], auftrag: Order) -> None:
+        felder.remove(feld)
+        gewaehlt.append(auftrag)
+        for zeile, stueck in auftrag.load:
+            rest[zeile] -= stueck
+
     for alt in stehen or []:
         feld = next((f for f in felder if f[1:] == (alt.cargo[0], alt.port)), None)
-        if feld is not None:
-            felder.remove(feld)
-            gewaehlt.append(_auftrag(wissen, unterwegs, *feld))
-    haefen, waren = {o.port for o in gewaehlt}, {o.cargo[0] for o in gewaehlt}
+        if feld is None:
+            continue
+        neu = _auftrag(wissen, unterwegs, *feld)
+        if rest is not None:
+            neu = _beladen(rest, neu)
+            if neu.missing:                     # vielleicht reicht es mit der Beiladung von vorhin
+                neu = _beladen(rest, alt)
+        if not neu.missing:
+            nehmen(feld, neu)
     while felder and len(gewaehlt) < ORDERS:
-        stand, ware, hafen = min(felder, key=lambda f: (
-            f[2] in haefen, f[1] in waren,
+        haefen, waren = {o.port for o in gewaehlt}, {w for o in gewaehlt for w in o.cargo}
+        moeglich = [(f, *(_aus_dem_lager(wissen, unterwegs, rest, *f) if rest is not None
+                          else (0, _auftrag(wissen, unterwegs, *f)))) for f in felder]
+        feld, _stufe, auftrag = min(moeglich, key=lambda m: (
+            m[1], m[0][2] in haefen, m[2].missing, m[0][1] in waren,
             # Frucht und Metall im Wechsel, damit für jeden etwas dabei ist.
-            bool(gewaehlt) and (f[1] in CROPS) == (gewaehlt[-1].cargo[0] in CROPS), f[0],
-            -boni.get(f[1:], 0)))
-        felder.remove((stand, ware, hafen))
-        haefen.add(hafen)
-        waren.add(ware)
-        gewaehlt.append(_auftrag(wissen, unterwegs, stand, ware, hafen))
+            bool(gewaehlt) and (m[0][1] in CROPS) == (gewaehlt[-1].cargo[0] in CROPS), m[0][0],
+            -boni.get(m[0][1:], 0)))
+        nehmen(feld, auftrag)
     return gewaehlt
+
+
+def available(lager: Stock | None, fahrten: list[Voyage], liga: str) -> dict[Row, int] | None:
+    """Was noch da ist. Wie viel ein Schiff mitnahm, weiß niemand: Seine Waren
+    zählen erst wieder, wenn neu gelesen ist."""
+    if lager is None:
+        return None
+    fort = sent_since(lager, fahrten, liga)
+    return {zeile: 0 if zeile.good in fort else zahl or 0 for zeile, zahl in zip(ROWS, lager.counts)}
+
+
+def sent_since(lager: Stock, fahrten: list[Voyage], liga: str) -> set[str]:
+    return {w for f in fahrten if f.league == liga and f.state != CANCELLED and f.sent > lager.read
+            for w in f.cargo}
+
+
+def worth(lager: dict[Row, int], ware: str | None = None) -> int:
+    return sum(zahl * zeile.value for zeile, zahl in lager.items() if ware in (None, zeile.good))
+
+
+def _beladen(rest: dict[Row, int], auftrag: Order) -> Order:
+    """Mit Mengen: je Ware gleich viel Wert, und wovon zu wenig da ist, das
+    ersetzen die anderen. Barren vor Erz, von denen braucht es weniger."""
+    offen, mengen = MIN_VALUE, {}
+    waren = sorted(auftrag.cargo, key=lambda w: worth(rest, w))
+    for i, ware in enumerate(waren):
+        anteil = min(worth(rest, ware), -(-offen // (len(waren) - i)))
+        for zeile in sorted((z for z in rest if z.good == ware), key=lambda z: -z.value):
+            stueck = min(rest[zeile], -(-max(anteil, 0) // zeile.value))
+            if stueck:
+                mengen[zeile] = stueck
+                anteil -= stueck * zeile.value
+                offen -= stueck * zeile.value
+    knapp = len(waren) > 1 and worth(rest, waren[0]) < _LEAST
+    return auftrag._replace(
+        load=tuple((z, mengen[z]) for w in auftrag.cargo for z in reversed(ROWS)
+                   if z.good == w and z in mengen),
+        missing=max(offen, 0) or (_LEAST - worth(rest, waren[0]) if knapp else 0))
+
+
+def _aus_dem_lager(wissen: Knowledge, unterwegs: set[tuple[str, str]], rest: dict[Row, int],
+                   stand: int, ware: str, hafen: str) -> tuple[int, Order]:
+    """(Stufe, Auftrag): 0 = reicht und gibt eine Antwort, 1 = reicht nur mit
+    einer zweiten unbekannten Ware, 2 = reicht nicht."""
+    auftrag = _beladen(rest, _auftrag(wissen, unterwegs, stand, ware, hafen))
+    if not auftrag.missing:
+        return 0, auftrag
+    allein = _beladen(rest, Order(hafen, (ware,), _frage(wissen, stand, ware, hafen)))
+    if not allein.missing:
+        return 0, allein
+    if worth(rest, ware) < _LEAST:
+        return 2, allein
+    # Bekannte füllen auf, die wertvollsten zuerst; was sonst kommt, gehört der einen.
+    andere = sorted((w for w in GOODS if w != ware and worth(rest, w) >= _LEAST),
+                    key=lambda w: -worth(rest, w))
+    bekannt = [w for w in andere if wissen.status(w, hafen) and wissen.cells[w, hafen].kinds]
+    fremd = [w for w in andere if w not in bekannt]
+    for n in range(1, len(bekannt) + 1):
+        voll = _beladen(rest, allein._replace(cargo=(ware, *bekannt[:n]), reason=(
+            f"{allein.reason} There is not enough {ware} for a whole ship, so "
+            f"{' and '.join(bekannt[:n])} fill{'s' if n == 1 else ''} it up.")))
+        if not voll.missing:
+            return 0, voll
+    for zweite in reversed(fremd):              # die kleinste, die reicht
+        voll = _beladen(rest, Order(hafen, (ware, zweite), (
+            f"There is not enough {ware} for a whole ship, so {zweite} goes along. "
+            + ("What is new belongs to it." if stand else
+               "Which of the two brought what, a later voyage will tell."))))
+        if not voll.missing:
+            return (0 if stand else 1), voll
+    return 2, allein
+
+
+def _frage(wissen: Knowledge, stand: int, ware: str, hafen: str) -> str:
+    if stand == SUSPECTED:
+        arten = " and ".join(sorted(wissen.cells[ware, hafen].kinds))
+        return f"One voyage says {ware} brings {arten} from {hafen}. A second one makes it certain."
+    return f"You have not sent {ware} to {hafen} yet. What do they give for it?"
 
 
 def _auftrag(wissen: Knowledge, unterwegs: set[tuple[str, str]], stand: int, ware: str,
              hafen: str) -> Order:
     if stand == SUSPECTED:
-        arten = " and ".join(sorted(wissen.cells[ware, hafen].kinds))
-        return Order(hafen, (ware,), f"One voyage says {ware} brings {arten} from {hafen}. "
-                                     "A second one makes it certain.")
+        return Order(hafen, (ware,), _frage(wissen, stand, ware, hafen))
     # Eine zweite Ware kostet keine eigene Fahrt, wenn von ihr schon etwas
     # bekannt ist: Was übrig bleibt, gehört der neuen.
     for andere in (METALS if ware in CROPS else CROPS):
@@ -197,8 +313,7 @@ def _auftrag(wissen: Knowledge, unterwegs: set[tuple[str, str]], stand: int, war
             return Order(hafen, (ware, andere),
                          f"Two questions, one voyage: what does {ware} bring from {hafen}, "
                          f"and does {andere} bring the same as last time?")
-    return Order(hafen, (ware,), f"You have not sent {ware} to {hafen} yet. "
-                                 "What do they give for it?")
+    return Order(hafen, (ware,), _frage(wissen, stand, ware, hafen))
 
 
 def names(fahrten: list[Voyage], hafen: str, art: str, ware: str = "") -> dict[str, int]:

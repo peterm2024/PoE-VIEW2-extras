@@ -200,6 +200,10 @@ mix. One voyage makes a field suspected, a
 second one certain. Ordinary shipments count too, and *I need* looks up the
 way to anything you have already found.
 
+The orders can name amounts from your own stock: open *Shipment* of a ship in
+the harbour and press the key from the *Recruits* tab. Each order gets its own
+share, and a note beside the game's window says what goes where.
+
 Ports pay a bonus on goods they want. Point at a port in the harbour and press
 the key from the *Recruits* tab: PoE-VIEW2 reads what it wants, and the orders and the map
 mark it with ⭐ and the bonus. The words are read by the text recognition built

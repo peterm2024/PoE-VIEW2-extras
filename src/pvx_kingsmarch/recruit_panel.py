@@ -5,8 +5,8 @@ ein Bild und schreibt neben jeden Arbeiter, wofür er sich am ehesten lohnt,
 links die angebotenen, rechts die eigenen (Peter, 2026-12-27: "Da könntest du
 ja auch ein Overlay für schreiben"). Dieselbe Taste liest das Workers-Fenster
 einer Station; dort sagt das Schild, ob jemand an DIESE Station gehört. Im Harbour
-liest sie die Liste der Crew oder, wenn die Maus auf einem Hafen steht,
-dessen Wünsche (§ports).
+liest sie die Liste der Crew, das Lager in "Prepare Shipment" (§stock) oder,
+wenn die Maus auf einem Hafen steht, dessen Wünsche (§ports).
 Die Taste gehört uns nur in Kingsmarch, solange das Fenster offen ist und
 das Spiel vorn; überall sonst bleibt sie beim Delve-Ring (dieselbe
 Vorgabe "^").
@@ -34,7 +34,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QGridLayout, QHBoxL
 from poe_view.extras import api
 from poe_view.extras.api import LEFT_OF_ONE, GlobalHotkey, KeyDialog, key_label, tone_color
 from pvx_kingsmarch import (advice, crew, look, output, ports, recruit_log, shipping,
-                            shipping_log)
+                            shipping_log, stock)
 from pvx_kingsmarch.recruits import (JOBS, RANKS, TEAM, Recruit, Sheet, Skill, read_recruits)
 from pvx_kingsmarch.workers import Workers, read_workers
 
@@ -141,7 +141,8 @@ class RecruitPanel(QWidget):
                  parent: QWidget | None = None,
                  on_read: Callable[[], None] = lambda: None,
                  account: Callable[[], str] = lambda: "",
-                 playing: Callable[[], str] | None = None) -> None:
+                 playing: Callable[[], str] | None = None,
+                 order_note: Callable[[], str] = lambda: "") -> None:
         """``league``: die gezeigte Liga, ``playing``: die gespielte. Gelesen
         wird immer für die gespielte."""
         super().__init__(parent)
@@ -149,6 +150,7 @@ class RecruitPanel(QWidget):
         self._playing = playing or league
         self._read_in = ""                  # Liga der zuletzt gelesenen Liste
         self._account = account
+        self._order_note = order_note
         self._on_read = on_read             # die eigenen können sich geändert haben
         self.recruits: tuple[Recruit, ...] = ()
         self._station = ""                  # Beruf der gelesenen Station
@@ -161,7 +163,8 @@ class RecruitPanel(QWidget):
 
         kurz = QLabel(
             "Open Raulf's Recruitment window, the Workers window of a station or the crew list in the "
-            "harbour and press the key, or point at a port to read what it wants. "
+            "harbour and press the key. In the harbour it also reads your stock, when a ship's Shipment "
+            "is open, and what a port wants, when the mouse is on it. "
             f"The notes in the game:  {look.TONE_SYMBOLS[look.GOOD]} hire, or let work  ·  "
             f"{look.TONE_SYMBOLS[look.WARN]} leave idle  ·  {look.TONE_SYMBOLS[look.BAD]} too expensive, "
             "release")
@@ -354,12 +357,13 @@ class RecruitPanel(QWidget):
         # Das Fenster eines Hafens liegt über der Liste, und dorthin zeigt die Maus.
         if bild is not None and (blatt is None or getattr(blatt, "harbour", False)):
             hafen = ports.read_port(bild)
-            if hafen is not None:
-                self._hafen(bild, hafen)
+            lager = stock.read_stock(bild) if blatt is None else None      # dieselbe Stelle
+            if hafen is not None or lager is not None:
+                self._hafen_und_lager(bild, hafen, lager)
                 return
         if blatt is None:
             self.status.setText("No list of workers found. Is the Recruitment or a Workers "
-                                "window open, or in the harbour the mouse on a port?")
+                                "window open, or in the harbour a ship's Shipment, or the mouse on a port?")
             return
         self._station, self._ores = "", {}
         if isinstance(blatt, Workers):
@@ -386,18 +390,35 @@ class RecruitPanel(QWidget):
                            *self._schild(r)) for r in self.recruits],
                          zeilen=4 if isinstance(blatt, Workers) else 3)
 
-    def _hafen(self, bild: QImage, fund: ports.Found) -> None:
-        konto, liga, port = self._account(), self._playing(), fund.port
-        gespeichert = ports.put(konto, liga, port)
-        if not fund.complete:
-            api.keep_image(bild.copy(fund.box), [port.name], prefix="port")
-        self.status.setText(
-            f"{port.name}: {len(port.wishes)} favoured resources read"
-            + ("" if fund.complete else ", not completely")
-            + ("" if gespeichert else ". They could not be saved, the log file says why"))
+    def _hafen_und_lager(self, bild: QImage, hafen: ports.Found | None,
+                         lager: stock.Found | None) -> None:
+        """Beides kann zugleich offen sein (Peters Bild vom 2026-12-21)."""
+        konto, liga = self._account(), self._playing()
+        meldung, gespeichert = [], True
+        if hafen is not None:
+            gespeichert &= ports.put(konto, liga, hafen.port)
+            if not hafen.complete:
+                api.keep_image(bild.copy(hafen.box), [hafen.port.name], prefix="port")
+            meldung.append(f"{hafen.port.name}: {len(hafen.port.wishes)} favoured resources read"
+                           + ("" if hafen.complete else ", not completely"))
+        if lager is not None:
+            gespeichert &= stock.put(konto, liga, lager.stock)
+            zahlen = lager.stock.counts
+            if not lager.complete:
+                api.keep_image(bild.copy(lager.box), [f"{zahlen.count(None)} goods"], prefix="stock")
+            meldung.append(f"Stock read: {sum(bool(z) for z in zahlen)} goods"
+                           + (f", {zahlen.count(None)} could not be read" if None in zahlen else ""))
+        if not gespeichert:
+            meldung.append("Not everything could be saved, the log file says why")
+        self.status.setText(". ".join(meldung))
         self._on_read()
-        wissen = shipping.knowledge(list(shipping_log.load(konto, liga).voyages))
-        self.overlay.pop([(api.game_to_screen(fund.note), ports.note(port, wissen), look.PLAIN)])
+        schilder = []
+        if hafen is not None:
+            wissen = shipping.knowledge(list(shipping_log.load(konto, liga).voyages))
+            schilder.append((api.game_to_screen(hafen.note), ports.note(hafen.port, wissen), look.PLAIN))
+        if lager is not None and (text := self._order_note()):
+            schilder.append((api.game_to_screen(lager.note), text, look.PLAIN))
+        self.overlay.pop(schilder)
 
     @staticmethod
     def _aufheben(bild: QImage, blatt: Sheet | Workers) -> None:

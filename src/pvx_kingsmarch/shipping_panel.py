@@ -19,9 +19,9 @@ from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QFrame, QGridLayout
                                QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
 
 from poe_view.extras.api import Tile, TileRow, tone_color
-from pvx_kingsmarch import look, ports, shipping, shipping_log
+from pvx_kingsmarch import look, ports, shipping, shipping_log, stock
 from pvx_kingsmarch.shipping import (AT_SEA, BACK, CANCELLED, CONFIRMED, CROPS, GOODS, LOST,
-                                     MIN_VALUE, PORTS, SUSPECTED, Order, Voyage)
+                                     MIN_VALUE, PORTS, ROWS, SUSPECTED, Order, Row, Voyage)
 from pvx_kingsmarch.visit import AREA, KINDS, Visit
 
 SYMBOLS = {"Wheat": "🌾", "Corn": "🌽", "Pumpkin": "🎃", "Orgourd": "🏺", "Blue Zanthimum": "🌼",
@@ -33,6 +33,15 @@ _STUFE = {SUSPECTED: look.WARN, CONFIRMED: look.GOOD}
 
 def goods(cargo: tuple[str, ...]) -> str:
     return " + ".join(f"{SYMBOLS.get(w, '📦')} {w}" for w in cargo)
+
+
+def loads(auftrag: Order) -> str:
+    """"1,667 Petrified Amber bars + 300 Wheat"."""
+    return " + ".join(_menge(zeile, zahl) for zeile, zahl in auftrag.load)
+
+
+def _menge(zeile: Row, zahl: int) -> str:
+    return f"{zahl:,} {zeile.good} {zeile.form}".rstrip()
 
 
 def _leeren(aufbau) -> None:
@@ -80,10 +89,7 @@ class ShippingPanel(QWidget):
 
         self.tiles = TileRow()
         self.cards = QHBoxLayout()
-        self.rule = QLabel(
-            f"Load only what the order names, no dust, until the game shows a <b>Shipment value of "
-            f"{MIN_VALUE:,}</b> or a little more. What comes back you find out yourself: every "
-            "voyage fills in the map below.")
+        self.rule = QLabel()
         self.rule.setWordWrap(True)
         neu = _knopf("🎲 Other orders", self._andere, "For when you have none of these goods")
         self.other_button = QToolButton()
@@ -147,15 +153,18 @@ class ShippingPanel(QWidget):
         fahrten = self.voyages = list(self.chapter.voyages)
         self.known = shipping.knowledge(fahrten)
         self.ports = ports.load(self._account(), self._league())
+        self.stock = stock.load(self._account(), self._league())
+        rest = shipping.available(self.stock, fahrten, self._league())
         # Andere Liga oder anderes Konto: deren Aufträge, nicht die gezeigten.
         ort = (self._account(), shipping_log.path(self._account(), self._league()))
         self.orders = shipping.orders(fahrten, self._runde,
                                       self.orders if self._stand == ort else None,
                                       {(w.good, p.name): w.bonus or 0
-                                       for p in self.ports.values() for w in p.wishes})
+                                       for p in self.ports.values() for w in p.wishes}, rest)
         self._stand = ort
         if self._holt not in {f.sent for f in self._auf_see()}:
             self._schliessen()
+        self._regel()
         self._kacheln()
         self._auftraege()
         self._seeliste()
@@ -168,6 +177,26 @@ class ShippingPanel(QWidget):
         self.want.blockSignals(False)
         self._antwort()
         self.chapter_button.setEnabled(any(f.state != AT_SEA for f in fahrten))
+
+    def _regel(self) -> None:
+        if self.stock is None:
+            text = (f"Load only what the order names, no dust, until the game shows a <b>Shipment value "
+                    f"of {MIN_VALUE:,}</b> or a little more. Open <i>Shipment</i> of a ship in the harbour "
+                    "and press the key from the Recruits tab: then the orders know your stock and say how "
+                    "much to load.")
+        else:
+            text = (f"Load only what the order names, no dust. The amounts make a <b>Shipment value of "
+                    f"{MIN_VALUE:,}</b>, the least a port accepts.")
+            if fort := shipping.sent_since(self.stock, self.voyages, self._league()):
+                text += (f" <b>Read your stock again</b>: since then a ship left with "
+                         f"{html.escape(' and '.join(w for w in GOODS if w in fort))}, so the orders "
+                         "leave that out.")
+        self.rule.setText(text)
+
+    def order_note(self) -> str:
+        """Für das Schild neben "Prepare Shipment": was wohin soll."""
+        zeilen = [f"⚓ <b>{o.port}</b>: {loads(o)}" for o in self.orders if o.load and not o.missing]
+        return "<br>".join(zeilen) or f"No order fits yet: not enough for {MIN_VALUE:,}"
 
     def visit_changed(self) -> None:
         """Kingsmarch betreten, verlassen oder das Inventar ist verglichen."""
@@ -210,6 +239,13 @@ class ShippingPanel(QWidget):
                  "One voyage makes a field suspected, a second one certain."),
             Tile(f"⛵ {unterwegs}", "at sea" if unterwegs else "at sea, the ships are waiting",
                  look.PLAIN if unterwegs else look.WARN)]
+        if self.stock is not None:
+            zeilen = [(z, n) for z, n in zip(ROWS, self.stock.counts) if n != 0]
+            kacheln.append(Tile(
+                f"📦 {shipping.worth({z: n or 0 for z, n in zeilen}):,}",
+                f"shipment value in stock, read {self._wann(self.stock.read)}", look.PLAIN,
+                "\n".join(f"{z.good} {z.form}".rstrip() + ": could not be read" if n is None else _menge(z, n)
+                          for z, n in zeilen)))
         if self.chapter.started is not None:
             kacheln.append(Tile(f"📖 {self.chapter.number}",
                                 f"chapter, since {self.chapter.started:%Y-%m-%d}"))
@@ -220,13 +256,20 @@ class ShippingPanel(QWidget):
         for auftrag in self.orders:
             rahmen, innen = _karte()
             titel = QLabel(f"⚓ Take this to <b>{auftrag.port}</b>")
-            ware = QLabel(goods(auftrag.cargo) + (", half and half" if len(auftrag.cargo) > 1 else ""))
+            ware = QLabel(goods(auftrag.cargo) + (", half and half" if len(auftrag.cargo) > 1
+                                                  and not auftrag.load else ""))
             schrift = ware.font()
             schrift.setPointSizeF(schrift.pointSizeF() * 1.3)
             schrift.setBold(True)
             ware.setFont(schrift)
             grund = QLabel(auftrag.reason)
             labels = [titel, ware, grund]
+            if auftrag.missing:
+                labels.insert(2, QLabel(
+                    f"{look.TONE_SYMBOLS[look.WARN]} Not enough yet: {MIN_VALUE - auftrag.missing:,} of "
+                    f"{MIN_VALUE:,} shipment value in stock"))
+            elif auftrag.load:
+                labels.insert(2, QLabel(f"📦 Load <b>{loads(auftrag)}</b>"))
             for gut in auftrag.cargo:
                 if wunsch := self._wunsch(gut, auftrag.port):
                     labels.append(QLabel(f"⭐ {wunsch}"))

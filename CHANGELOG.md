@@ -170,6 +170,10 @@ Gegenüber v0.35.0 hat sich geändert:
   Mouse-Over erfassen"). Die Taste liest auch die Liste der Crew im Harbour. Steht
   die Maus auf einem Hafen, liest sie dessen Wünsche samt Bonus; sie stehen
   dann mit ⭐ an den Aufträgen und in der Karte.
+- **Kingsmarch: Aufträge aus dem eigenen Lager** (Peter: "bau das Lesen des
+  Lagers ein"). Ist im Harbour "Prepare Shipment" offen, liest die Taste, was da
+  ist. Die Aufträge nennen dann Mengen für genau 50.000 Wert, passen
+  zusammen ins Lager und stehen auch neben dem Fenster des Spiels.
 - **Kingsmarch: eine Liga-Auswahl für alle Reiter**, dazu Kacheln,
   Farben und Symbole: Grün ✅ anheuern oder arbeiten lassen, Gelb 💤 stehen
   lassen, Rot 🚪 entlassen, im Fenster wie auf den Schildern.

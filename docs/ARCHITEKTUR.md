@@ -1154,9 +1154,8 @@ welchem Hafen was bringt, steht deshalb nirgends in diesem Repo, auch nicht
 in Tests oder Kommentaren; deren Ergebnisse sind erfunden.
 
 **Aufträge** (`orders`). Drei stehen zur Wahl, in verschiedenen Häfen und mit
-verschiedenen Waren, denn was im Lager liegt, weiß das Programm (noch) nicht.
-Statt einer Stückzahl nennt der Auftrag den Shipment Value, den das Spiel beim
-Beladen zeigt: So braucht es auch die Werte je Stück nicht. Ist von einer Ware
+verschiedenen Waren. Ohne gelesenes Lager nennt der Auftrag nur den Shipment
+Value, den das Spiel beim Beladen zeigt, mit Lager auch die Mengen (§4.98). Ist von einer Ware
 in diesem Hafen schon etwas bekannt, fährt sie neben einer unbekannten mit;
 das spart die eigene Fahrt für den zweiten Beweis (60 Felder in unter 100
 statt 120 Fahrten, mit einer erfundenen Welt durchgespielt). Dust bleibt weg.
@@ -1209,7 +1208,8 @@ gelesen haben, und keine darf widersprechen. Fehlt auf dem ganzen Bild ein Wort,
 wird der Ausschnitt noch einmal gelesen. Ohne die Texterkennung geht es nicht,
 dann bleibt es bei der Liste.
 
-An Peters sechs Bildern in 2560×1440 stimmen alle 54 Felder. Auf andere
+An Peters sechs Bildern in 2560×1440 stimmen alle 54 Felder, ebenso alle sechs
+Häfen beim ersten Versuch im Spiel (2026-12-27). Auf andere
 Auflösungen umgerechnet bleiben Felder leer (bei 1080 Zeilen 23), falsch war
 keins. **Alle gelieferten Mengen waren noch 0.** Wie das Spiel Platz für eine
 größere Zahl schafft, ist nicht bekannt; was bis an den Rand des Feldes
@@ -1229,6 +1229,39 @@ mehr wiegt er nicht, die Aufträge sollen die Karte füllen (§4.94).
 Balken neben jedem Schiff ist bei 1440 Zeilen 286 Pixel hoch und füllt sich von
 unten rot. An Peters Bild sind es 100 Pixel, der Tooltip des Spiels nennt dazu
 35 %. Laut diesem Tooltip ändert das Risiko nichts daran, ob Crew verloren geht oder
-das Schiff gekapert wird. Dieselbe Ladung (Wert 6.064) hatte mit einem
-Seemann IV 0 %, mit einer Farmerin ohne Shipping 35 %. Es müssen also nicht
-alle mit: Jeder kostet die ganze Fahrt lang Lohn.
+das Schiff gekapert wird. Dieselbe Ladung (Wert 6.064) hatte ohne Crew 100 %
+(Peter), mit einer Farmerin ohne Shipping 35 % und mit einem Seemann IV 0 %.
+Jeder an Bord senkt es also, auch ein Fachfremder; alle müssen trotzdem nicht
+mit: Jeder kostet die ganze Fahrt lang Lohn.
+
+## 4.98 Das Lager und Mengen in den Aufträgen (`stock.py`, `shipping.orders`)
+
+Peter, 2026-12-27: "Ja bitte, bau das Lesen des Lagers ein". Ist im Harbour
+"Prepare Shipment" offen, liest die Taste die rechte Spalte: fünf Erze, fünf
+Barren, fünf Früchte, Dust. Auch was fehlt, steht dort mit 0, die Zeile sagt
+also, welche Ware es ist. Geladenes ist mitgezählt. Steht zugleich die Maus auf
+einem Hafen, wird beides gelesen.
+
+**Das Papier wird nach rechts unten halb so hell** (135 auf 67), feste Schwellen
+lasen dort nichts mehr. Gemessen wird deshalb der Anteil an der Helligkeit des
+Papiers in derselben Spalte. An beiden Bildern in 2560×1440 stimmen alle 32
+Zahlen; auf andere Auflösungen umgerechnet bleiben höchstens drei leer, falsch
+war keine. Eine leere gilt nicht als 0, sondern als nicht lesbar, und das Bild
+wird aufgehoben (Vorsilbe `stock`). Gemerkt wird je Konto und Liga der letzte
+Stand (`kingsmarch-stock-<Konto>.json`); die Datei teilt sich den Code mit
+den Hafenwünschen (`league_file.py`).
+
+**Was geht, geht vor.** Die Werte je Stück zeigt das Spiel selbst (379
+Crimson-Barren = 6.064). Zuerst kommen Aufträge, für die das Lager reicht und
+die eine Antwort geben: eine Ware allein, oder aufgefüllt mit solchen, von denen
+aus diesem Hafen schon etwas bekannt ist. Danach zwei unbekannte zusammen, die
+klären sich erst mit einer späteren Fahrt. Reicht auch das nicht, steht am
+Auftrag, wie viel da ist. Von jeder Ware müssen mindestens 10.000 Wert an Bord,
+mit ein paar Stück sagt die Fahrt nichts. Gerechnet wird genau auf die 50.000,
+die ein Hafen mindestens nimmt, Barren vor Erz, und jeder Auftrag bekommt seinen
+eigenen Teil: Alle drei lassen sich zugleich laden.
+
+**Nach dem Ablegen** weiß niemand, wie viel das Schiff wirklich mitnahm. Seine
+Waren zählen deshalb erst wieder, wenn das Lager neu gelesen ist; die übrigen
+Aufträge bleiben stehen, solange sie sich laden lassen. Neben dem Fenster
+steht nach dem Tastendruck, was wohin soll.

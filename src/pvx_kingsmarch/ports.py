@@ -14,17 +14,16 @@ hier auch nicht (§shipping).
 
 from __future__ import annotations
 
-import json
 import logging
 from datetime import datetime
 from difflib import SequenceMatcher
-from pathlib import Path
 from typing import NamedTuple
 
 from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QImage
 
 from poe_view.extras import api
+from pvx_kingsmarch import league_file
 from pvx_kingsmarch import recruits as r
 from pvx_kingsmarch.shipping import CONFIRMED, GOODS, PORTS, Knowledge
 
@@ -183,21 +182,7 @@ def read_port(bild: QImage, erkennen: api.Recognizer | None = None,
 
 # --- Datei --------------------------------------------------------------------- #
 
-def path(konto: str) -> Path:
-    """Als Funktion, damit die Testfixture greift."""
-    return api.account_file("kingsmarch-ports", konto)
-
-
-def _lesen(konto: str) -> dict | None:
-    """``None`` = die Datei ist da, aber nicht lesbar: dann nie schreiben."""
-    try:
-        roh = json.loads(path(konto).read_text(encoding="utf-8"))
-        return roh if isinstance(roh, dict) else None
-    except FileNotFoundError:
-        return {}
-    except (OSError, ValueError):
-        log.exception("Kingsmarch: Häfen nicht gelesen")
-        return None
+_DATEI = "kingsmarch-ports"
 
 
 def load(konto: str, liga: str) -> dict[str, Port]:
@@ -205,27 +190,15 @@ def load(konto: str, liga: str) -> dict[str, Port]:
     try:
         return {str(name): Port(str(name), tuple(Wish(str(w[0]), *w[1:]) for w in d["wishes"]),
                                 datetime.fromisoformat(d["read"]))
-                for name, d in ((_lesen(konto) or {}).get(liga) or {}).items()}
+                for name, d in league_file.load(_DATEI, konto, liga).items()}
     except (KeyError, TypeError, ValueError, AttributeError, IndexError):
         log.exception("Kingsmarch: Häfen von %s nicht gelesen", liga)
         return {}
 
 
 def put(konto: str, liga: str, port: Port) -> bool:
-    roh = _lesen(konto)
-    if roh is None:
-        return False
-    if not isinstance(roh.get(liga), dict):
-        roh[liga] = {}
-    roh[liga][port.name] = {"read": port.read.isoformat(timespec="seconds"),
-                            "wishes": [list(w) for w in port.wishes]}
-    try:
-        path(konto).parent.mkdir(parents=True, exist_ok=True)
-        api.write_json(path(konto), roh)
-    except OSError:
-        log.exception("Kingsmarch: Häfen nicht gespeichert")
-        return False
-    return True
+    return league_file.put(_DATEI, konto, liga, {port.name: {
+        "read": port.read.isoformat(timespec="seconds"), "wishes": [list(w) for w in port.wishes]}})
 
 
 def note(port: Port, wissen: Knowledge) -> str:
