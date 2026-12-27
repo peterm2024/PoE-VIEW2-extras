@@ -17,8 +17,7 @@ from typing import NamedTuple
 from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QImage
 
-from poe_view.extras import api
-from pvx_kingsmarch import league_file
+from pvx_kingsmarch import league_file, paper
 from pvx_kingsmarch import recruits as r
 from pvx_kingsmarch.shipping import ROWS, Stock
 
@@ -32,9 +31,6 @@ _ANZAHL = len(ROWS) + 1             # und der Dust
 _FELD = (1086, 104, 21)             # x, Breite, Höhe
 _FENSTER = (690, 190, 540, 760)
 _HINWEIS = (1236, 124, 470, 112)    # rechts daneben, dort ist nur Meer
-# Anteil an der Helligkeit des Papiers in derselben Spalte: Nach rechts unten
-# wird es halb so hell, feste Schwellen lasen dort nichts mehr.
-_SCHWELLEN, _EINIG = (0.6, 0.65, 0.7), 2
 _MINDESTENS = 12                    # so viele Zahlen, sonst ist es ein anderes Fenster
 
 
@@ -45,32 +41,10 @@ class Found(NamedTuple):
     note: QRect
 
 
-def _zahl_bei(g: r._Grau, y: int, schwelle: float) -> int | None:
-    x, breite, hoehe = _FELD
-    oben = y - hoehe // 2
-    feld = [[g(x + i, oben + j) for i in range(breite)] for j in range(hoehe)]
-    hell = [max(spalte) for spalte in zip(*feld)]
-    text = ""
-    for fleck in sorted(api.blobs([[int(p < schwelle * h) for p, h in zip(zeile, hell)]
-                                   for zeile in feld]), key=lambda f: min(p[0] for p in f)):
-        xs, ys = [p[0] for p in fleck], [p[1] for p in fleck]
-        w, h = max(xs) - min(xs) + 1, max(ys) - min(ys) + 1
-        if h < 5:
-            continue
-        zeichen = [[0] * w for _ in range(h)]
-        for px, py in fleck:
-            zeichen[py - min(ys)][px - min(xs)] = 1
-        # Niedriger ist nur ein Bruchstück, und am linken Rand fehlt vielleicht etwas.
-        ziffer = api.digit(zeichen) if h >= 10 and min(xs) > 0 else None
-        if ziffer is None or ziffer == "1" and h > r._EINS_HOECHSTENS:
-            return None
-        text += ziffer
-    return int(text) if text else None
-
-
 def _zahl(g: r._Grau, y: int) -> int | None:
-    zahlen = [z for s in _SCHWELLEN if (z := _zahl_bei(g, y, s)) is not None]
-    return zahlen[0] if len(zahlen) >= _EINIG and len(set(zahlen)) == 1 else None
+    x, breite, hoehe = _FELD
+    text = paper.digits(g, QRect(x, y - hoehe // 2, breite, hoehe))
+    return int(text) if text else None
 
 
 def read_stock(bild: QImage, jetzt: datetime | None = None) -> Found | None:

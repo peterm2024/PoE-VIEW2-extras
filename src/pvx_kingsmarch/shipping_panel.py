@@ -10,16 +10,16 @@ from __future__ import annotations
 
 import html
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QBrush, QColor
-from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QFrame, QGridLayout, QHBoxLayout,
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout,
                                QHeaderView, QLabel, QMenu, QMessageBox, QPushButton, QTableWidget,
                                QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
 
 from poe_view.extras.api import Tile, TileRow, tone_color
-from pvx_kingsmarch import look, ports, shipping, shipping_log, stock
+from pvx_kingsmarch import clock, look, ports, shipping, shipping_log, stock
 from pvx_kingsmarch.shipping import (AT_SEA, BACK, CANCELLED, CONFIRMED, CROPS, GOODS, LOST,
                                      MIN_VALUE, PORTS, ROWS, SUSPECTED, Order, Row, Voyage)
 from pvx_kingsmarch.visit import AREA, KINDS, Visit
@@ -28,6 +28,7 @@ SYMBOLS = {"Wheat": "🌾", "Corn": "🌽", "Pumpkin": "🎃", "Orgourd": "🏺"
            "Crimson Iron": "🟥", "Orichalcum": "🟫", "Petrified Amber": "🟧", "Bismuth": "🟪",
            "Verisium": "🟦"}
 EVERY = "Any cargo"
+TICK_MS = 30_000
 _STUFE = {SUSPECTED: look.WARN, CONFIRMED: look.GOOD}
 
 
@@ -103,8 +104,18 @@ class ShippingPanel(QWidget):
         self.other = self._andere_ladung()
 
         self.sea = QVBoxLayout()
+        self.sea_labels: list[tuple[QLabel, Voyage]] = []
+        self._uhr = QTimer(self)                # zählt die Restzeit mit
+        self._uhr.timeout.connect(self._zeiten)
+        self._uhr.start(TICK_MS)
         self.arrival = QLabel()
         self.arrival.setWordWrap(True)
+        self.remind = QCheckBox("🔔 Tell me when a ship is back")
+        self.remind.setToolTip("A sound, and a note on top of the game if you are playing. Works with this "
+                               "window closed\ntoo. PoE-VIEW2 knows the time once you have pressed the key "
+                               "from the Recruits tab in the\nharbour while the ship was at sea.")
+        self.remind.setChecked(clock.is_on())
+        self.remind.toggled.connect(clock.set_on)
 
         self.want = QComboBox()
         self.want.setToolTip("Only what you have found out yourself")
@@ -140,6 +151,7 @@ class ShippingPanel(QWidget):
         aufbau.addLayout(self.cards)
         aufbau.addLayout(zeile)
         aufbau.addWidget(self.other)
+        aufbau.addWidget(self.remind)
         aufbau.addWidget(self.arrival)
         aufbau.addLayout(self.sea)
         aufbau.addLayout(suche)
@@ -191,7 +203,8 @@ class ShippingPanel(QWidget):
                 text += (f" <b>Read your stock again</b>: since then a ship left with "
                          f"{html.escape(' and '.join(w for w in GOODS if w in fort))}, so the orders "
                          "leave that out.")
-        self.rule.setText(text)
+        self.rule.setText(text + " Once the ships have left, press the key in the harbour again: their "
+                                 "voyages are entered by themselves, with the time they are back.")
 
     def order_note(self) -> str:
         """Für das Schild neben "Prepare Shipment": was wohin soll."""
@@ -237,7 +250,7 @@ class ShippingPanel(QWidget):
             Tile(f"🗺\ufe0f {bekannt} / {alle}", f"fields explored, {sicher} of them certain",
                  look.GOOD if bekannt else look.PLAIN,
                  "One voyage makes a field suspected, a second one certain."),
-            Tile(f"⛵ {unterwegs}", "at sea" if unterwegs else "at sea, the ships are waiting",
+            Tile(f"⛵ {unterwegs}", self._naechste() if unterwegs else "at sea, the ships are waiting",
                  look.PLAIN if unterwegs else look.WARN)]
         if self.stock is not None:
             zeilen = [(z, n) for z, n in zip(ROWS, self.stock.counts) if n != 0]
@@ -250,6 +263,27 @@ class ShippingPanel(QWidget):
             kacheln.append(Tile(f"📖 {self.chapter.number}",
                                 f"chapter, since {self.chapter.started:%Y-%m-%d}"))
         self.tiles.show_tiles(kacheln)
+
+    def _naechste(self) -> str:
+        zeiten = [f.due for f in self._auf_see() if f.due]
+        if not zeiten:
+            return "at sea"
+        da = sum(z <= datetime.now() for z in zeiten)
+        return f"at sea, {da} of them back" if da else f"at sea, next back at {self._uhrzeit(min(zeiten))}"
+
+    def _zeiten(self) -> None:
+        for label, f in self.sea_labels:
+            label.setText(self._fahrt(f))
+        self._kacheln()
+
+    def _fahrt(self, f: Voyage) -> str:
+        text = f"⛵ {goods(f.cargo)} → <b>{f.port}</b>, "
+        if f.due is None:
+            return text + f"sent {self._wann(f.sent)}"
+        minuten = -int((datetime.now() - f.due).total_seconds() // 60)      # angebrochene zählen mit
+        if minuten <= 0:
+            return text + f"✅ <b>back</b> since {self._uhrzeit(f.due)}"
+        return text + f"back at {self._uhrzeit(f.due)}, in {minuten // 60}:{minuten % 60:02} h"
 
     def _auftraege(self) -> None:
         _leeren(self.cards)
@@ -278,7 +312,8 @@ class ShippingPanel(QWidget):
                 innen.addWidget(label)
             innen.addStretch(1)
             innen.addWidget(_knopf("⛵ Sent", lambda a=auftrag: self.send(a.port, a.cargo),
-                                   "Click once the ship has left with exactly this cargo"))
+                                   "Click once the ship has left with exactly this cargo. Not needed if you press\n"
+                                   "the key from the Recruits tab in the harbour once it is at sea."))
             self.cards.addWidget(rahmen, 1)
         if not self.orders:
             self.cards.addWidget(QLabel("🏆 No orders left: the whole map is explored or on its way."))
@@ -320,6 +355,7 @@ class ShippingPanel(QWidget):
 
     def _seeliste(self) -> None:
         _leeren(self.sea)
+        self.sea_labels = []
         unterwegs = self._auf_see()
         neu = self.visit.next(self._league()) if self._holt is None else {}
         self.arrival.setText(
@@ -330,7 +366,9 @@ class ShippingPanel(QWidget):
         for f in unterwegs:
             rahmen, innen = _karte()
             oben = QHBoxLayout()
-            oben.addWidget(QLabel(f"⛵ {goods(f.cargo)} → <b>{f.port}</b>, sent {self._wann(f.sent)}"), 1)
+            fahrt = QLabel(self._fahrt(f))
+            self.sea_labels.append((fahrt, f))
+            oben.addWidget(fahrt, 1)
             if self._holt == f.sent:
                 innen.addLayout(oben)
                 self._auswertung(innen, f)
@@ -462,6 +500,11 @@ class ShippingPanel(QWidget):
     @staticmethod
     def _aufzaehlen(fund: dict[str, dict[str, int]]) -> str:
         return ", ".join(f"{a} ×{sum(n.values()):,}" for a, n in fund.items())
+
+    @classmethod
+    def _uhrzeit(cls, zeit: datetime) -> str:
+        """Nach Mitternacht kein Datum: Die Fahrten dauern Stunden, nicht Tage."""
+        return f"{zeit:%H:%M}" if abs(zeit - datetime.now()) < timedelta(hours=12) else cls._wann(zeit)
 
     @staticmethod
     def _wann(zeit: datetime) -> str:

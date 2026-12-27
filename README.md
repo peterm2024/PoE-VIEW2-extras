@@ -190,7 +190,7 @@ the last 20 of them, so a reading error can be traced.
 A small game: what does each of the six ports give for each of your goods?
 PoE-VIEW2 does not tell you. It gives you orders, you send the ships, and a
 map fills in with what you find. (The finds in the picture are made up.) Pick
-one of three orders, load the ship as it says and press *Sent*. When it is
+one of three orders, load the ship as it says and send it off. When it is
 back, press *Rewards taken*, take everything into your inventory and leave
 Kingsmarch, quickest with `/hideout` and back with `/kingsmarch`: PoE-VIEW2
 compares your inventory before and after the visit, and you confirm what came
@@ -204,14 +204,20 @@ The orders can name amounts from your own stock: open *Shipment* of a ship in
 the harbour and press the key from the *Recruits* tab. Each order gets its own
 share, and a note beside the game's window says what goes where.
 
+Once your ships are at sea, press the same key in the harbour: PoE-VIEW2 reads
+where each one is going, what it carries and how long it takes, and enters the
+voyages by itself. When a ship is back, you hear a sound and see a note on top
+of the game, even with this window closed. A checkbox switches that off.
+Without the key, press *Sent* instead.
+
 Ports pay a bonus on goods they want. Point at a port in the harbour and press
 the key from the *Recruits* tab: PoE-VIEW2 reads what it wants, and the orders and the map
 mark it with ⭐ and the bonus. The words are read by the text recognition built
 into Windows, on your computer; so far this has been tried on pictures at
 2560×1440 only.
 
-This is new and has not been tried in
-the game yet.
+This is new. Reading the harbour works in the game; comparing the inventory
+when a ship is back has not been tried there yet.
 
 It needs PoE-VIEW2 running and logged in, with the Client.txt set. What you
 learn stays when a league ends; Ruthless keeps its own logbook.

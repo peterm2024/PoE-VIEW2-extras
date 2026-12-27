@@ -1232,7 +1232,9 @@ unten rot. An Peters Bild sind es 100 Pixel, der Tooltip des Spiels nennt dazu
 das Schiff gekapert wird. Dieselbe Ladung (Wert 6.064) hatte ohne Crew 100 %
 (Peter), mit einer Farmerin ohne Shipping 35 % und mit einem Seemann IV 0 %.
 Jeder an Bord senkt es also, auch ein Fachfremder; alle müssen trotzdem nicht
-mit: Jeder kostet die ganze Fahrt lang Lohn.
+mit: Jeder kostet die ganze Fahrt lang Lohn. Auch bei der Ladung eines
+Auftrags (Wert 50.000) reichte ein einziger Seemann IV, der Balken blieb auf
+allen drei Schiffen leer.
 
 ## 4.98 Das Lager und Mengen in den Aufträgen (`stock.py`, `shipping.orders`)
 
@@ -1261,7 +1263,44 @@ mit ein paar Stück sagt die Fahrt nichts. Gerechnet wird genau auf die 50.000,
 die ein Hafen mindestens nimmt, Barren vor Erz, und jeder Auftrag bekommt seinen
 eigenen Teil: Alle drei lassen sich zugleich laden.
 
-**Nach dem Ablegen** weiß niemand, wie viel das Schiff wirklich mitnahm. Seine
-Waren zählen deshalb erst wieder, wenn das Lager neu gelesen ist; die übrigen
-Aufträge bleiben stehen, solange sie sich laden lassen. Neben dem Fenster
-steht nach dem Tastendruck, was wohin soll.
+**Nach dem Ablegen** wird abgezogen, was das Schiff laut seiner Karte mitnahm
+(§4.99). Wurde die nicht gelesen, weiß niemand, wie viel es war: Dann zählen
+seine Waren erst wieder, wenn das Lager neu gelesen ist. Die übrigen Aufträge
+bleiben stehen, solange sie sich laden lassen. Neben dem Fenster steht nach dem
+Tastendruck, was wohin soll.
+
+## 4.99 Schiffe auf See und die Uhr (`ships.py`, `clock.py`)
+
+Peter, 2026-12-27: "Ja bitte, bau das so, Bild vom Harbour anbei". Im Harbour
+stehen links drei Karten, je Schiff Hafen, Ladung und Restzeit. Die Taste liest
+sie mit, auch zusammen mit Lager, Hafenfenster oder Crew-Liste, und trägt die
+Fahrten ein. "Sent" bleibt für alle, bei denen das Lesen nicht geht.
+
+**Lesen.** Zustand und Hafen liest Windows' Texterkennung, Mengen und Restzeit
+der Ziffernleser des Lagers (`paper.py`). Eine Ware verrät ihr Symbol: Rot minus
+Grün und Grün minus Blau in 7 × 7 Feldern; Papier ist grau und zählt so nichts,
+egal wie hell. Die Vorlagen erzeugt `tools/make_goods_patterns.py` aus "Prepare
+Shipment", wo die Zeile sagt, welche Ware es ist. An Peters Bild wich die
+richtige um höchstens 3,5 ab, die nächste um mindestens 5,6. **Bisher nur an
+fünf Barrensorten auf drei Schiffen gesehen**, Erz und Früchte noch nicht, und
+auch nicht, wo eine dritte Ware steht: Zeilen werden deshalb gesucht statt
+gerechnet. Auf 1080 und 1200 Zeilen umgerechnet stimmen Hafen und Ladung, die
+Restzeit bleibt leer; falsch war nichts.
+
+**Nicht raten.** Fehlt Zustand, Hafen oder eine Ware, wird das Schiff nicht
+eingetragen, nur gemeldet und das Bild aufgehoben (Vorsilbe `ship`). Fehlt nur
+Restzeit oder Menge, zählt die Fahrt ohne sie. Wie die Karte eines
+zurückgekehrten, noch vollen Schiffs aussieht, zeigte noch kein Bild.
+
+**Dieselbe Fahrt** (`shipping.note_ships`) ist es bei gleicher Liga, gleichem
+Hafen, gleichen Waren und gleichem Schiff, solange die gemerkte Rückkehr nicht
+vorbei ist; sonst ist es wieder ausgelaufen. Eine neue gilt als kurz vor dem
+Lesen abgefahren: Einem Lager vom selben Tastendruck fehlt ihre Ladung schon.
+
+**Die Uhr** sieht alle 20 s im Logbuch nach, nie auf dem Bildschirm (GGG: ein
+Tastendruck, ein Bild). Sie läuft ab dem ersten Zonenwechsel oder dem Öffnen des
+Fensters, auch wenn es danach zu ist, bis das Modul abgeschaltet wird. Ist ein
+Schiff da: einmal Gong, Statusleiste und, wenn das Spiel vorn ist, 10 s ein
+Schild, das ein Klick nicht verschwinden lässt. Ist es länger als 10 min da,
+etwa beim Programmstart, nur die Statusleiste. "Gemeldet" steht im Logbuch,
+nach einem Neustart kommt es also nicht noch einmal.

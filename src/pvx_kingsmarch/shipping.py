@@ -13,10 +13,14 @@ from __future__ import annotations
 
 import random
 from collections import Counter
-from datetime import datetime
-from typing import NamedTuple
+from collections.abc import Iterable
+from datetime import datetime, timedelta
+from typing import TYPE_CHECKING, NamedTuple
 
 from pvx_kingsmarch.output import ORES
+
+if TYPE_CHECKING:
+    from pvx_kingsmarch.ships import Ship
 
 PORTS = ("Riben Fell", "Ngakanu", "Pondium", "Te Onui", "Kalguur", "Moti Aro")
 # Erz und Barren sind für einen Hafen dieselbe Ware: Unter "Favoured
@@ -31,6 +35,7 @@ UNIQUES, OTHER = "Uniques", "Other"
 _NO_CLUE = (UNIQUES, OTHER)
 UNKNOWN, SUSPECTED, CONFIRMED = 0, 1, 2
 ORDERS = 3                      # so viele stehen zur Wahl, wie es Schiffe gibt
+SLACK = timedelta(minutes=3)    # so weit dürfen zwei Ablesungen derselben Rückkehr auseinanderliegen
 AT_SEA, BACK, LOST, CANCELLED = "at sea", "back", "lost", "cancelled"
 
 _LEAST = 10_000                 # so viel Wert je Ware, sonst sagt die Fahrt über sie nichts
@@ -60,6 +65,11 @@ class Voyage(NamedTuple):
     state: str = AT_SEA
     back: datetime | None = None
     found: dict[str, dict[str, int]] = {}       # Art → Name → Stück
+    # Von der Karte des Schiffs gelesen (§ships), sonst leer.
+    ship: int | None = None
+    due: datetime | None = None
+    load: tuple[tuple[str, str, int | None], ...] = ()      # Ware, Form, Stück
+    told: bool = False                          # Rückkehr schon gemeldet
 
 
 class Cell(NamedTuple):
@@ -224,18 +234,51 @@ def orders(fahrten: list[Voyage], runde: int = 0, stehen: list[Order] | None = N
     return gewaehlt
 
 
+def note_ships(fahrten: list[Voyage], liga: str, schiffe: Iterable[Ship], jetzt: datetime) -> list[Voyage]:
+    """Was die Karten der Schiffe Neues sagen, zum Eintragen. Eine schon
+    bekannte Fahrt bekommt Rückkehr und Mengen, sonst ist es eine neue."""
+    offen, neu = at_sea(fahrten, liga), []
+    for s in schiffe:
+        # Ist die Rückkehr schon vorbei, ist es wieder ausgelaufen. Sonst ist es
+        # dieselbe Fahrt, auch wenn die Uhr unterwegs einmal stehen blieb.
+        alt = next((f for f in offen if f.port == s.port and set(f.cargo) == set(s.goods)
+                    and f.ship in (None, s.slot) and (f.due is None or f.due > jetzt - SLACK)), None)
+        if alt is None:
+            # Etwas vor jetzt: Ein zugleich gelesenes Lager enthält die Ladung schon nicht mehr.
+            alt = Voyage(jetzt.replace(microsecond=0) - timedelta(seconds=9 - s.slot), liga, s.port, s.goods)
+        else:
+            offen.remove(alt)
+        gleich = s.due is None or alt.due is not None and abs(alt.due - s.due) <= SLACK
+        genau = not alt.load or None not in [zahl for _g, _f, zahl in s.load]
+        fertig = alt._replace(ship=s.slot, due=alt.due if gleich else s.due,
+                              load=s.load if genau else alt.load, told=alt.told and gleich)
+        if fertig != alt:
+            neu.append(fertig)
+    return neu
+
+
 def available(lager: Stock | None, fahrten: list[Voyage], liga: str) -> dict[Row, int] | None:
-    """Was noch da ist. Wie viel ein Schiff mitnahm, weiß niemand: Seine Waren
-    zählen erst wieder, wenn neu gelesen ist."""
+    """Was noch da ist. Ohne gelesene Mengen zählen die Waren eines Schiffs erst
+    wieder, wenn das Lager neu gelesen ist."""
     if lager is None:
         return None
     fort = sent_since(lager, fahrten, liga)
-    return {zeile: 0 if zeile.good in fort else zahl or 0 for zeile, zahl in zip(ROWS, lager.counts)}
+    rest = {zeile: 0 if zeile.good in fort else zahl or 0 for zeile, zahl in zip(ROWS, lager.counts)}
+    for f in _seither(lager, fahrten, liga):
+        for zeile in rest:
+            weg = sum(zahl or 0 for gut, form, zahl in f.load if (gut, form) == (zeile.good, zeile.form))
+            rest[zeile] = max(0, rest[zeile] - weg)
+    return rest
+
+
+def _seither(lager: Stock, fahrten: list[Voyage], liga: str) -> list[Voyage]:
+    return [f for f in fahrten if f.league == liga and f.state != CANCELLED and f.sent > lager.read]
 
 
 def sent_since(lager: Stock, fahrten: list[Voyage], liga: str) -> set[str]:
-    return {w for f in fahrten if f.league == liga and f.state != CANCELLED and f.sent > lager.read
-            for w in f.cargo}
+    """Waren, die seit dem Lesen ausgelaufen sind, ohne dass die Menge bekannt ist."""
+    return {w for f in _seither(lager, fahrten, liga)
+            if not f.load or any(zahl is None for _g, _f, zahl in f.load) for w in f.cargo}
 
 
 def worth(lager: dict[Row, int], ware: str | None = None) -> int:

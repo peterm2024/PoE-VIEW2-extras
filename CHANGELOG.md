@@ -174,6 +174,12 @@ Gegenüber v0.35.0 hat sich geändert:
   Lagers ein"). Ist im Harbour "Prepare Shipment" offen, liest die Taste, was da
   ist. Die Aufträge nennen dann Mengen für genau 50.000 Wert, passen
   zusammen ins Lager und stehen auch neben dem Fenster des Spiels.
+- **Kingsmarch: Schiffe auf See und eine Uhr** (Peter: "Ja bitte, bau das so,
+  Bild vom Harbour anbei"). Sind die Schiffe unterwegs, liest die Taste im Harbour
+  Hafen, Ladung und Restzeit und trägt die Fahrten selbst ein, "Sent" braucht
+  es nur noch, wenn das nicht geht. Was sie mitnahmen, zieht PoE-VIEW2 vom Lager ab.
+  Ist ein Schiff zurück, kommen ein Ton und ein Schild im Spiel, auch bei
+  geschlossenem Fenster; abschaltbar im Reiter "Shipping".
 - **Kingsmarch: eine Liga-Auswahl für alle Reiter**, dazu Kacheln,
   Farben und Symbole: Grün ✅ anheuern oder arbeiten lassen, Gelb 💤 stehen
   lassen, Rot 🚪 entlassen, im Fenster wie auf den Schildern.

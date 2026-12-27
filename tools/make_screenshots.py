@@ -189,7 +189,8 @@ def _kingsmarch() -> None:
     for i, (hafen, ladung, fund) in enumerate(_FAHRTEN):
         shipping_log.put("", LIGA, shipping.Voyage(
             JETZT + timedelta(hours=i), LIGA, shipping.PORTS[hafen], ladung,
-            shipping.BACK if fund else shipping.AT_SEA, None, {a: {"": 1} for a in fund}))
+            shipping.BACK if fund else shipping.AT_SEA, None, {a: {"": 1} for a in fund},
+            due=None if fund else datetime.now() + timedelta(minutes=20 * i - 122)))
     # Erfunden wie alles hier; nach der letzten Fahrt gelesen, sonst fehlen deren Waren.
     stock.put("", LIGA, shipping.Stock(
         JETZT + timedelta(hours=20), (0, 350, 0, 0, 0, 2100, 2650, 420, 1150, 260, 5200, 900, 0, 2700, 0), 480))

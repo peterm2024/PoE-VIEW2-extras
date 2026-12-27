@@ -34,7 +34,10 @@ def _fahrt(d: dict) -> Voyage:
                   tuple(str(w) for w in d["cargo"]), str(d["state"]),
                   datetime.fromisoformat(d["back"]) if d["back"] else None,
                   {str(a): {str(n): int(z) for n, z in namen.items()}
-                   for a, namen in d["found"].items()})
+                   for a, namen in d["found"].items()},
+                  d.get("ship"), datetime.fromisoformat(d["due"]) if d.get("due") else None,
+                  tuple((str(w), str(form), zahl) for w, form, zahl in d.get("load", ())),
+                  bool(d.get("told")))
 
 
 def _kapitel(pfad: Path) -> list[Chapter] | None:
@@ -57,7 +60,8 @@ def _schreiben(pfad: Path, kapitel: list[Chapter]) -> bool:
         write_json(pfad, {"chapters": [{
             "started": k.started.isoformat(timespec="seconds"),
             "voyages": [{**f._asdict(), "sent": f.sent.isoformat(),
-                         "back": f.back.isoformat(timespec="seconds") if f.back else None}
+                         "back": f.back.isoformat(timespec="seconds") if f.back else None,
+                         "due": f.due.isoformat(timespec="seconds") if f.due else None}
                         for f in k.voyages]} for k in kapitel]})
     except OSError:
         log.exception("Kingsmarch: Logbuch nicht gespeichert")

@@ -57,8 +57,8 @@ the Delve ring.</p>
 <p>The tab <b>Shipping</b> is a small game. PoE-VIEW2 does not know what the
 six ports give for your goods, and it does not tell you that other people do.
 It gives you orders instead, and you find out. Pick an order you have the
-goods for, load your ship in the harbour as it says, without dust, and press
-<i>Sent</i>. When the ship is back, press <i>Rewards taken</i>, take
+goods for, load your ship in the harbour as it says, without dust, and send it
+off. When the ship is back, press <i>Rewards taken</i>, take
 everything into your inventory and leave Kingsmarch. The game reports your
 inventory when you change the zone, so PoE-VIEW2 can compare it with the one
 you came with and shows what is new: click away what did not come from the
@@ -72,8 +72,15 @@ PoE-VIEW2 has to be running and logged in, with the Client.txt set; otherwise
 and press the same key as for the workers. From then on the orders prefer what
 you have, name the amounts, and a note beside the game's window repeats them.
 Each order has its own share, so you can load all three. If one good is not
-enough for a ship, others fill it up. When a ship has left, its goods are left
-out until you press the key again, because nobody counted what you loaded.</p>
+enough for a ship, others fill it up.</p>
+<p>Once your ships are at sea, press the key in the harbour again. PoE-VIEW2 reads
+the port, the cargo and the remaining time of each ship and enters the voyages by
+itself; press it as often as you like, each voyage is entered once. When a ship is
+back, you hear a sound and see a note on top of the game, even with this window
+closed, as long as PoE-VIEW2 is running. <i>Tell me when a ship is back</i>
+switches that off. If a ship cannot be read, press <i>Sent</i> at its order; its
+goods are then left out until you read your stock again, because nobody counted
+what you loaded.</p>
 <p>Every port wants certain goods and pays a bonus on them. Point at a port in the
 harbour and press the same key as for the workers: PoE-VIEW2 reads what it
 wants, writes below it what you have found out about these goods, and marks

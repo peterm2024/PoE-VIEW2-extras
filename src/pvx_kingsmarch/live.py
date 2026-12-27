@@ -10,6 +10,7 @@ from collections.abc import Callable
 from PySide6.QtCore import QTimer
 
 from poe_view.extras.api import ExtraContext, ExtraListener, ItemsUpdate, ZoneChange, is_rest_area
+from pvx_kingsmarch.clock import ShipClock
 from pvx_kingsmarch.visit import Visit
 
 # PoE-VIEW2 holt für ein Modul höchstens alle 20 s etwas.
@@ -17,11 +18,13 @@ RETRY_MS = 21_000
 
 
 class KingsmarchListener(ExtraListener):
-    def __init__(self, changed: Callable[[], None]) -> None:
+    def __init__(self, changed: Callable[[], None], ship_back: Callable[[], None] = lambda: None) -> None:
         self.visit = Visit()
+        self.clock = ShipClock(ship_back)
         self._changed = changed
 
     def zone_changed(self, context: ExtraContext, zone: ZoneChange) -> None:
+        self.clock.watch(context)
         war = self.visit.here or self.visit.waiting
         self.visit.zone(zone.area_id, is_rest_area(zone.area_id, zone.level), time.monotonic())
         if self.visit.here or self.visit.waiting:

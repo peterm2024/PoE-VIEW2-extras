@@ -25,12 +25,18 @@ def _visit_changed() -> None:
         _window.shipping.visit_changed()
 
 
-listener = KingsmarchListener(_visit_changed)
+def _ship_back() -> None:
+    if _alive():
+        _window.shipping.refresh()
+
+
+listener = KingsmarchListener(_visit_changed, _ship_back)
 
 
 def open_window(context: ExtraContext) -> None:
     """Öffnen oder nach vorn holen, beides mit dem Stand von jetzt."""
     global _window
+    listener.clock.watch(context)
     if _alive() and _window.isVisible():
         _window.refresh()
         show_window(_window, context)
@@ -57,6 +63,12 @@ def close_window() -> None:
     _window = None
 
 
+def close() -> None:
+    """Ausgeschaltet oder Programmende: Auch die Uhr steht dann."""
+    listener.clock.stop()
+    close_window()
+
+
 def current_window():
     return _window if _alive() else None
 
@@ -75,7 +87,7 @@ EXTRA = Extra(
                 "when disenchanted, next to its price, which recruits are worth their wage, "
                 "and orders for your ships to find out what each port gives",
     open=open_window,
-    close=close_window,
+    close=close,
     help_html=HELP,
     wants_key=wants_key,
     listener=listener,
