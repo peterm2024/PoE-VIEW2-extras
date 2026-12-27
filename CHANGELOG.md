@@ -2,6 +2,11 @@
 
 Je Modul eine eigene Version (`src/pvx_<key>/extra.json`).
 
+Alle fünf brauchen PoE-VIEW2 v0.36.0. Delve, Kingsmarch und Lab öffnen ihr
+Fenster auf Wunsch von selbst, wenn man ihr Gebiet betritt (Peter:
+"automatisch öffnen, falls gewünscht"); das Häkchen steht unter Settings →
+Extras, ab Werk aus.
+
 ## Atlas 1.0 - unveröffentlicht
 
 - **Atlas als Bild** (Peter, 2026-12-23: "danach als neues Modul den
@@ -164,6 +169,10 @@ Gegenüber v0.35.0 hat sich geändert:
 
 ## Lab 1.0 - unveröffentlicht
 
-- Unverändert aus PoE-VIEW2 v0.35.0, wo es noch eingebaut war. Die eigenen
+- Aus PoE-VIEW2 v0.35.0, wo es noch eingebaut war. Die eigenen
   Bestzeiten gelten weiter. Die drei Häkchen (Bestenliste, Kammer-Zeiten,
   Stoppuhr) stehen jetzt unter Settings → Extras beim Modul.
+
+- **Das Listenfenster bleibt aktuell:** Ist es bei Izaros Tod offen, steht der
+  Run gleich darin. Es merkt sich seinen Platz und hat einen eigenen Knopf in
+  der Taskleiste.

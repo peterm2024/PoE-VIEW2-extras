@@ -330,7 +330,11 @@ def test_a_chamber_split_goes_by_itself_or_on_a_click_and_sits_top_left(qapp) ->
         fenster.show_split("Estate Path", 29.0, [29.0])
         fenster._timer.setInterval(20)
         fenster._timer.start()
-        QTest.qWait(150)
+        # Reste früherer Hauptfenster brauchen allein schon 0,2 s.
+        for _ in range(30):
+            QTest.qWait(50)
+            if not fenster.isVisible():
+                break
         assert not fenster.isVisible()
     finally:
         fenster.close()

@@ -79,7 +79,10 @@ Plaza neu gestartet; der eigene Merker der vorigen Zone war leer, und
 Log, nicht aus der Stoppuhr. Einstellungen `lab/board` (an) und
 `lab/stopwatch` (aus) im Reiter "Zone Refresh"; das normale Fenster
 `LabBoardDialog` hinter "🧰 Extras → 🏆 Lab" startet auf der Stufe des
-jüngsten Runs.
+jüngsten Runs. Seit es sich an der Plaza von selbst öffnen kann (PoE-VIEW2,
+§4.95), steht es den ganzen Run über da; bei Izaros Tod liest
+`izaro_defeated` es deshalb neu, auch wenn die Liste über dem Spiel
+abgeschaltet ist. Die Kammern gehören zum Gebiet (`ExtraArea.includes`).
 
 **Kammer-Zeiten** (`ChamberSplit`, Einstellung `lab/splits`, an):
 "Die Tabelle jeweils für die jeweilige Zone, beim wechsle kurz

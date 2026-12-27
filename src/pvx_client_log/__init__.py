@@ -10,7 +10,7 @@ from __future__ import annotations
 from PySide6.QtWidgets import QMessageBox
 from shiboken6 import isValid
 
-from poe_view.extras.api import Extra, ExtraContext
+from poe_view.extras.api import Extra, ExtraContext, show_window
 from pvx_client_log.help_text import HELP
 
 _window = None
@@ -29,12 +29,11 @@ def open_window(context: ExtraContext) -> None:
         return
     from pvx_client_log.window import ClientLogWindow
     if _alive() and _window.isVisible() and _window.path == pfad:
-        _window.raise_()
-        _window.activateWindow()
+        show_window(_window, context)
         return
     close_window()
     _window = ClientLogWindow(pfad, context.parent)
-    _window.show()
+    show_window(_window, context)
 
 
 def _alive() -> bool:

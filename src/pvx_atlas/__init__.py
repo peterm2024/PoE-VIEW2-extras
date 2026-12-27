@@ -13,7 +13,7 @@ from __future__ import annotations
 from PySide6.QtWidgets import QMessageBox
 from shiboken6 import isValid
 
-from poe_view.extras.api import Extra, ExtraContext
+from poe_view.extras.api import Extra, ExtraContext, show_window
 from pvx_atlas.help_text import HELP
 
 _window = None
@@ -39,8 +39,7 @@ def open_window(context: ExtraContext) -> None:
         return
     if _alive() and _window.isVisible():
         _window.refresh()
-        _window.raise_()
-        _window.activateWindow()
+        show_window(_window, context)
         return
     from pvx_atlas.window import AtlasWindow
     close_window()
@@ -48,7 +47,7 @@ def open_window(context: ExtraContext) -> None:
                           current_league=context.current_league,
                           character_level=context.character_level,
                           parent=context.parent)
-    _window.show()
+    show_window(_window, context)
 
 
 def _alive() -> bool:

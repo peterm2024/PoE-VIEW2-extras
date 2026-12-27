@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QLabel, QMessageBox
 
 import pvx_lab as lab
 from poe_view import extras
-from pvx_lab import live
+from pvx_lab import live, runs
 
 PLAZA = ("Aspirants' Plaza", "Labyrinth_Airlock")
 
@@ -127,6 +127,21 @@ def test_izaros_death_shows_the_board_with_that_run(fenster) -> None:
     assert not lab.LISTENER.stopwatch.isVisible() and not schild.isVisible()
 
 
+@pytest.mark.parametrize("tafel", [True, False])
+def test_izaros_death_updates_the_open_list(fenster, tafel) -> None:
+    """Von selbst geöffnet steht sie den ganzen Run über da."""
+    win = fenster("")
+    extras.set_switch(live.BOARD.key, tafel)
+    win._extra_actions["lab"].trigger()
+    liste = lab.current_window()
+    assert liste.difficulty_combo.currentText() == "Normal (0 runs)"
+    win._client_log_path.write_text(GANZER_RUN, encoding="utf-8")
+    extras.tell("izaro_defeated", win._extra_context(), IZARO)
+    assert liste.difficulty_combo.currentText().endswith("(1 runs)")
+    assert "4:41" in [l.text() for l in liste.findChildren(QLabel)]
+    assert (lab.LISTENER.board is not None) == tafel
+
+
 def test_the_board_can_be_switched_off_and_the_stopwatch_still_stops(fenster) -> None:
     win = fenster(GANZER_RUN)
     extras.set_switch(live.BOARD.key, False)
@@ -142,8 +157,12 @@ def test_the_menu_opens_the_list_with_the_newest_runs(fenster, monkeypatch) -> N
     win._extra_actions["lab"].trigger()
     erstes = lab.current_window()
     assert "4:41" in [l.text() for l in erstes.findChildren(QLabel)]
+    # Schon offen: dasselbe Fenster, mit den Runs von jetzt.
+    win._client_log_path.write_text("", encoding="utf-8")
+    runs.runs_path("TestAccount#1234").unlink()
     win._extra_actions["lab"].trigger()
-    assert lab.current_window() is not erstes and lab.current_window().isVisible()
+    assert lab.current_window() is erstes and erstes.isVisible()
+    assert "4:41" not in [l.text() for l in erstes.findChildren(QLabel) if l.isVisibleTo(erstes)]
     # Ohne Client.txt sagt es, warum nichts kommt.
     gesagt = []
     monkeypatch.setattr(QMessageBox, "information", lambda _e, titel, text: gesagt.append(text))

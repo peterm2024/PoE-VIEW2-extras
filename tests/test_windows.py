@@ -3,13 +3,15 @@ ARCHITEKTUR §4.91; Peter, 2026-12-27: "Atlas, Delve und Passiv-Tree merken
 sich die Fensterwerte nicht")."""
 
 import importlib
+from types import SimpleNamespace
 
 import pytest
 from PySide6.QtWidgets import QSplitter
 
-from poe_view.extras import api
+from poe_view import extras
+from poe_view.extras import api, auto_open
 
-MIT_FENSTER = ("atlas", "client_log", "delve", "kingsmarch")
+MIT_FENSTER = ("atlas", "client_log", "delve", "kingsmarch", "lab")
 
 
 @pytest.fixture
@@ -19,9 +21,8 @@ def oeffnen(hauptfenster):
 
     def auf(key: str):
         win._extra_actions[key].trigger()
-        return module[key].current_window() if hasattr(module[key], "current_window") \
-            else module[key]._window
-    auf.hauptfenster = win
+        return module[key].current_window()
+    auf.hauptfenster, auf.module = win, module
     yield auf
     for m in module.values():
         m.close_window()
@@ -84,3 +85,62 @@ def test_opening_delve_again_brings_it_back_from_minimized(oeffnen) -> None:
     fenster.showMinimized()
     oeffnen("delve")
     assert not fenster.isMinimized() and fenster.isMaximized()
+
+
+# --- Von selbst öffnen (PoE-VIEW2, ARCHITEKTUR §4.95) ----------------------- #
+
+GEBIETE = {"kingsmarch": ("Kingsmarch", "KalguuranSettlersLeague", 70),
+           "delve": ("Azurite Mine", "Delve_Main", 1),
+           "lab": ("Aspirants' Plaza", "Labyrinth_Airlock", 33)}
+HIDEOUT = ("Backstreet Hideout", "HideoutBackstreet", 60)
+MAP = ("Port", "MapWorldsPort", 83)
+
+
+def _betritt(win, name: str, area_id: str, level: int) -> None:
+    win._zone_watcher = SimpleNamespace(last_area_id=area_id, last_area_level=level,
+                                        last_area_seed=name, last_instance_id="1",
+                                        stop=lambda: None, deleteLater=lambda: None)
+    win._on_zone_changed(name)
+
+
+@pytest.fixture
+def ankommen(oeffnen, monkeypatch):
+    """``ankommen(key, zone)`` betritt eine Zone und sagt, ob das Fenster des
+    Moduls dann offen ist."""
+    monkeypatch.setattr(auto_open, "game_window_rect", lambda: None)
+
+    def geh(key: str, zone: tuple) -> bool:
+        _betritt(oeffnen.hauptfenster, *zone)
+        fenster = oeffnen.module[key].current_window()
+        return fenster is not None and fenster.isVisible()
+    geh.schliessen = lambda key: oeffnen.module[key].current_window().close()
+    geh.schalter = lambda key: auto_open.switch_of(oeffnen.module[key].EXTRA)
+    return geh
+
+
+@pytest.mark.parametrize("key", GEBIETE)
+def test_the_window_opens_on_arrival_once_it_is_switched_on(ankommen, key) -> None:
+    assert not ankommen(key, GEBIETE[key])                  # ab Werk aus
+    extras.set_switch(ankommen.schalter(key).key, True)
+    assert not ankommen(key, HIDEOUT)
+    assert ankommen(key, GEBIETE[key]) and ankommen(key, HIDEOUT)
+    ankommen.schliessen(key)
+    assert not ankommen(key, GEBIETE[key])                  # selbst geschlossen
+    assert not ankommen(key, MAP)
+    assert ankommen(key, GEBIETE[key])                      # dazwischen gespielt
+
+
+def test_the_chambers_belong_to_the_lab(ankommen) -> None:
+    extras.set_switch(ankommen.schalter("lab").key, True)
+    assert ankommen("lab", GEBIETE["lab"])
+    ankommen.schliessen("lab")
+    assert not ankommen("lab", ("Estate Walkways", "3_Labyrinth_OH_branch_door", 68))
+    assert not ankommen("lab", GEBIETE["lab"])
+
+
+def test_only_modules_with_an_area_offer_the_switch(oeffnen) -> None:
+    texte = {key: s.text for key, m in oeffnen.module.items()
+             if (s := auto_open.switch_of(m.EXTRA)) is not None}
+    assert texte == {"kingsmarch": "Open its window when I enter Kingsmarch",
+                     "delve": "Open its window when I enter the Azurite Mine",
+                     "lab": "Open its window when I enter the Aspirants' Plaza"}

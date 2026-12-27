@@ -5,15 +5,15 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QMessageBox
 from shiboken6 import isValid
 
 from poe_view.extras import api
-from poe_view.extras.api import Extra, ExtraContext
+from poe_view.extras.api import Extra, ExtraArea, ExtraContext
 from pvx_delve.help_text import HELP
 from pvx_delve.live import DelveListener
+from pvx_delve.trips import AREA_ID
 
 HOTKEY = "delve/hotkey"
 KILLS = "delve/send_kills"
@@ -33,14 +33,11 @@ def open_window(context: ExtraContext) -> None:
             "including every trip you made before.")
         return
     if _alive() and _window.isVisible():
-        # Nur aus dem Minimieren holen: ``showNormal`` nähme auch das Vollbild.
-        _window.setWindowState(_window.windowState() & ~Qt.WindowState.WindowMinimized)
-        _window.raise_()
-        _window.activateWindow()
+        api.show_window(_window, context)
         return
     close_window()
     _window = _build(context)
-    _window.show()
+    api.show_window(_window, context)
 
 
 def _build(context: ExtraContext):
@@ -116,4 +113,6 @@ EXTRA = Extra(
     close=close_window,
     help_html=HELP,
     listener=DelveListener(current_window),
+    area=ExtraArea("the Azurite Mine", AREA_ID),
+    window=current_window,
 )

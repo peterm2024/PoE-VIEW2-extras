@@ -8,16 +8,15 @@ from __future__ import annotations
 from PySide6.QtWidgets import QMessageBox
 from shiboken6 import isValid
 
-from poe_view.extras.api import Extra, ExtraContext
-from pvx_lab import live
+from poe_view.extras.api import Extra, ExtraArea, ExtraContext, show_window
+from pvx_lab import live, runs
 from pvx_lab.help_text import HELP
 
 _window = None
 
 
 def open_window(context: ExtraContext) -> None:
-    """Immer ein frisches: Seit dem letzten Mal kann ein Run dazugekommen
-    sein."""
+    """Öffnen oder nach vorn holen, beides mit dem Stand von jetzt."""
     global _window
     pfad = context.client_log_path()
     if pfad is None:
@@ -27,11 +26,14 @@ def open_window(context: ExtraContext) -> None:
             f"{context.client_log_problem()}; the list then fills itself from your game log, "
             "including every run you played before.")
         return
-    from pvx_lab import runs
     from pvx_lab.board import LabBoardDialog
-    _close_dialog()
-    _window = LabBoardDialog(runs.refresh(pfad, context.account_name()), context.parent)
-    _window.show()
+    alle = runs.refresh(pfad, context.account_name())
+    if _alive() and _window.isVisible():
+        _window.show_runs(alle)
+    else:
+        _close_dialog()
+        _window = LabBoardDialog(alle, context.parent)
+    show_window(_window, context)
 
 
 def _alive() -> bool:
@@ -55,7 +57,7 @@ def current_window():
     return _window if _alive() else None
 
 
-LISTENER = live.LabListener()
+LISTENER = live.LabListener(current_window)
 
 EXTRA = Extra(
     key="lab",
@@ -69,4 +71,8 @@ EXTRA = Extra(
     help_html=HELP,
     listener=LISTENER,
     switches=live.SWITCHES,
+    # Die Kammern gehören dazu: Nach jedem Run neu käme das Fenster sonst.
+    area=ExtraArea("the Aspirants' Plaza", live.PLAZA_ID,
+                   includes=lambda area_id: runs.difficulty_of(area_id) is not None),
+    window=current_window,
 )

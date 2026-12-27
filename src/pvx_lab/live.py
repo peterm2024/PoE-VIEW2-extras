@@ -8,6 +8,7 @@ lief.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime
 
 from poe_view.extras import api
@@ -21,11 +22,12 @@ SPLITS = ExtraSwitch("lab/splits", "Show each Labyrinth chamber's time against y
                                    "when moving on", True)
 STOPWATCH = ExtraSwitch("lab/stopwatch", "Show a stopwatch during Labyrinth runs", False)
 SWITCHES = (BOARD, SPLITS, STOPWATCH)
-_PLAZA_ID = "labyrinth_airlock"
+PLAZA_ID = "labyrinth_airlock"
 
 
 class LabListener(ExtraListener):
-    def __init__(self) -> None:
+    def __init__(self, window: Callable[[], board.LabBoardDialog | None] = lambda: None) -> None:
+        self._window = window
         self.board: board.LabBoard | None = None
         self.stopwatch: board.LabStopwatch | None = None
         self.split: board.ChamberSplit | None = None
@@ -40,7 +42,7 @@ class LabListener(ExtraListener):
             return
         if runs.difficulty_of(zone.previous_area_id) == stufe:
             self._show_split(context)
-        if zone.previous_area_id.strip().lower() == _PLAZA_ID and api.switch_on(STOPWATCH):
+        if zone.previous_area_id.strip().lower() == PLAZA_ID and api.switch_on(STOPWATCH):
             if self.stopwatch is None:
                 self.stopwatch = board.LabStopwatch()
             self.stopwatch.start(datetime.now(), api.game_screen(context.parent.screen()))
@@ -65,9 +67,14 @@ class LabListener(ExtraListener):
         if self.stopwatch is not None and self.stopwatch.running:
             self.stopwatch.stop(at)
         pfad = context.client_log_path()
-        if pfad is None or not api.switch_on(BOARD):
+        fenster = self._window()
+        if pfad is None or fenster is None and not api.switch_on(BOARD):
             return
         alle = runs.refresh(pfad, context.account_name())
+        if fenster is not None:
+            fenster.show_runs(alle)
+        if not api.switch_on(BOARD):
+            return
         run = next((r for r in reversed(alle) if r.ended == at), None)
         if run is None:
             return

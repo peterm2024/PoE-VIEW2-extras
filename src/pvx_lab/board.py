@@ -31,7 +31,7 @@ from PySide6.QtGui import QFont, QGuiApplication, QPalette, QScreen
 from PySide6.QtWidgets import (QComboBox, QDialog, QGridLayout, QHBoxLayout,
                                QLabel, QPushButton, QVBoxLayout, QWidget)
 
-from poe_view.extras.api import blend, format_duration
+from poe_view.extras.api import blend, format_duration, remember_window, show_in_taskbar
 from pvx_lab import runs as lr
 from pvx_lab.runs import LabRun
 
@@ -409,18 +409,10 @@ class LabBoardDialog(QDialog):
     def __init__(self, runs: list[LabRun], parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setWindowTitle("Labyrinth Best Times")
-        self._runs = runs
+        self.setWindowFlags(self.windowFlags() | Qt.WindowType.WindowMinimizeButtonHint)
+        show_in_taskbar(self)
+        self._runs: list[LabRun] = []
         self.difficulty_combo = QComboBox()
-        gespielt = [d for d in lr.DIFFICULTIES
-                    if any(r.finished and r.difficulty == d for r in runs)]
-        for stufe in gespielt or list(lr.DIFFICULTIES):
-            anzahl = len([r for r in runs if r.finished and r.difficulty == stufe])
-            self.difficulty_combo.addItem(f"{stufe} ({anzahl} runs)", stufe)
-        # Vorwahl: die Stufe des jüngsten beendeten Runs.
-        juengster = max((r for r in runs if r.finished), key=lambda r: r.started, default=None)
-        if juengster is not None:
-            self.difficulty_combo.setCurrentIndex(
-                max(0, self.difficulty_combo.findData(juengster.difficulty)))
         self.difficulty_combo.currentIndexChanged.connect(self._zeigen)
         self.uhr = _Uhr(TITEL_GROESSE)
         self.content = BoardContent()
@@ -432,6 +424,24 @@ class LabBoardDialog(QDialog):
         aufbau.addLayout(kopf)
         aufbau.addWidget(self.content)
         aufbau.addStretch(1)
+        self.show_runs(runs)
+        remember_window(self, "extras/lab")
+
+    def show_runs(self, runs: list[LabRun]) -> None:
+        """Der Stand von jetzt, vorgewählt die Stufe des jüngsten beendeten
+        Runs."""
+        self._runs = runs
+        fertig = [r for r in runs if r.finished]
+        juengster = max(fertig, key=lambda r: r.started, default=None)
+        self.difficulty_combo.blockSignals(True)
+        self.difficulty_combo.clear()
+        for stufe in ([d for d in lr.DIFFICULTIES if any(r.difficulty == d for r in fertig)]
+                      or lr.DIFFICULTIES):
+            anzahl = sum(r.difficulty == stufe for r in fertig)
+            self.difficulty_combo.addItem(f"{stufe} ({anzahl} runs)", stufe)
+        if juengster is not None:
+            self.difficulty_combo.setCurrentIndex(self.difficulty_combo.findData(juengster.difficulty))
+        self.difficulty_combo.blockSignals(False)
         self._zeigen()
 
     def _zeigen(self) -> None:

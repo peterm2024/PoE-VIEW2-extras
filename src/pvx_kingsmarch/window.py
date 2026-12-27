@@ -29,7 +29,7 @@ from pvx_kingsmarch import crew, look, shipping_log
 from pvx_kingsmarch.crew_panel import CrewPanel
 from pvx_kingsmarch.recruit_panel import RecruitPanel
 from pvx_kingsmarch.shipping_panel import ShippingPanel
-from pvx_kingsmarch.visit import AREA, Visit
+from pvx_kingsmarch.visit import Visit
 
 COLUMNS = ("Name", "Base", "iLvl", "Qual.", "Dust", "Value", "Dust per c", "Dust per slot",
            "Copies", "Place")
@@ -205,8 +205,6 @@ def _anzahl(zeilen: list[Row]) -> str:
 
 
 class DustWindow(QDialog):
-    AREA = AREA
-
     def __init__(self, league_items: Callable[[str], list[ItemPlace]],
                  price_index: Callable[[str], PriceIndex | None],
                  league: Callable[[], str],

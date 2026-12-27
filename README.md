@@ -32,6 +32,13 @@ The extra is now in the **🧰 Extras** menu and brings its own chapter in
 one, delete its file while PoE-VIEW2 is closed. What it collected stays in
 PoE-VIEW2's data folder.
 
+Delve, Kingsmarch and Lab can open their window by themselves when you enter
+the Azurite Mine, Kingsmarch or the Aspirants' Plaza: tick it under
+**Settings → Extras** (off by default, needs the zone watcher). The game keeps
+the keyboard and mouse. If the window would cover the game, it only appears in
+the taskbar. Close it yourself and it stays closed until you have played
+somewhere else.
+
 An extra is a program and can do everything on your PC that you can. Only load
 files from a source you trust. PoE-VIEW2 never downloads extras by itself.
 
@@ -202,7 +209,7 @@ When Izaro falls, a window in the top left corner of the game shows your time,
 your last 10 runs and your three fastest for that difficulty, with the time of
 day in large print — these runs go by fast. Read from the game's own
 `Client.txt`, so your earlier runs are already in it; **🧰 Extras → 🏆 Lab**
-opens the list at any time. An optional stopwatch shows the running time
+opens the list at any time, and an open list follows each run. An optional stopwatch shows the running time
 during a run (*Settings → Extras*). Moving on to the next chamber briefly
 shows how long the last one took against your best in that chamber.
 

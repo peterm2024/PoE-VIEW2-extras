@@ -12,9 +12,10 @@ from __future__ import annotations
 
 from shiboken6 import isValid
 
-from poe_view.extras.api import Extra, ExtraContext
+from poe_view.extras.api import Extra, ExtraArea, ExtraContext, show_window
 from pvx_kingsmarch.help_text import HELP
 from pvx_kingsmarch.live import KingsmarchListener
+from pvx_kingsmarch.visit import AREA
 
 _window = None
 
@@ -32,17 +33,16 @@ def open_window(context: ExtraContext) -> None:
     global _window
     if _alive() and _window.isVisible():
         _window.refresh()
-        _window.raise_()
-        _window.activateWindow()
+        show_window(_window, context)
         return
     from pvx_kingsmarch.window import DustWindow
     close_window()
     _window = DustWindow(context.league_items, context.price_index, context.current_league,
                          context.leagues, context.is_legacy, context.parent, context.current_area,
                          context.account_name, listener.visit)
-    if context.current_area() == _window.AREA:
+    if context.current_area() == AREA:
         context.request_items()         # der Stand, mit dem später verglichen wird
-    _window.show()
+    show_window(_window, context)
 
 
 def _alive() -> bool:
@@ -79,4 +79,6 @@ EXTRA = Extra(
     help_html=HELP,
     wants_key=wants_key,
     listener=listener,
+    area=ExtraArea("Kingsmarch", AREA),
+    window=current_window,
 )
