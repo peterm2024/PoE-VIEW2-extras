@@ -199,21 +199,33 @@ def _texte(widget) -> str:
 
 def test_the_tab_names_amounts_and_asks_for_a_new_reading(reiter) -> None:
     assert "press the key" in reiter.rule.text() and "📦" not in _texte(reiter.tiles)
+    assert "press the key once more" in reiter.order_note(1)
     jetzt = datetime.now() - timedelta(minutes=5)
     stock.put(KONTO, LIGA, Stock(jetzt, (0,) * 8 + (1303,) + (0,) * 5 + (None,), 0))
     reiter.refresh()
     assert "📦 65,150" in _texte(reiter.tiles)
     erster = reiter.orders[0]
     assert "📦 Load <b>1,000 Bismuth bars</b>" in _texte(reiter)
-    assert reiter.order_note() == f"⚓ <b>{erster.port}</b>: 1,000 Bismuth bars"
+    erste = f"⚓ <b>{erster.port}</b>: 1,000 Bismuth bars"
+    assert reiter.order_note() == f"{erste}<br>Stock read {jetzt:%H:%M}"
+    # Zwei Schiffe liegen im Hafen, die Ware reicht für eins.
+    assert reiter.order_note(2) == (f"{erste}<br>No other order fits: 15,150 of 50,000 left<br>"
+                                    f"Stock read {jetzt:%H:%M}")
     assert "Not enough yet: 15,150 of 50,000" in _texte(reiter)          # was der zweite noch bekäme
+    unterwegs = Voyage(jetzt + timedelta(seconds=9), LIGA, HAFEN, ("Bismuth",), load=(("Bismuth", "bars", 300),))
+    shipping_log.put(KONTO, LIGA, unterwegs)
+    reiter.refresh()
+    assert "📦 50,150" in _texte(reiter.tiles)          # ohne das inzwischen Verschiffte
+    shipping_log.put(KONTO, LIGA, unterwegs._replace(state=CANCELLED))
+    reiter.refresh()
     reiter.send(erster.port, erster.cargo)
     assert "Read your stock again" in reiter.rule.text() and "Bismuth" in reiter.rule.text()
-    assert reiter.order_note().startswith("No order fits yet")
+    assert reiter.order_note().startswith("No order fits: ") and "press again" in reiter.order_note()
+    assert "📦 0" in _texte(reiter.tiles)               # die Kachel zählt das Verschiffte nicht mehr
 
 
 def test_the_key_reads_the_stock_and_notes_the_orders_beside_it(panel, welt) -> None:  # noqa: F811
-    panel._order_note = lambda: "⚓ hin damit"
+    panel._order_note = lambda frei: "⚓ hin damit"
     welt["bild"] = _lager()
     panel.read_now()
     assert panel.status.text() == "Stock read: 9 goods"
@@ -225,7 +237,7 @@ def test_the_key_reads_the_stock_and_notes_the_orders_beside_it(panel, welt) -> 
 
 def test_port_and_stock_are_read_with_one_press(panel, welt) -> None:  # noqa: F811
     """Auf Peters Bild vom 2026-12-21 steht beides offen."""
-    panel._order_note = lambda: "⚓ hin damit"
+    panel._order_note = lambda frei: "⚓ hin damit"
     port = ports.Port("Kalguur", (ports.Wish("Corn", 0, 70000, 80),), T0)
     welt["hafen"] = ports.Found(port, True, QRect(1455, 775, 465, 372), QRect(1455, 1151, 465, 92))
     welt["bild"] = _lager((*ZAHLEN[:14], None, 31))

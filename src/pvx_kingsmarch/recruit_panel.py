@@ -28,15 +28,15 @@ from collections.abc import Callable
 from datetime import datetime
 
 from PySide6.QtCore import QRect, Qt, QTimer
-from PySide6.QtGui import QBrush, QColor, QImage
+from PySide6.QtGui import QBrush, QColor, QImage, QTextDocumentFragment
 from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QGridLayout, QHBoxLayout, QLabel,
                                QSpinBox, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout,
                                QWidget)
 
 from poe_view.extras import api
 from poe_view.extras.api import LEFT_OF_ONE, GlobalHotkey, KeyDialog, key_label, tone_color
-from pvx_kingsmarch import (advice, crew, look, output, ports, recruit_log, ships,
-                            shipping, shipping_log, stock)
+from pvx_kingsmarch import (advice, crew, look, maps, output, ports, recruit_log,
+                            ships, shipping, shipping_log, stock)
 from pvx_kingsmarch.recruits import (JOBS, RANKS, TEAM, Recruit, Sheet, Skill, read_recruits)
 from pvx_kingsmarch.workers import Workers, read_workers
 
@@ -148,7 +148,7 @@ class RecruitPanel(QWidget):
                  on_read: Callable[[], None] = lambda: None,
                  account: Callable[[], str] = lambda: "",
                  playing: Callable[[], str] | None = None,
-                 order_note: Callable[[], str] = lambda: "") -> None:
+                 order_note: Callable[[int], str] = lambda frei: "") -> None:
         """``league``: die gezeigte Liga, ``playing``: die gespielte. Gelesen
         wird immer für die gespielte."""
         super().__init__(parent)
@@ -369,9 +369,12 @@ class RecruitPanel(QWidget):
             if hafen is not None or lager is not None or blatt is None and schiffe is not None:
                 self._harbour(bild, hafen, lager, schiffe)
                 return
+        if blatt is None and bild is not None and (karten := maps.read_maps(bild)) is not None:
+            self._mapping(bild, karten)
+            return
         if blatt is None:
             self.status.setText("No list of workers found. Is the Recruitment or a Workers "
-                                "window open, or the harbour?")
+                                "window open, the harbour or a map device?")
             return
         self._station, self._ores = "", {}
         if isinstance(blatt, Workers):
@@ -380,6 +383,9 @@ class RecruitPanel(QWidget):
         recruit_log.add(self._read_in, self.recruits)
         if any(r.own for r in self.recruits):
             crew.add(self._account(), self._read_in, crew.from_picture(bild, blatt), blatt.total)
+        if self._station == "Mapping":
+            maps.put_team(self._account(), self._read_in,
+                          [r.wage if r.complete else None for r in self.recruits if r.assigned])
         self._aufheben(bild, blatt)
         fahrten, _ok = self._eintragen(schiffe)
         unklar = sum(not r.complete for r in self.recruits)
@@ -449,12 +455,40 @@ class RecruitPanel(QWidget):
         if hafen is not None:
             wissen = shipping.knowledge(list(shipping_log.load(konto, liga).voyages))
             schilder.append((api.game_to_screen(hafen.note), ports.note(hafen.port, wissen), look.PLAIN))
-        if lager is not None and (text := self._order_note()):
-            schilder.append((api.game_to_screen(lager.note), text, look.PLAIN))
+        frei = schiffe.free if schiffe is not None else 0
+        # Auch ohne offenes Lager, solange ein Schiff im Hafen liegt (Peter, 2026-12-28).
+        if (lager is not None or hafen is None and frei) and (text := self._order_note(frei)):
+            schilder.append((api.game_to_screen(stock.note_place(bild)), text, look.PLAIN))
         if schiffe is not None and (schiffe.ships or hafen is None and schiffe.unclear):
             schilder.append((api.game_to_screen(schiffe.note), ships.note(schiffe),
                              look.PLAIN if schiffe.ships else look.WARN))
         self.overlay.pop(schilder)
+
+    def _mapping(self, bild: QImage, karten: maps.Found) -> None:
+        """Was die Karte unter der Maus kostet und wann die laufenden fertig sind."""
+        konto, liga, jetzt = self._account(), self._playing(), datetime.now()
+        q, versuch, gespeichert = karten.quote, None, True
+        team = maps.load_team(konto, liga)
+        team = team if maps.usable(karten, team) else None
+        if q is not None and team is not None and None not in (q.tier, q.completion, q.seconds):
+            versuch = maps.Try(q.tier, team.wages, q.completion, q.seconds, q.risk, jetzt)
+            gespeichert &= maps.add_try(konto, liga, versuch)
+        versuche = maps.load_tries(konto, liga)
+        uhr = maps.clock(karten, versuche, team, jetzt)
+        if uhr is not None:
+            gespeichert &= maps.put_clock(konto, liga, uhr)
+        if q is not None and None in q:
+            api.keep_image(bild.copy(karten.box), ["map"], prefix="map")
+        text, ton = maps.note(karten, versuch, versuche, uhr)
+        self._on_read()
+        if not text:
+            self.status.setText("Map device read. Point at a map in it to see what it costs")
+            return
+        self.status.setText(QTextDocumentFragment.fromHtml(text).toPlainText().replace("\n", ". ")
+                            + (f". Workers read {team.read:%H:%M}" if versuch else "")
+                            + ("" if gespeichert else
+                               ". Not everything could be saved, the log file says why"))
+        self.overlay.pop([(api.game_to_screen(karten.note), text, ton)], zeilen=4)
 
     @staticmethod
     def _aufheben(bild: QImage, blatt: Sheet | Workers) -> None:

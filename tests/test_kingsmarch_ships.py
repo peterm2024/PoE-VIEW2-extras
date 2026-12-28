@@ -119,6 +119,7 @@ def test_a_bigger_screen_moves_the_note() -> None:
 def test_ships_in_the_harbour_are_not_at_sea_and_other_windows_have_none() -> None:
     for zustand in ("Docked", "Returned"):          # zurück, Belohnung noch an Bord
         fund = _lies([None, None, None], liegt=zustand)
+        assert fund.free == 3
         assert fund.ships == () and fund.complete
     assert read_ships(_lager(), lambda _b: [Word("Shipment", 300, 20, 60, 16)], T0) is None
 
@@ -265,6 +266,21 @@ def test_the_stock_of_the_same_press_already_lacks_the_cargo(panel, welt) -> Non
     lager, fahrten = stock.load(konto, LIGA), list(shipping_log.load(konto, LIGA).voyages)
     assert len(fahrten) == 1
     assert shipping.available(lager, fahrten, LIGA)[ROWS[BARREN_M]] == lager.counts[BARREN_M]
+
+
+def test_ships_in_the_harbour_get_their_orders_while_another_is_at_sea(panel, welt) -> None:  # noqa: F811
+    """Peter, 2026-12-28: "Solange noch ein Schiff unterwegs ist, habe ich keine
+    neuen Info Boxen im Harbour"."""
+    gefragt = []
+    panel._order_note = lambda frei: gefragt.append(frei) or "⚓ hin damit"
+    welt["bild"], _w = _hafenbild()
+    welt["schiffe"] = _lies([KARTEN[0], None, None])
+    panel.read_now()
+    assert [s.text() for s in panel.overlay.labels][0] == "⚓ hin damit" and gefragt == [2]
+    assert not panel.overlay.labels[0].geometry().intersects(panel.overlay.labels[1].geometry())
+    welt["schiffe"] = _lies([KARTEN[0], KARTEN[1], KARTEN[0]])
+    panel.read_now()
+    assert len(panel.overlay.labels) == 1 and gefragt == [2]       # alle unterwegs
 
 
 # --- Der Reiter --------------------------------------------------------------- #

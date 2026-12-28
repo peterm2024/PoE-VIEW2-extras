@@ -208,7 +208,13 @@ Once your ships are at sea, press the same key in the harbour: PoE-VIEW2 reads
 where each one is going, what it carries and how long it takes, and enters the
 voyages by itself. When a ship is back, you hear a sound and see a note on top
 of the game, even with this window closed. A checkbox switches that off.
+If other ships are in the harbour, a note says what to load on them.
 Without the key, press *Sent* instead.
+
+The same key works at a map device. Press it once in the device's workers
+window, then point at a map: a note says how much gold in wages the map costs,
+and which crew did it cheapest so far. While a map is running, press the key to
+be told when the maps are done.
 
 Ports pay a bonus on goods they want. Point at a port in the harbour and press
 the key from the *Recruits* tab: PoE-VIEW2 reads what it wants, and the orders and the map

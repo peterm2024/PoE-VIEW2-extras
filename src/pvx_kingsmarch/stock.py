@@ -63,6 +63,12 @@ def read_stock(bild: QImage, jetzt: datetime | None = None) -> Found | None:
                  None not in zahlen[:-1], platz(_FENSTER), platz(_HINWEIS))
 
 
+def note_place(bild: QImage) -> QRect:
+    """Wo das Schild mit den Aufträgen steht, auch ohne offenes Lager."""
+    f = bild.height() / r.HEIGHT
+    return QRect(*(round(v * f) for v in _HINWEIS))
+
+
 def load(konto: str, liga: str) -> Stock | None:
     """Der zuletzt gelesene Stand."""
     d = league_file.load(_DATEI, konto, liga)

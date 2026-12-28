@@ -77,10 +77,18 @@ enough for a ship, others fill it up.</p>
 the port, the cargo and the remaining time of each ship and enters the voyages by
 itself; press it as often as you like, each voyage is entered once. When a ship is
 back, you hear a sound and see a note on top of the game, even with this window
-closed, as long as PoE-VIEW2 is running. <i>Tell me when a ship is back</i>
+closed, as long as PoE-VIEW2 is running. <i>Tell me when a ship is back or the maps are done</i>
 switches that off. If a ship cannot be read, press <i>Sent</i> at its order; its
 goods are then left out until you read your stock again, because nobody counted
-what you loaded.</p>
+what you loaded. While ships are waiting in the harbour, the note also says what
+to load on them, from the stock you read last.</p>
+<p>At a <b>map device</b> the key tells what a map costs. Press it once in the
+workers window of the device, so that PoE-VIEW2 knows the wages. Then point at a
+map in the device and press it again: the note shows the gold in wages for this
+map, its completion and the risk of losing a worker. Swap workers and repeat, and
+it says which crew was cheapest for this tier; use the same map to compare, as
+modifiers may matter. While a map is running, press the key without pointing at
+anything, and you are told when the maps are done.</p>
 <p>Every port wants certain goods and pays a bonus on them. Point at a port in the
 harbour and press the same key as for the workers: PoE-VIEW2 reads what it
 wants, writes below it what you have found out about these goods, and marks

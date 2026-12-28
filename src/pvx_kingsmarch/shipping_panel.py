@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFrame, 
                                QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
 
 from poe_view.extras.api import Tile, TileRow, tone_color
-from pvx_kingsmarch import clock, look, ports, shipping, shipping_log, stock
+from pvx_kingsmarch import clock, look, maps, ports, shipping, shipping_log, stock
 from pvx_kingsmarch.shipping import (AT_SEA, BACK, CANCELLED, CONFIRMED, CROPS, GOODS, LOST,
                                      MIN_VALUE, PORTS, ROWS, SUSPECTED, Order, Row, Voyage)
 from pvx_kingsmarch.visit import AREA, KINDS, Visit
@@ -110,10 +110,11 @@ class ShippingPanel(QWidget):
         self._uhr.start(TICK_MS)
         self.arrival = QLabel()
         self.arrival.setWordWrap(True)
-        self.remind = QCheckBox("🔔 Tell me when a ship is back")
+        self.remind = QCheckBox("🔔 Tell me when a ship is back or the maps are done")
         self.remind.setToolTip("A sound, and a note on top of the game if you are playing. Works with this "
                                "window closed\ntoo. PoE-VIEW2 knows the time once you have pressed the key "
-                               "from the Recruits tab in the\nharbour while the ship was at sea.")
+                               "from the Recruits tab in the\nharbour while the ship was at sea, or at the map device "
+                               "while a map is running.")
         self.remind.setChecked(clock.is_on())
         self.remind.toggled.connect(clock.set_on)
 
@@ -166,7 +167,7 @@ class ShippingPanel(QWidget):
         self.known = shipping.knowledge(fahrten)
         self.ports = ports.load(self._account(), self._league())
         self.stock = stock.load(self._account(), self._league())
-        rest = shipping.available(self.stock, fahrten, self._league())
+        rest = self.rest = shipping.available(self.stock, fahrten, self._league())
         # Andere Liga oder anderes Konto: deren Aufträge, nicht die gezeigten.
         ort = (self._account(), shipping_log.path(self._account(), self._league()))
         self.orders = shipping.orders(fahrten, self._runde,
@@ -206,10 +207,22 @@ class ShippingPanel(QWidget):
         self.rule.setText(text + " Once the ships have left, press the key in the harbour again: their "
                                  "voyages are entered by themselves, with the time they are back.")
 
-    def order_note(self) -> str:
-        """Für das Schild neben "Prepare Shipment": was wohin soll."""
-        zeilen = [f"⚓ <b>{o.port}</b>: {loads(o)}" for o in self.orders if o.load and not o.missing]
-        return "<br>".join(zeilen) or f"No order fits yet: not enough for {MIN_VALUE:,}"
+    def order_note(self, frei: int = 0) -> str:
+        """Für das Schild im Harbour: was wohin soll, und ob es für alle ``frei``
+        im Hafen liegenden Schiffe reicht."""
+        if self.stock is None:
+            return "What to load? Open a ship's <i>Shipment</i><br>and press the key once more"
+        passend = [o for o in self.orders if o.load and not o.missing]
+        zeilen = [f"⚓ <b>{o.port}</b>: {loads(o)}" for o in passend]
+        if len(passend) < max(1, min(frei, shipping.ORDERS)):
+            rest = shipping.worth(self.rest) - sum(z.value * n for o in passend for z, n in o.load)
+            zeilen.append(f"No {'other ' if passend else ''}order fits: "
+                          + (f"{rest:,} of {MIN_VALUE:,} left" if rest < MIN_VALUE else "stock too mixed"))
+        if shipping.sent_since(self.stock, self.voyages, self._league()):
+            zeilen.append("Open <i>Shipment</i> and press again to count")
+        elif datetime.now() - self.stock.read > timedelta(minutes=1):
+            zeilen.append(f"Stock read {self._wann(self.stock.read)}")
+        return "<br>".join(zeilen)
 
     def visit_changed(self) -> None:
         """Kingsmarch betreten, verlassen oder das Inventar ist verglichen."""
@@ -253,12 +266,21 @@ class ShippingPanel(QWidget):
             Tile(f"⛵ {unterwegs}", self._naechste() if unterwegs else "at sea, the ships are waiting",
                  look.PLAIN if unterwegs else look.WARN)]
         if self.stock is not None:
-            zeilen = [(z, n) for z, n in zip(ROWS, self.stock.counts) if n != 0]
+            # Was da ist, ohne das inzwischen Verschiffte.
+            zeilen = [(z, None if n is None else self.rest[z]) for z, n in zip(ROWS, self.stock.counts)
+                      if n is None or self.rest[z]]
             kacheln.append(Tile(
                 f"📦 {shipping.worth({z: n or 0 for z, n in zeilen}):,}",
                 f"shipment value in stock, read {self._wann(self.stock.read)}", look.PLAIN,
                 "\n".join(f"{z.good} {z.form}".rstrip() + ": could not be read" if n is None else _menge(z, n)
                           for z, n in zeilen)))
+        karten = maps.load_clock(self._account(), self._league())
+        if karten is not None and datetime.now() - karten.due < maps.KEEP:
+            wort = "map" if karten.maps == 1 else "maps"
+            kacheln.append(Tile(f"🗺\ufe0f {self._uhrzeit(karten.due)}",
+                                f"{karten.maps} {wort} done" + (f", {karten.waiting} more waiting"
+                                                                if karten.waiting else ""),
+                                look.GOOD if karten.due <= datetime.now() else look.PLAIN))
         if self.chapter.started is not None:
             kacheln.append(Tile(f"📖 {self.chapter.number}",
                                 f"chapter, since {self.chapter.started:%Y-%m-%d}"))

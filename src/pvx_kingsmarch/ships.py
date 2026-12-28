@@ -60,6 +60,7 @@ class Found(NamedTuple):
     unclear: tuple[int, ...]                    # unterwegs, aber nicht ganz zu lesen
     box: QRect
     note: QRect
+    free: int = 0                               # liegen im Hafen und könnten auslaufen
 
     @property
     def complete(self) -> bool:
@@ -187,4 +188,5 @@ def read_ships(bild: QImage, erkennen: api.Recognizer | None = None,
 
     def platz(ort: tuple[int, int, int, int]) -> QRect:
         return QRect(*(round(v * faktor) for v in ort))
-    return Found(tuple(schiffe), tuple(unklar), platz(_FENSTER), platz(_HINWEIS))
+    return Found(tuple(schiffe), tuple(unklar), platz(_FENSTER), platz(_HINWEIS),
+                 sum(z in (DOCKED, RETURNED) for z in zustand))

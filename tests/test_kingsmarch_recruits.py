@@ -518,9 +518,11 @@ class _Taste:
 @pytest.fixture
 def welt(qapp, monkeypatch):
     """Gebiet, Vordergrund, Maus und Bild von Hand."""
-    stand = {"area": rp.AREA_ID, "vorn": True, "maus": False, "bild": _bild(ZEILEN), "hafen": None, "schiffe": None}
+    stand = {"area": rp.AREA_ID, "vorn": True, "maus": False, "bild": _bild(ZEILEN), "hafen": None, "schiffe": None,
+             "karten": None}
     monkeypatch.setattr(rp.ports, "read_port", lambda bild: stand["hafen"])
     monkeypatch.setattr(rp.ships, "read_ships", lambda bild: stand["schiffe"])
+    monkeypatch.setattr(rp.maps, "read_maps", lambda bild: stand["karten"])
     _Taste.belegt, _Taste.fremd = [], ""
     monkeypatch.setattr(rp, "GlobalHotkey", _Taste)
     monkeypatch.setattr(api, "game_is_foreground", lambda: stand["vorn"])

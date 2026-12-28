@@ -1270,6 +1270,12 @@ seine Waren erst wieder, wenn das Lager neu gelesen ist. Die übrigen Aufträge
 bleiben stehen, solange sie sich laden lassen. Neben dem Fenster steht nach dem
 Tastendruck, was wohin soll.
 
+**Das Schild kommt auch ohne offenes Lager**, sobald ein Schiff im Harbour
+liegt (Peter, 2026-12-28: "Solange noch ein Schiff unterwegs ist, habe ich keine
+neuen Info Boxen im Harbour"): mit dem zuletzt gelesenen Stand abzüglich des
+Verschifften und mit der Uhrzeit. Reicht die Ware nicht für alle Schiffe im Hafen,
+steht das dabei. Liegt keins da, bleibt es weg.
+
 ## 4.99 Schiffe auf See und die Uhr (`ships.py`, `clock.py`)
 
 Peter, 2026-12-27: "Ja bitte, bau das so, Bild vom Harbour anbei". Im Harbour
@@ -1310,3 +1316,29 @@ nach einem Neustart kommt es also nicht noch einmal.
 **Erste Rückkehr (2026-12-28, 01:33).** Die Zeit stimmte auf wenige Sekunden,
 der Gong kam. Das Schild fehlte: `game_screen` ohne Argument aufgerufen, und der
 Test stellte es mit derselben falschen Form nach. Jetzt läuft dort das echte.
+
+## 4.100 Was eine Karte kostet (`maps.py`)
+
+Peter schickte am 2026-12-28 Bilder vom Mapping-Fenster und nahm den Vorschlag
+an, "keine Ahnung ob das was bringt". Vier Arbeiter ohne Mapping schafften eine
+Karte der Stufe 1 zu 100 % in 22:32, bei 770 Gold je Stunde also für rund 290.
+Ob weniger Leute billiger sind, soll der Vergleich zeigen.
+
+**Der Tooltip** nennt Erfolg, Dauer und Todesrisiko; der Lohn fehlt. Den kennt
+PoE-VIEW2 aus dem Workers-Fenster des Map-Devices, wenn die Taste dort gedrückt
+wurde. Zeigt das Mapping-Fenster eine andere Zahl Arbeiter ("4/6"), gilt er
+nicht. Zwei Devices mit gleich vielen Leuten lassen sich so nicht unterscheiden,
+deshalb steht in der Statuszeile, von wann der Lohn ist. Gelesen wird zweimal,
+einmal nur der Tooltip; was nicht übereinstimmt, bleibt offen. Fehlt die Zeile
+mit dem Risiko ganz, gilt 0 %. Das ist eine Annahme, so ein Bild gab es nicht.
+
+**Verglichen** wird je Stufe das Gold für eine ganze Karte (Gold durch Erfolg),
+je Mannschaft zählt die letzte Ablesung (`kingsmarch-maps-<Konto>.json`). Das
+Risiko steht daneben und wird nicht eingerechnet. Was die Mods einer Karte
+ausmachen, ist nicht bekannt: Ein fairer Vergleich braucht dieselbe Karte.
+
+**Die Uhr** (§4.99) liest die Restzeit auf der laufenden Karte, weiße Ziffern
+mit dem Ziffernleser, und zählt die belegten Fächer dahinter. Für die wartenden
+gilt die Dauer, die dieselbe Mannschaft zuletzt im Tooltip hatte; ohne sie meldet
+sich die Uhr nach der ersten. **Gesehen ist bisher nur EINE laufende Karte in
+2560×1440**; in anderen Auflösungen bleibt die Restzeit leer (der Tooltip geht).

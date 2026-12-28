@@ -180,6 +180,11 @@ Gegenüber v0.35.0 hat sich geändert:
   es nur noch, wenn das nicht geht. Was sie mitnahmen, zieht PoE-VIEW2 vom Lager ab.
   Ist ein Schiff zurück, kommen ein Ton und ein Schild im Spiel, auch bei
   geschlossenem Fenster; abschaltbar im Reiter "Shipping".
+- **Kingsmarch: Was kostet eine Karte?** (Peter: "Ja bitte, bau das so"). Im
+  Mapping-Fenster auf eine Karte zeigen und die Taste drücken: Das Schild nennt
+  den Lohn für diese Karte, Erfolg und Todesrisiko und vergleicht mit anderen
+  Mannschaften derselben Stufe. Läuft schon eine, meldet die Uhr, wann die Karten
+  fertig sind.
 - **Kingsmarch: eine Liga-Auswahl für alle Reiter**, dazu Kacheln,
   Farben und Symbole: Grün ✅ anheuern oder arbeiten lassen, Gelb 💤 stehen
   lassen, Rot 🚪 entlassen, im Fenster wie auf den Schildern.

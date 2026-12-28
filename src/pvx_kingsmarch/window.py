@@ -286,7 +286,7 @@ class DustWindow(QDialog):
         seite.addWidget(self.view, 1)
         seite.addWidget(self.selection)
         self.recruits = RecruitPanel(self.shown_league, area, on_read=self._gelesen,
-                                     order_note=lambda: self.shipping.order_note(),
+                                     order_note=lambda frei: self.shipping.order_note(frei),
                                      account=account, playing=league)
         self.crew = CrewPanel(self.shown_league, self.recruits.idle_spin.value, account)
         self.shipping = ShippingPanel(self.shown_league, account, visit)
