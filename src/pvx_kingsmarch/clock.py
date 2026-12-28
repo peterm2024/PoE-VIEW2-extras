@@ -65,15 +65,15 @@ class ShipClock:
             shipping_log.put(konto, liga, f._replace(told=True))
         text = "Back in Kingsmarch: " + ", ".join(f"{' + '.join(f.cargo)} from {f.port}" for f in da)
         self._kontext.show_status(f"⛵ {text}")
+        self._changed()             # zuerst: Ein offenes Fenster schriebe sonst den alten Stand zurück
         if any(jetzt - f.due < _LAUT for f in da):
             api.play_gong()
             if api.game_is_foreground():
                 self._zeigen(da)
-        self._changed()
 
     def _zeigen(self, da: list[shipping.Voyage]) -> None:
         from pvx_kingsmarch.recruit_panel import RecruitOverlay
-        bildschirm = api.game_screen()
+        bildschirm = api.game_screen(None)
         if bildschirm is None:
             return
         if self._schild is None:

@@ -44,7 +44,7 @@ def _symbol(maler: QPainter, nummer: int, x: int, y: int) -> None:
         maler.fillRect(x + 3 + k % 7 * 4, y + 3 + k // 7 * 4, 4, 4, QColor(gruen + rg, gruen, gruen - gb))
 
 
-def _hafenbild(karten=KARTEN, zeit: bool = True) -> tuple[QImage, list[Word]]:
+def _hafenbild(karten=KARTEN, zeit: bool = True, liegt: str = "Docked") -> tuple[QImage, list[Word]]:
     """Das Bild und die Wörter, die Windows darauf fände; ``None`` = im Hafen."""
     bild = QImage(2560, 1440, QImage.Format.Format_RGB32)
     bild.fill(_grau(130))
@@ -56,8 +56,12 @@ def _hafenbild(karten=KARTEN, zeit: bool = True) -> tuple[QImage, list[Word]]:
             x += 9 * len(teil) + 6
     for k, karte in enumerate(karten):
         dy = 333 * k
-        wort("Ship Status:", 435, 73 + dy)
-        wort("Docked" if karte is None else "At Sea", 545, 73 + dy)
+        # Rechtsbündig wie im Spiel: Je länger das Wort, desto weiter links alles.
+        zustand = liegt if karte is None else "At Sea"
+        links = {"At Sea": 545, "Docked": 538, "Returned": 520}[zustand]
+        wort("Ship", links - 112, 73 + dy)
+        wort("Status:", links - 67, 73 + dy)
+        wort(zustand, links, 73 + dy)
         if karte is None:
             continue
         hafen, dauer, ladung = karte
@@ -113,8 +117,9 @@ def test_a_bigger_screen_moves_the_note() -> None:
 
 
 def test_ships_in_the_harbour_are_not_at_sea_and_other_windows_have_none() -> None:
-    fund = _lies([None, None, None])
-    assert fund.ships == () and fund.complete
+    for zustand in ("Docked", "Returned"):          # zurück, Belohnung noch an Bord
+        fund = _lies([None, None, None], liegt=zustand)
+        assert fund.ships == () and fund.complete
     assert read_ships(_lager(), lambda _b: [Word("Shipment", 300, 20, 60, 16)], T0) is None
 
 
@@ -321,6 +326,20 @@ def test_a_ship_is_announced_once_when_it_is_back(uhr) -> None:
     assert shipping_log.load(KONTO, LIGA).voyages[0].told
 
 
+def test_an_open_window_does_not_write_the_old_state_back(uhr, monkeypatch) -> None:
+    f = _faellig(1)
+    p = sp.ShippingPanel(lambda: LIGA, lambda: KONTO)
+    uhr.uhr._changed = p.refresh
+
+    def kaputt(self, da):
+        raise RuntimeError
+    monkeypatch.setattr(clock.ShipClock, "_zeigen", kaputt)
+    with pytest.raises(RuntimeError):
+        uhr.uhr.check(T0)
+    assert [v.told for v in p.voyages] == [True] and p.voyages[0].sent == f.sent
+    p._uhr.stop()
+
+
 def test_long_back_or_not_playing_is_quieter(uhr) -> None:
     _faellig(90)
     uhr.uhr.check(T0)
@@ -365,9 +384,14 @@ def test_the_clock_runs_from_the_first_zone_change_until_the_module_is_off(qapp)
 
 
 def test_the_note_stays_although_somebody_clicks(panel, welt, monkeypatch) -> None:  # noqa: F811
-    monkeypatch.setattr(api, "game_screen", lambda: SimpleNamespace(geometry=lambda: QRect(0, 0, 2560, 1440)))
+    # ``game_screen`` bleibt echt: Nachgestellt verdeckte es am 2026-12-28 einen
+    # falschen Aufruf, und Peter bekam nur den Gong.
+    monkeypatch.setattr(api, "play_gong", lambda: None)
+    _faellig(1)
     uhr = clock.ShipClock()
-    uhr._zeigen([Voyage(T0, LIGA, PORTS[0], (M,))])
+    uhr._kontext = SimpleNamespace(account_name=lambda: KONTO, current_league=lambda: LIGA,
+                                   show_status=lambda t: None)
+    uhr.check(T0)
     schild = uhr._schild
     assert schild.isVisible() and PORTS[0] in schild.labels[0].text()
     assert not schild._klick.isActive() and schild._ende.interval() == clock.NOTE_MS

@@ -216,8 +216,8 @@ mark it with ⭐ and the bonus. The words are read by the text recognition built
 into Windows, on your computer; so far this has been tried on pictures at
 2560×1440 only.
 
-This is new. Reading the harbour works in the game; comparing the inventory
-when a ship is back has not been tried there yet.
+This is new. The first voyages worked in the game, from the order to the
+rewards.
 
 It needs PoE-VIEW2 running and logged in, with the Client.txt set. What you
 learn stays when a league ends; Ruthless keeps its own logbook.

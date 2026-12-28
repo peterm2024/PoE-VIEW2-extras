@@ -1183,8 +1183,9 @@ nur ein vorläufiger Anfang, bis in Kingsmarch ein frischer kommt. Was vorher in
 nach Menge. Kurz nach der Ankunft kommt manchmal noch der Stand von davor,
 deshalb gilt bis 60 s der jeweils letzte als Anfang. Bestätigt wird von Hand:
 Zwei in EINEM Besuch geleerte Schiffe lassen sich nicht trennen. Der
-Vergleich läuft auch ohne offenes Fenster (`live.py`). **Im Spiel noch nicht
-erprobt**, vor allem nicht, wie schnell der neue Stand kommt.
+Vergleich läuft auch ohne offenes Fenster (`live.py`). Bei Peters
+erster Fahrt (2026-12-28) war der neue Stand zwei Sekunden nach dem Verlassen
+da, und alle 13 Stapel aus dem Belohnungsfenster stimmten.
 
 **Das Logbuch** gilt über Ligen hinweg, für Ruthless ein eigenes. "New
 chapter" leert die Karte, nicht die Datei (Regel: verworfen wird nur von Hand);
@@ -1289,8 +1290,9 @@ Restzeit bleibt leer; falsch war nichts.
 
 **Nicht raten.** Fehlt Zustand, Hafen oder eine Ware, wird das Schiff nicht
 eingetragen, nur gemeldet und das Bild aufgehoben (Vorsilbe `ship`). Fehlt nur
-Restzeit oder Menge, zählt die Fahrt ohne sie. Wie die Karte eines
-zurückgekehrten, noch vollen Schiffs aussieht, zeigte noch kein Bild.
+Restzeit oder Menge, zählt die Fahrt ohne sie. Ein zurückgekehrtes, noch
+volles Schiff heißt "Returned", darüber liegt ein Pergament mit dem Hafen und
+dem Knopf "Rewards"; es ist nicht mehr auf See und wird übergangen.
 
 **Dieselbe Fahrt** (`shipping.note_ships`) ist es bei gleicher Liga, gleichem
 Hafen, gleichen Waren und gleichem Schiff, solange die gemerkte Rückkehr nicht
@@ -1304,3 +1306,7 @@ Schiff da: einmal Gong, Statusleiste und, wenn das Spiel vorn ist, 10 s ein
 Schild, das ein Klick nicht verschwinden lässt. Ist es länger als 10 min da,
 etwa beim Programmstart, nur die Statusleiste. "Gemeldet" steht im Logbuch,
 nach einem Neustart kommt es also nicht noch einmal.
+
+**Erste Rückkehr (2026-12-28, 01:33).** Die Zeit stimmte auf wenige Sekunden,
+der Gong kam. Das Schild fehlte: `game_screen` ohne Argument aufgerufen, und der
+Test stellte es mit derselben falschen Form nach. Jetzt läuft dort das echte.

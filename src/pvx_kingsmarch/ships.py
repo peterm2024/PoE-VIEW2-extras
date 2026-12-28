@@ -29,15 +29,15 @@ SHIPS = 3
 # Bei 1440 Bildzeilen, gemessen an der ersten Karte; die nächste 333 tiefer.
 _KARTEN = (90, 57, 535, 975)
 _ABSTAND = 333
-_ZUSTAND_AB, _ZUSTAND = 525, 73         # x hinter "Ship Status:", Mitte der Zeile
+_ZUSTAND_AB, _ZUSTAND = 505, 73         # x hinter "Ship Status:" (rechtsbündig), Mitte der Zeile
 _HAFEN = (105, 262, 342)                # x von, bis, Mitte der Zeile
-_ZEIT = (290, 331, 74, 24)
+_ZEIT = (290, 331, 80, 24)                  # der Rahmen beginnt bei 374
 _LADUNG = ((379, 412, 74), (490, 524, 74))      # je Spalte: x des Symbols, der Zahl, deren Breite
 _LADUNG_Y = (134, 314)
 _SYMBOL_UEBER = 12                      # Oberkante des Symbols über der der Ziffern
 _FENSTER = (90, 57, 575, 975)
 _HINWEIS = (1236, 244, 470, 112)
-AT_SEA, DOCKED = "At Sea", "Docked"
+AT_SEA, DOCKED, RETURNED = "At Sea", "Docked", "Returned"       # zuletzt: zurück und noch voll
 # Farbfelder eines Symbols: 7 × 7 zu je 4 Pixeln. Die richtige Ware wich auf den
 # Schiffen um höchstens 3,5 ab, die nächste um mindestens 5,6.
 _N, _K, _RAND = 7, 4, 3
@@ -162,14 +162,14 @@ def read_ships(bild: QImage, erkennen: api.Recognizer | None = None,
         # Das Ende geht oft verloren: "Docke", "Doc", "At Se", "At".
         anfang = [w.text.casefold()[:2] for w in woerter
                   if w.x >= _ZUSTAND_AB and abs(w.y - _ZUSTAND - k * _ABSTAND) <= 14]
-        return next((z for z in (AT_SEA, DOCKED) if z.casefold()[:2] in anfang), "")
+        return next((z for z in (AT_SEA, DOCKED, RETURNED) if z.casefold()[:2] in anfang), "")
     zustand = [zustand_von(k) for k in range(SHIPS)]
     if not any(zustand):
         return None
     g, farben = r._Grau(bild), Colours(bild)
     schiffe, unklar = [], []
     for k in range(SHIPS):
-        if zustand[k] == DOCKED:
+        if zustand[k] in (DOCKED, RETURNED):
             continue
         dy = k * _ABSTAND
         hafen = wort(_HAFEN[0], _HAFEN[1], _HAFEN[2] + dy, PORTS)
