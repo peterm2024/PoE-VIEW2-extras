@@ -22,7 +22,7 @@ _window = None
 
 def _visit_changed() -> None:
     if _alive():
-        _window.shipping.visit_changed()
+        _window.visit_changed()
 
 
 def _ship_back() -> None:

@@ -1193,7 +1193,8 @@ Eintrag merkt sich, wann Kingsmarch verlassen wurde. Zu einer Fahrt passt er
 erst ab ihrer Rückkehr (`may_be_from`, 3 Minuten Spielraum), ohne gelesene
 Restzeit ab der Abfahrt. Sonst stünde die Beute der Karten nicht nur zu früh
 da, sie ginge später auch mit an das Schiff. Ist schon eines zurück, lässt sich
-beides nicht unterscheiden: Dafür gibt es "Not from a ship".
+beides nicht unterscheiden: Dafür gibt es "Not from a ship". Der Eintrag bleibt
+dann für den Reiter "Maps" stehen (§4.101).
 
 **Das Logbuch** gilt über Ligen hinweg, für Ruthless ein eigenes. "New
 chapter" leert die Karte, nicht die Datei (Regel: verworfen wird nur von Hand);
@@ -1362,3 +1363,29 @@ mit dem Ziffernleser, und zählt die belegten Fächer dahinter. Für die wartend
 gilt die Dauer, die dieselbe Mannschaft zuletzt im Tooltip hatte; ohne sie meldet
 sich die Uhr nach der ersten. **Gesehen ist bisher nur EINE laufende Karte in
 2560×1440**; in anderen Auflösungen bleibt die Restzeit leer (der Tooltip geht).
+
+## 4.101 Was die Karten bringen (`map_loot.py`, `maps_panel.py`)
+
+Peter, 2026-12-28: "Kartenbeute bitte mitschreiben". Was eine Karte kostet, sagt
+§4.100; ob sie sich lohnt, erst der Ertrag. Der Reiter "Maps" stellt beides je
+Stufe und Mannschaft nebeneinander, am Ende steht Chaos je 1.000 Gold.
+
+**Woher.** Derselbe Vergleich wie bei den Schiffen (§4.94), derselbe Eintrag je
+Besuch. Beide Reiter bieten ihn an, wenn er passt; wer ihn bestätigt, nimmt ihn
+dem anderen weg. Für Karten passt er, wenn seit dem Ablesen einer Karte
+(§4.100) deren Dauer vergangen ist und das nicht länger als drei Tage her ist.
+Ohne abgelesene Karte wird nichts angeboten, es fehlten die Kosten. Was man
+wegklickt, bleibt für das Schiff übrig. Ein 📦 am Reiter sagt, dass etwas wartet.
+
+**Vorausgefüllt** sind die zuletzt abgelesene passende Mannschaft und die Zahl
+der Karten: von der Uhr, wenn sie seit der letzten Eintragung abgelaufen ist,
+sonst eine. Konnte seit der letzten Eintragung keine fertig werden, ist es der
+zweite Gang derselben Karten: "more of the last ones", ohne neuen Lohn.
+**Das Programm sieht nicht, wie viele Karten wirklich drin waren**, deshalb steht
+die Zahl zum Ändern da.
+
+**Der Wert** kommt von poe.ninja im Moment des Abholens und ist eine Untergrenze:
+Was keinen Preis hat, zählt nicht mit, und kennt die Liga gar keine Preise,
+steht dort ein Strich statt null. Der Lohn wird mit eingetragen, spätere
+Ablesungen derselben Mannschaft ändern Altes nicht. Angehängt wird an die Liste in
+`kingsmarch-maps-<Konto>.json`, ohne das Vorhandene zu deuten.

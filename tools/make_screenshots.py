@@ -39,7 +39,8 @@ from pvx_delve import trips  # noqa: E402
 from pvx_delve import window as delve_window  # noqa: E402
 from pvx_delve.depth import monster_level  # noqa: E402
 from pvx_delve.mine import STEP, MapStore, MineMap  # noqa: E402
-from pvx_kingsmarch import crew, ports, recruit_panel, shipping, shipping_log, stock  # noqa: E402
+from pvx_kingsmarch import (crew, map_loot, maps, ports, recruit_panel, shipping, shipping_log,  # noqa: E402
+                            stock, visit)
 from pvx_kingsmarch.recruits import Recruit, Skill  # noqa: E402
 from pvx_kingsmarch.window import DustWindow  # noqa: E402
 from pvx_lab.board import LabBoard  # noqa: E402
@@ -173,6 +174,13 @@ _FAHRTEN = ((0, ("Corn",), ("Flasks",)), (0, ("Corn",), ("Flasks",)), (1, ("Bism
             (4, ("Orgourd",), ("Shields",)), (2, ("Wheat",), ()), (4, ("Verisium",), ()))
 
 
+_KARTEN = ((1, (120, 135), 60, 100, 1700, 4), (1, (120, 135, 240), 90, 100, 1450, 1),
+           (3, (120, 135, 240), 40, 100, 1900, 6), (3, (120, 135, 240, 260), 65, 100, 1700, 2))
+_KARTENBEUTE = ((1, (120, 135), 3, 120, 11.0, {"Chaos Orb": 4, "Orb of Alchemy": 9, "Jeweller's Orb": 12}),
+                (1, (120, 135, 240), 8, 199, 41.0, {"Chaos Orb": 14, "Vaal Orb": 3, "Orb of Fusing": 10}),
+                (3, (120, 135, 240, 260), 5, 357, 47.0, {"Chaos Orb": 17, "Orb of Scouring": 7}))
+
+
 def _kingsmarch() -> None:
     orte = [ItemPlace(Item.model_validate({
         "name": n, "typeLine": b, "baseType": b, "ilvl": lvl, "frameType": 3, "identified": True,
@@ -201,6 +209,19 @@ def _kingsmarch() -> None:
     fenster.shipping.refresh()
     fenster.tabs.setCurrentIndex(3)
     _bild(fenster, "kingsmarch-shipping.png", 1280, 750)
+    # Erfunden: Mannschaften, Beute und Preise.
+    heute = datetime.now()
+    for stufe, loehne, von, bis, dauer, risiko in _KARTEN:
+        maps.add_try("", LIGA, maps.Try(stufe, loehne, von, bis, dauer, risiko, heute - timedelta(hours=2)))
+    for stufe, loehne, zahl, gold, chaos, dinge in _KARTENBEUTE:
+        map_loot.add("", LIGA, map_loot.Loot(heute - timedelta(days=1), stufe, loehne, zahl, gold * zahl,
+                                             {"Currency": dinge}, chaos))
+    fenster.maps.visit.results.append(visit.Trip(
+        LIGA, {"Currency": {"Chaos Orb": 2, "Orb of Alteration": 9}, "Rings": {"Gold Ring": 1}},
+        heute.replace(hour=20, minute=15), {"Chaos Orb": 1.0}, ship=False))
+    fenster.maps.refresh()
+    fenster.tabs.setCurrentIndex(4)
+    _bild(fenster, "kingsmarch-maps.png", 1280, 420)
     fenster.close()
 
 

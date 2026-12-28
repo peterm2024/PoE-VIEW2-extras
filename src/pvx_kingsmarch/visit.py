@@ -90,10 +90,24 @@ def arrived(vorher: Iterable[Item], nachher: Iterable[Item],
     return {art: dict(n) for art, n in fund.items()}
 
 
+def prices(fund: dict[str, dict[str, int]], nachher: Iterable[Item],
+           preis: Callable[[Item], float | None]) -> dict[str, float]:
+    """Was das Angekommene je Stück wert ist; ohne Preis fehlt es (nie 0)."""
+    gefunden = {}
+    for item in nachher:
+        art, name = classify(item)
+        if name in fund.get(art, {}) and (wert := preis(item)):
+            gefunden[name] = wert
+    return gefunden
+
+
 class Trip(NamedTuple):
     league: str
     found: dict[str, dict[str, int]]
     left: datetime                      # Kingsmarch verlassen: Später geholt ist nichts davon
+    prices: dict[str, float] = {}       # Name → Chaos je Stück, soweit bekannt
+    ship: bool = True                   # ``False``: nicht vom Schiff, sagt der Spieler
+    maps: bool = True                   # ``False``: nicht aus dem Map-Device
 
 
 class Visit:
@@ -141,7 +155,8 @@ class Visit:
         self.here, self._seit_wann = True, jetzt
 
     def items(self, character: str, league: str, items: list[Item],
-              truhe: Iterable[str] = (), jetzt: float = 0.0) -> bool:
+              truhe: Iterable[str] = (), jetzt: float = 0.0,
+              preis: Callable[[Item], float | None] = lambda item: None) -> bool:
         """Ein frischer Stand. ``True``, wenn ein Besuch damit ausgewertet ist."""
         if self.waiting:
             if character != self._character:
@@ -150,7 +165,8 @@ class Visit:
             fund = arrived(self._vorher or [], nachher.values(), truhe)
             if not fund:
                 return False                # GGG war noch nicht so weit
-            self.results.append(Trip(league, fund, self._gegangen))
+            self.results.append(Trip(league, fund, self._gegangen,
+                                     prices(fund, nachher.values(), preis)))
             self.waiting = False
             self._vorher, self._letzter, self._seit = items, items, []
             self._vorlaeufig = False
@@ -166,11 +182,11 @@ class Visit:
             self._letzter = items
         return False
 
-    def next(self, league: str, passt: Callable[[datetime], bool]) -> Trip | None:
-        """Der älteste noch nicht vergebene Besuch dieser Liga, dessen Ende passt."""
-        return next((t for t in self.results if t.league == league and passt(t.left)), None)
+    def next(self, league: str, passt: Callable[[Trip], bool]) -> Trip | None:
+        """Der älteste noch nicht vergebene Besuch dieser Liga, der passt."""
+        return next((t for t in self.results if t.league == league and passt(t)), None)
 
-    def take(self, league: str, passt: Callable[[datetime], bool]) -> Trip | None:
+    def take(self, league: str, passt: Callable[[Trip], bool]) -> Trip | None:
         gang = self.next(league, passt)
         if gang is not None:
             self.results.remove(gang)

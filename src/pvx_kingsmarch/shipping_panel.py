@@ -9,11 +9,11 @@ Fahrt: abgeschickt, abgeholt, stimmt.
 from __future__ import annotations
 
 import html
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta
 from functools import partial
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout,
                                QHeaderView, QLabel, QMenu, QMessageBox, QPushButton, QTableWidget,
@@ -24,6 +24,7 @@ from pvx_kingsmarch import clock, look, maps, ports, shipping, shipping_log, sto
 from pvx_kingsmarch.shipping import (AT_SEA, BACK, CANCELLED, CONFIRMED, CROPS, GOODS, LOST,
                                      MIN_VALUE, PORTS, ROWS, SUSPECTED, Order, Row, Voyage)
 from pvx_kingsmarch.visit import AREA, KINDS, Trip, Visit
+from pvx_kingsmarch.widgets import button, card, chip, clear
 
 SYMBOLS = {"Wheat": "🌾", "Corn": "🌽", "Pumpkin": "🎃", "Orgourd": "🏺", "Blue Zanthimum": "🌼",
            "Crimson Iron": "🟥", "Orichalcum": "🟫", "Petrified Amber": "🟧", "Bismuth": "🟪",
@@ -46,33 +47,9 @@ def _menge(zeile: Row, zahl: int) -> str:
     return f"{zahl:,} {zeile.good} {zeile.form}".rstrip()
 
 
-def _leeren(aufbau) -> None:
-    while aufbau.count():
-        eintrag = aufbau.takeAt(0)
-        if eintrag.widget() is not None:
-            eintrag.widget().hide()             # sofort weg, gelöscht wird später
-            eintrag.widget().deleteLater()
-
-
-def _karte() -> tuple[QFrame, QVBoxLayout]:
-    rahmen = QFrame()
-    rahmen.setObjectName("card")
-    rahmen.setStyleSheet("#card { background: palette(base); border: 1px solid palette(mid);"
-                         " border-radius: 6px; }")
-    innen = QVBoxLayout(rahmen)
-    innen.setContentsMargins(12, 8, 12, 10)
-    return rahmen, innen
-
-
-def _knopf(text: str, tun: Callable[[], None], tipp: str = "") -> QPushButton:
-    knopf = QPushButton(text)
-    knopf.setAutoDefault(False)
-    knopf.setToolTip(tipp)
-    knopf.clicked.connect(lambda _c=False: tun())
-    return knopf
-
-
 class ShippingPanel(QWidget):
+    listed = Signal()               # neu gezeigt: Vielleicht ist Beute jetzt vergeben oder frei
+
     def __init__(self, league: Callable[[], str], account: Callable[[], str] = lambda: "",
                  visit: Visit | None = None, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -93,7 +70,7 @@ class ShippingPanel(QWidget):
         self.cards = QHBoxLayout()
         self.rule = QLabel()
         self.rule.setWordWrap(True)
-        neu = _knopf("🎲 Other orders", self._andere, "For when you have none of these goods")
+        neu = button("🎲 Other orders", self._andere, "For when you have none of these goods")
         self.other_button = QToolButton()
         self.other_button.setText("✍ I sent something else")
         self.other_button.setCheckable(True)
@@ -111,8 +88,8 @@ class ShippingPanel(QWidget):
         self._uhr.start(TICK_MS)
         self.arrival = QLabel()
         self.arrival.setWordWrap(True)
-        self.not_a_ship = _knopf("Not from a ship", self._kein_schiff,
-                                 "Rewards from a map device, for example.\n"
+        self.not_a_ship = button("Not from a ship", self._kein_schiff,
+                                 "Rewards from a map device, for example: the Maps tab still offers those.\n"
                                  "Only this note goes away, nothing in your logbook changes.")
         self.remind = QCheckBox("🔔 Tell me when a ship is back or the maps are done")
         self.remind.setToolTip("A sound, and a note on top of the game if you are playing. Works with this "
@@ -131,7 +108,7 @@ class ShippingPanel(QWidget):
         suche.addWidget(QLabel("I need:"))
         suche.addWidget(self.want)
         suche.addWidget(self.answer, 1)
-        self.chapter_button = _knopf(
+        self.chapter_button = button(
             "📖 New chapter…", self._neues_kapitel,
             "Start with an empty map, for example after a patch changed what the ports give.\n"
             "The old chapter stays in the file.")
@@ -244,17 +221,22 @@ class ShippingPanel(QWidget):
         """Solange ein Schiff offen ist, gehört ihm jeder weitere Gang."""
         fahrt = next((f for f in self._auf_see() if f.sent == self._holt), None)
         while fahrt is not None and not self._leer and (
-                gang := self.visit.take(self._league(), partial(shipping.may_be_from, fahrt))):
+                gang := self.visit.take(self._league(), partial(self._passt, (fahrt,)))):
             self._gaenge.append(gang)
 
     def _angekommen(self) -> Trip | None:
         """Was von irgendeinem Schiff auf See stammen könnte."""
         return None if self._holt is not None else self.visit.next(
-            self._league(), lambda wann: any(shipping.may_be_from(f, wann) for f in self._auf_see()))
+            self._league(), partial(self._passt, self._auf_see()))
+
+    @staticmethod
+    def _passt(fahrten: Iterable[Voyage], gang: Trip) -> bool:
+        return gang.ship and any(shipping.may_be_from(f, gang.left) for f in fahrten)
 
     def _kein_schiff(self) -> None:
+        """Der Reiter "Maps" darf es weiter anbieten."""
         if (gang := self._angekommen()) is not None:
-            self.visit.results.remove(gang)
+            self.visit.results[self.visit.results.index(gang)] = gang._replace(ship=False)
         self._seeliste()
 
     def _fund(self) -> dict[str, dict[str, int]]:
@@ -327,9 +309,9 @@ class ShippingPanel(QWidget):
         return text + f"back at {self._uhrzeit(f.due)}, in {minuten // 60}:{minuten % 60:02} h"
 
     def _auftraege(self) -> None:
-        _leeren(self.cards)
+        clear(self.cards)
         for auftrag in self.orders:
-            rahmen, innen = _karte()
+            rahmen, innen = card()
             titel = QLabel(f"⚓ Take this to <b>{auftrag.port}</b>")
             ware = QLabel(goods(auftrag.cargo) + (", half and half" if len(auftrag.cargo) > 1
                                                   and not auftrag.load else ""))
@@ -352,7 +334,7 @@ class ShippingPanel(QWidget):
                 label.setWordWrap(True)
                 innen.addWidget(label)
             innen.addStretch(1)
-            innen.addWidget(_knopf("⛵ Sent", lambda a=auftrag: self.send(a.port, a.cargo),
+            innen.addWidget(button("⛵ Sent", lambda a=auftrag: self.send(a.port, a.cargo),
                                    "Click once the ship has left with exactly this cargo. Not needed if you press\n"
                                    "the key from the Recruits tab in the harbour once it is at sea."))
             self.cards.addWidget(rahmen, 1)
@@ -369,7 +351,7 @@ class ShippingPanel(QWidget):
 
     def _andere_ladung(self) -> QFrame:
         """Auch gewöhnliche Lieferungen erzählen etwas."""
-        rahmen, innen = _karte()
+        rahmen, innen = card()
         gitter = QGridLayout()
         self.other_port = QComboBox()
         self.other_port.addItems(PORTS)
@@ -382,7 +364,7 @@ class ShippingPanel(QWidget):
                 any(k.isChecked() for k in self.other_goods.values())))
             self.other_goods[ware] = knopf
             gitter.addWidget(knopf, i // len(CROPS), i % len(CROPS))
-        self.other_send = _knopf("⛵ Sent", self._andere_abgeschickt)
+        self.other_send = button("⛵ Sent", self._andere_abgeschickt)
         self.other_send.setEnabled(False)
         unten = QHBoxLayout()
         unten.addWidget(QLabel("To"))
@@ -395,7 +377,7 @@ class ShippingPanel(QWidget):
         return rahmen
 
     def _seeliste(self) -> None:
-        _leeren(self.sea)
+        clear(self.sea)
         self.sea_labels = []
         unterwegs = self._auf_see()
         neu = self._angekommen()
@@ -406,7 +388,7 @@ class ShippingPanel(QWidget):
         self.arrival.setVisible(neu is not None)
         self.not_a_ship.setVisible(neu is not None)
         for f in unterwegs:
-            rahmen, innen = _karte()
+            rahmen, innen = card()
             oben = QHBoxLayout()
             fahrt = QLabel(self._fahrt(f))
             self.sea_labels.append((fahrt, f))
@@ -415,16 +397,17 @@ class ShippingPanel(QWidget):
                 innen.addLayout(oben)
                 self._auswertung(innen, f)
             else:
-                oben.addWidget(_knopf("📦 Rewards taken", lambda s=f.sent: self.collect(s),
+                oben.addWidget(button("📦 Rewards taken", lambda s=f.sent: self.collect(s),
                                       "PoE-VIEW2 compares your inventory before and after your visit "
                                       "to Kingsmarch.\nToo much for one trip? Go as often as you like, "
                                       "every trip is added.\nOne ship at a time, or the rewards mix."))
-                oben.addWidget(_knopf("☠ Lost", lambda v=f: self._fertig(v, LOST),
+                oben.addWidget(button("☠ Lost", lambda v=f: self._fertig(v, LOST),
                                       "Pirates, taxes, a mysterious light: nothing came back"))
-                oben.addWidget(_knopf("↩ Never left", lambda v=f: self._fertig(v, CANCELLED),
+                oben.addWidget(button("↩ Never left", lambda v=f: self._fertig(v, CANCELLED),
                                       "Clicked by mistake"))
                 innen.addLayout(oben)
             self.sea.addWidget(rahmen)
+        self.listed.emit()
 
     def _auswertung(self, innen: QVBoxLayout, f: Voyage) -> None:
         """Unter der Fahrt: was ankam, zum Bestätigen."""
@@ -435,15 +418,8 @@ class ShippingPanel(QWidget):
         self.chips: dict[str, QPushButton] = {}
         fund = self._fund()
         for art, namen in fund.items():
-            knopf = QPushButton(f"{art} ×{sum(namen.values()):,}" if any(namen) else art)
-            knopf.setCheckable(True)
-            knopf.setChecked(art not in self._weg)
-            knopf.setAutoDefault(False)
-            knopf.toggled.connect(lambda an, a=art: (self._weg.discard if an else self._weg.add)(a))
-            knopf.setToolTip("Click if this did not come from the ship\n"
-                             + "\n".join(f"{z:,} × {n}" for n, z in namen.items() if n))
-            self.chips[art] = knopf
-            zeile.addWidget(knopf)
+            self.chips[art] = chip(art, namen, self._weg, "the ship")
+            zeile.addWidget(self.chips[art])
         mehr = QToolButton()
         mehr.setText("＋ Add")
         mehr.setToolTip("Something is missing? Pick what kind of thing it was.")
@@ -456,12 +432,12 @@ class ShippingPanel(QWidget):
         zeile.addWidget(mehr)
         zeile.addStretch(1)
         if len(self._gaenge) > 1:
-            zeile.addWidget(_knopf("↩ Last trip was another ship", self._gang_zurueck,
+            zeile.addWidget(button("↩ Last trip was another ship", self._gang_zurueck,
                                    "Takes the last trip out again and keeps it for the next ship"))
-        self.save_button = _knopf("✅ That is what the ship brought", lambda: self._bestaetigt(f))
+        self.save_button = button("✅ That is what the ship brought", lambda: self._bestaetigt(f))
         self.save_button.setEnabled(bool(fund))
         zeile.addWidget(self.save_button)
-        zeile.addWidget(_knopf("Not yet", self._doch_nicht))
+        zeile.addWidget(button("Not yet", self._doch_nicht))
         innen.addLayout(zeile)
 
     def _naechster_schritt(self, f: Voyage) -> str:

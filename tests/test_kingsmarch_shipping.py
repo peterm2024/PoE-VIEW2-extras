@@ -336,7 +336,8 @@ def test_a_late_arrival_state_moves_the_baseline_and_a_later_one_counts() -> Non
 def test_the_listener_asks_once_more_when_it_was_too_soon(monkeypatch) -> None:
     antworten, spaeter = [], []
     monkeypatch.setattr(live.QTimer, "singleShot", lambda ms, tun: spaeter.append(tun))
-    kontext = SimpleNamespace(request_items=lambda: antworten.append(1) or False, league_items=lambda liga: [])
+    kontext = SimpleNamespace(request_items=lambda: antworten.append(1) or False, league_items=lambda liga: [],
+                              price_index=lambda liga: None)
     ohr = live.KingsmarchListener(lambda: None)
     ohr.zone_changed(kontext, ZoneChange("Kingsmarch", v.AREA, ""))
     ohr.items_updated(kontext, ItemsUpdate("PeterM", LIGA, [], None))
@@ -354,7 +355,7 @@ def test_the_listener_asks_once_more_when_it_was_too_soon(monkeypatch) -> None:
 def test_the_listener_asks_for_items_and_knows_the_stash() -> None:
     gebeten, gemeldet = [], []
     kontext = SimpleNamespace(
-        request_items=lambda: gebeten.append(1) or True,
+        request_items=lambda: gebeten.append(1) or True, price_index=lambda liga: None,
         league_items=lambda liga: [ItemPlace(_item("Coral Ring", "alt", "Stash1"), "Dump", 1, ""),
                                    ItemPlace(_item("Leather Belt", "g"), "PeterM", None, None)])
     ohr = live.KingsmarchListener(lambda: gemeldet.append(1))
@@ -542,10 +543,12 @@ def test_what_was_carried_before_the_ship_left_is_not_its_reward(panel) -> None:
 def test_a_find_from_elsewhere_can_be_waved_off(panel) -> None:
     panel.send(HAFEN, (A,))
     guertel = _gang(LIGA, {"Belts": {"Leather Belt": 1}})
-    panel.visit.results = [_gang(LIGA, {"Rings": {"Gold Ring": 1}}), guertel]
+    ring = _gang(LIGA, {"Rings": {"Gold Ring": 1}})
+    panel.visit.results = [ring, guertel]
     panel.visit_changed()
     panel.not_a_ship.click()
-    assert panel.visit.results == [guertel] and "Belts" in panel.arrival.text()
+    # Für den Reiter "Maps" bleibt es stehen.
+    assert panel.visit.results == [ring._replace(ship=False), guertel] and "Belts" in panel.arrival.text()
     panel.not_a_ship.click()
     assert panel.arrival.isHidden() and panel.not_a_ship.isHidden() and panel.voyages[0].state == AT_SEA
 

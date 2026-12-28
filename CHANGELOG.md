@@ -187,6 +187,10 @@ Gegenüber v0.35.0 hat sich geändert:
   den Lohn für diese Karte, Erfolg und Todesrisiko und vergleicht mit anderen
   Mannschaften derselben Stufe, ein verlorener Arbeiter zählt 2.500 Gold. Läuft schon eine, meldet die Uhr, wann die Karten
   fertig sind.
+- **Kingsmarch: Was bringen die Karten?** (Peter: "Kartenbeute bitte
+  mitschreiben"). Der Reiter "Maps" schlägt neue Beute aus dem Map-Device selbst
+  vor, ein Klick trägt sie ein. Je Stufe und Mannschaft stehen dann Lohn und
+  Ertrag nebeneinander, bis hin zu Chaos je 1.000 Gold.
 - **Kingsmarch: eine Liga-Auswahl für alle Reiter**, dazu Kacheln,
   Farben und Symbole: Grün ✅ anheuern oder arbeiten lassen, Gelb 💤 stehen
   lassen, Rot 🚪 entlassen, im Fenster wie auf den Schildern.

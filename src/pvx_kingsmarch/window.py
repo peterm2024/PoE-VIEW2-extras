@@ -27,6 +27,7 @@ from poe_view.extras.api import (PLACEHOLDER, RARITY_COLORS, Dust, FilterHeader,
                                  format_chaos_value, tone_color)
 from pvx_kingsmarch import crew, look, shipping_log
 from pvx_kingsmarch.crew_panel import CrewPanel
+from pvx_kingsmarch.maps_panel import MapsPanel
 from pvx_kingsmarch.recruit_panel import RecruitPanel
 from pvx_kingsmarch.shipping_panel import ShippingPanel
 from pvx_kingsmarch.visit import Visit
@@ -48,6 +49,7 @@ ROG_SLOTS = 120
 # Blau wie der Staub im Spiel, je (dunkles Windows?), mindestens 4,5 : 1.
 DUST_COLORS = {True: "#8fc1f0", False: "#1f5f99"}
 _TAB_KEY = "extras/kingsmarch/tab"
+_MAPS = look.with_symbol("Mapping", "Maps")
 # So oft wird nachgesehen, ob in einer anderen Liga gespielt wird oder die
 # Preise inzwischen da sind. Neu gelesen wird nur dann.
 FOLLOW_MS = 2000
@@ -289,13 +291,19 @@ class DustWindow(QDialog):
                                      order_note=lambda frei: self.shipping.order_note(frei),
                                      account=account, playing=league)
         self.crew = CrewPanel(self.shown_league, self.recruits.idle_spin.value, account)
+        visit = visit or Visit()
         self.shipping = ShippingPanel(self.shown_league, account, visit)
         self.shipping.start(area(), time.monotonic())
         self.tabs = QTabWidget()
+        self.maps = MapsPanel(self.shown_league, account, visit)
+        self.maps.waiting.connect(self._karten_warten)
+        self.maps.answered.connect(self.shipping.visit_changed)
+        self.shipping.listed.connect(self.maps.visit_changed)
         self.tabs.addTab(dust, "✨ Dust from uniques")
         self.tabs.addTab(self.recruits, "📜 Recruits")
         self.tabs.addTab(self.crew, "👷 Your workers")
         self.tabs.addTab(self.shipping, "⛵ Shipping")
+        self.tabs.addTab(self.maps, _MAPS)
         aufbau = QVBoxLayout(self)
         aufbau.addLayout(ligazeile)
         aufbau.addWidget(self.tabs)
@@ -307,6 +315,13 @@ class DustWindow(QDialog):
         self._timer.start(FOLLOW_MS)
         self.tabs.setCurrentIndex(int(api.settings().value(_TAB_KEY, 0) or 0))
         self.recruits.start()
+
+    def _karten_warten(self, da: bool) -> None:
+        self.tabs.setTabText(self.tabs.indexOf(self.maps), _MAPS + (" 📦" if da else ""))
+
+    def visit_changed(self) -> None:
+        """Neue Beute; der Reiter der Schiffe sagt es dem der Karten weiter."""
+        self.shipping.visit_changed()
 
     def shown_league(self) -> str:
         wahl = self.league_combo.currentData()
@@ -321,6 +336,7 @@ class DustWindow(QDialog):
         else:
             self.crew.refresh()
             self.shipping.refresh()
+            self.maps.refresh()
 
     def follow(self) -> None:
         """Mit Konto und gespielter Liga mitgehen, solange keine andere gewählt
@@ -341,6 +357,7 @@ class DustWindow(QDialog):
         self.recruits.refresh()
         self.crew.refresh()
         self.shipping.refresh()
+        self.maps.refresh()
 
     def _ligen_fuellen(self) -> None:
         jetzt = self._league()

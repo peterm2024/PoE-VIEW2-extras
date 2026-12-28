@@ -93,6 +93,13 @@ lost worker counted as 2,500 gold. If the game expects a range such as 31-94%, t
 middle counts. Use the same map to compare, as
 modifiers may matter. While a map is running, press the key without pointing at
 anything, and you are told when the maps are done.</p>
+<p>The tab <b>Maps</b> shows whether that is worth it. When maps are done, take
+their rewards into your inventory and leave Kingsmarch, as with a ship. They then
+show up in the tab, with the crew you read last and the number of maps filled in:
+check both, click away what came from elsewhere, and confirm. If you had to go
+twice, set the second trip to <i>more of the last ones</i>. The table puts wages
+and rewards of each tier and crew side by side. Prices are from poe.ninja; what
+has none is left out, so the rewards may be worth more.</p>
 <p>Every port wants certain goods and pays a bonus on them. Point at a port in the
 harbour and press the same key as for the workers: PoE-VIEW2 reads what it
 wants, writes below it what you have found out about these goods, and marks

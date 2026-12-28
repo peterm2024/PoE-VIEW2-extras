@@ -42,5 +42,7 @@ class KingsmarchListener(ExtraListener):
         # durchzugehen lohnt nur, wenn gleich verglichen wird.
         truhe = [o.item.id for o in context.league_items(update.league)
                  if o.stash_type is not None and o.item.id] if self.visit.waiting else []
-        if self.visit.items(update.character, update.league, update.items, truhe, time.monotonic()):
+        preise = context.price_index(update.league) if self.visit.waiting else None
+        if self.visit.items(update.character, update.league, update.items, truhe, time.monotonic(),
+                            preise.price_for if preise is not None else lambda item: None):
             self._changed()

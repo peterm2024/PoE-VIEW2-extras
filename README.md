@@ -219,6 +219,13 @@ and which crew did it best so far. A lost worker counts as 2,500 gold, so a
 cheap crew that gets itself killed does not win. While a map is running, press the key to
 be told when the maps are done.
 
+![What each crew costs per map and what the maps brought](docs/screenshots/kingsmarch-maps.png)
+
+The *Maps* tab keeps the score (the numbers in the picture are made up). Take the rewards into your inventory and leave
+Kingsmarch, as with a ship: they show up in the tab, one click adds them. For
+every tier and crew you then see what the maps cost and what they brought, up to
+chaos per 1,000 gold.
+
 Ports pay a bonus on goods they want. Point at a port in the harbour and press
 the key from the *Recruits* tab: PoE-VIEW2 reads what it wants, and the orders and the map
 mark it with ⭐ and the bonus. The words are read by the text recognition built

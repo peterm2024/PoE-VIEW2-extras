@@ -229,12 +229,12 @@ def read_maps(bild: QImage, erkennen: api.Recognizer | None = None) -> Found | N
 
 # --- Datei --------------------------------------------------------------------- #
 
-_DATEI = "kingsmarch-maps"
+FILE = "kingsmarch-maps"
 
 
-def _laden(konto: str, liga: str, teil: str, lesen, leer):
+def stored(konto: str, liga: str, teil: str, lesen, leer):
     try:
-        roh = league_file.load(_DATEI, konto, liga).get(teil)
+        roh = league_file.load(FILE, konto, liga).get(teil)
         return lesen(roh) if roh else leer
     except (KeyError, TypeError, ValueError, AttributeError):
         log.exception("Kingsmarch: Karten von %s nicht gelesen", liga)
@@ -242,7 +242,7 @@ def _laden(konto: str, liga: str, teil: str, lesen, leer):
 
 
 def load_team(konto: str, liga: str) -> Team | None:
-    return _laden(konto, liga, "team", lambda d: Team(
+    return stored(konto, liga, "team", lambda d: Team(
         tuple(int(w) for w in d["wages"]), datetime.fromisoformat(d["read"])), None)
 
 
@@ -251,11 +251,11 @@ def put_team(konto: str, liga: str, loehne: list[int | None], jetzt: datetime | 
     Lohn, gilt auch die vorige nicht mehr."""
     neu = None if None in loehne or not loehne else {
         "wages": sorted(loehne), "read": (jetzt or datetime.now()).isoformat(timespec="seconds")}
-    return league_file.put(_DATEI, konto, liga, {"team": neu})
+    return league_file.put(FILE, konto, liga, {"team": neu})
 
 
 def load_tries(konto: str, liga: str) -> tuple[Try, ...]:
-    return _laden(konto, liga, "tries", lambda liste: tuple(
+    return stored(konto, liga, "tries", lambda liste: tuple(
         Try(int(d["tier"]), tuple(int(w) for w in d["wages"]), int(d["completion"]),
             int(d.get("most", d["completion"])), int(d["seconds"]), int(d["risk"]),
             datetime.fromisoformat(d["read"])) for d in liste if d["risk"] is not None), ())
@@ -264,17 +264,17 @@ def load_tries(konto: str, liga: str) -> tuple[Try, ...]:
 def add_try(konto: str, liga: str, neu: Try) -> bool:
     """Je Stufe und Mannschaft zählt die letzte Ablesung."""
     alle = [t for t in load_tries(konto, liga) if (t.tier, t.wages) != (neu.tier, neu.wages)] + [neu]
-    return league_file.put(_DATEI, konto, liga, {"tries": [
+    return league_file.put(FILE, konto, liga, {"tries": [
         {**t._asdict(), "read": t.read.isoformat(timespec="seconds")} for t in alle]})
 
 
 def load_clock(konto: str, liga: str) -> Clock | None:
-    return _laden(konto, liga, "clock", lambda d: Clock(
+    return stored(konto, liga, "clock", lambda d: Clock(
         datetime.fromisoformat(d["due"]), int(d["maps"]), int(d["waiting"]), bool(d["told"])), None)
 
 
 def put_clock(konto: str, liga: str, uhr: Clock) -> bool:
-    return league_file.put(_DATEI, konto, liga, {"clock": {
+    return league_file.put(FILE, konto, liga, {"clock": {
         **uhr._asdict(), "due": uhr.due.isoformat(timespec="seconds")}})
 
 
@@ -300,7 +300,7 @@ def usable(gefunden: Found, team: Team | None) -> bool:
     return team is not None and gefunden.runners == len(team.wages)
 
 
-def _dauer(sekunden: int) -> str:
+def duration_text(sekunden: int) -> str:
     return f"{sekunden // 3600}:{sekunden % 3600 // 60:02} h"
 
 
@@ -308,7 +308,7 @@ def _risiko(risiko: int) -> str:
     return f"{risiko}% risk of losing a worker"
 
 
-def _erfolg(wert: Quote | Try) -> str:
+def completion_text(wert: Quote | Try) -> str:
     return f"{wert.completion}%" if wert.completion == wert.most else f"{wert.completion}–{wert.most}%"
 
 
@@ -323,7 +323,7 @@ def note(gefunden: Found, versuch: Try | None, versuche: tuple[Try, ...], uhr: C
         andere = [t for t in versuche if t.tier == versuch.tier and t.wages != versuch.wages]
         beste = min(andere, key=lambda t: t.per_full_map, default=None)
         zeilen += [f"<b>{versuch.gold:,.0f} gold</b> for this Tier {versuch.tier} map",
-                   f"{_erfolg(versuch)} in {_dauer(versuch.seconds)}, {_risiko(versuch.risk)}",
+                   f"{completion_text(versuch)} in {duration_text(versuch.seconds)}, {_risiko(versuch.risk)}",
                    f"{versuch.per_full_map:,.0f} per full map with the risk"]
         if beste is None:
             zeilen.append("Swap workers and press again to compare")
@@ -336,7 +336,7 @@ def note(gefunden: Found, versuch: Try | None, versuche: tuple[Try, ...], uhr: C
             ton = look.WARN
     elif q is not None:
         if None not in q:
-            zeilen.append(f"{_erfolg(q)} in {_dauer(q.seconds)}, {_risiko(q.risk)}")
+            zeilen.append(f"{completion_text(q)} in {duration_text(q.seconds)}, {_risiko(q.risk)}")
             zeilen.append("What does it cost? Press the key once<br>in the workers window of this device"
                           if gefunden.runners is not None else "How many workers? Could not be read")
         else:
