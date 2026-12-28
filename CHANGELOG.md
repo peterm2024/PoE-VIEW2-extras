@@ -185,7 +185,7 @@ Gegenüber v0.35.0 hat sich geändert:
 - **Kingsmarch: Was kostet eine Karte?** (Peter: "Ja bitte, bau das so"). Im
   Mapping-Fenster auf eine Karte zeigen und die Taste drücken: Das Schild nennt
   den Lohn für diese Karte, Erfolg und Todesrisiko und vergleicht mit anderen
-  Mannschaften derselben Stufe. Läuft schon eine, meldet die Uhr, wann die Karten
+  Mannschaften derselben Stufe, ein verlorener Arbeiter zählt 2.500 Gold. Läuft schon eine, meldet die Uhr, wann die Karten
   fertig sind.
 - **Kingsmarch: eine Liga-Auswahl für alle Reiter**, dazu Kacheln,
   Farben und Symbole: Grün ✅ anheuern oder arbeiten lassen, Gelb 💤 stehen

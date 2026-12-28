@@ -54,16 +54,16 @@ def _mapping(tooltip=TOOLTIP, belegt: int = 1, zeit: str = "", laeufer: str = "4
     return bild, erkennen
 
 
-def _try(*loehne: int, sekunden: int = 1352, erfolg: int = 100, risiko: int | None = 1, stufe: int = 1,
-         read: datetime = T0) -> Try:
-    return Try(stufe, loehne, erfolg, sekunden, risiko, read)
+def _try(*loehne: int, sekunden: int = 1352, erfolg: int = 100, bis: int | None = None, risiko: int = 0,
+         stufe: int = 1, read: datetime = T0) -> Try:
+    return Try(stufe, loehne, erfolg, bis or erfolg, sekunden, risiko, read)
 
 
 # --- Lesen -------------------------------------------------------------------- #
 
 def test_the_tooltip_of_a_map_is_read() -> None:
     fund = read_maps(*_mapping())
-    assert (fund.runners, fund.quote, fund.left, fund.waiting) == (4, Quote(1, 100, 1352, 1), None, 0)
+    assert (fund.runners, fund.quote, fund.left, fund.waiting) == (4, Quote(1, 100, 100, 1352, 1), None, 0)
     assert fund.note == QRect(605, 688, 470, 112)
 
 
@@ -72,10 +72,42 @@ def test_what_two_readings_do_not_agree_on_is_left_open() -> None:
 
     def wackelig(b: QImage) -> list[Word]:
         return [w._replace(text="70%") if w.text == "100%" and b.width() == 740 else w for w in erkennen(b)]
-    assert read_maps(bild, wackelig).quote == Quote(1, None, 1352, 1)
+    assert read_maps(bild, wackelig).quote == Quote(1, None, None, 1352, 1)
     ohne_zahl = (*TOOLTIP[:2], "chance for an Atlas Runner")        # nicht lesbar ist nicht "kein Risiko"
     assert read_maps(*_mapping(ohne_zahl)).quote.risk is None
     assert read_maps(*_mapping(TOOLTIP[:2])).quote.risk == 0
+
+
+def test_the_completion_is_often_a_range() -> None:
+    """Peters Reihe vom 2026-12-28: "13-40%" mit einem Läufer bis "100%" mit sechs."""
+    def quote(erfolg: str) -> Quote:
+        return read_maps(*_mapping((f"Expected Map Completion: {erfolg}", *TOOLTIP[1:]))).quote
+    assert quote("13-40%")[:3] == (1, 13, 40) and quote("94–100%")[1:3] == (94, 100)
+    for verlesen in ("1340%", "40-13%", "13-140%", "13 40%"):
+        assert quote(verlesen)[1:3] == (None, None)
+
+
+def test_the_number_of_runners_comes_from_its_digits(monkeypatch) -> None:
+    """Windows liest "1/6" als "116" oder gar nicht."""
+    def laeufer(ziffern: str, wort: str = "", hoehe: int = 1440) -> int | None:
+        bild, erkennen = _mapping((), laeufer=wort)
+        maler = QPainter(bild)
+        for i, ziffer in enumerate(ziffern):
+            maler.save()
+            maler.translate(772 + 28 * i, 301)          # doppelt so groß wie die auf der Karte
+            maler.scale(2, 2)
+            _schreibe(maler, int(ziffer), 0, 0, _grau(250))
+            maler.restore()
+        maler.end()
+        if hoehe != 1440:
+            bild = bild.scaledToHeight(hoehe)
+        return read_maps(bild, erkennen).runners
+    assert [laeufer(z) for z in ("116", "216", "616")] == [1, 2, 6]
+    assert laeufer("216", wort="4/6") == 2 and laeufer("", wort="4/6") == 4
+    assert laeufer("214") is laeufer("16") is laeufer("916") is None    # kein "x/6"
+    # Verschwommen, in 1080 Zeilen, wurde aus der 3 eine 5: Dann zählt nur Windows.
+    monkeypatch.setattr(maps, "_laeufer", lambda feld: 5)
+    assert [laeufer("", "3/6", h) for h in (1080, 1440, 2160)] == [3, 5, 5]
 
 
 def test_the_time_on_a_running_map_and_those_behind_it() -> None:
@@ -95,30 +127,43 @@ def test_the_gold_is_wage_times_duration() -> None:
     v = _try(254, 288, 117, 111)
     assert round(v.gold) == 289 and v.per_full_map == v.gold
     assert _try(100, sekunden=3600, erfolg=50).per_full_map == 200
+    assert _try(100, sekunden=3600, erfolg=20, bis=60).per_full_map == 250      # die Mitte zählt
+
+
+def test_a_cheap_crew_that_dies_is_not_the_best() -> None:
+    """Peters Reihe: zwei Leute 31–94 % und 11 % Risiko, drei 51–100 % und 1 %."""
+    fund = Found(2, Quote(2, 31, 94, 1661, 11), None, 0, QRect(), QRect())
+    zwei = _try(111, 117, sekunden=1661, erfolg=31, bis=94, risiko=11, stufe=2)
+    drei = _try(111, 117, 254, sekunden=1514, erfolg=51, bis=100, risiko=1, stufe=2)
+    assert zwei.gold / 0.625 < drei.gold / 0.755 and drei.per_full_map < zwei.per_full_map
+    text, ton = maps.note(fund, zwei, (zwei, drei), None)
+    assert "<b>105 gold</b>" in text and "31–94% in 0:27 h, 11% risk" in text and "608 per full map" in text
+    assert "Better: 3 workers for 482/h, 302" in text and ton == look.WARN
 
 
 def test_the_note_compares_crews_on_maps_of_the_same_tier() -> None:
-    fund = Found(4, Quote(1, 100, 1352, 1), None, 0, QRect(), QRect())
-    ich, billig = _try(254, 288, 117, 111), _try(117, 111, sekunden=3600, risiko=3)
+    fund = Found(4, Quote(1, 100, 100, 1352, 1), None, 0, QRect(), QRect())
+    ich, billig = _try(254, 288, 117, 111, risiko=1), _try(117, 111, sekunden=3600)
     text, ton = maps.note(fund, ich, (ich, _try(1, stufe=2)), None)
     assert "<b>289 gold</b> for this Tier 1 map" in text and "100% in 0:22 h, 1% risk" in text
-    assert "press again to compare" in text and ton == look.PLAIN
+    assert "press again to compare" in text and "314 per full map" in text and ton == look.PLAIN
     text, ton = maps.note(fund, ich, (ich, billig), None)
-    assert "Cheaper: 2 workers for 228/h, 228 gold, 3% risk" in text and ton == look.WARN
+    assert "Better: 2 workers for 228/h, 228" in text and ton == look.WARN
     text, ton = maps.note(fund, billig, (ich, billig), None)
-    assert "Cheapest crew so far" in text and ton == look.GOOD
+    assert "Best crew so far" in text and ton == look.GOOD
     # Halb geschafft ist nicht halb so teuer.
-    halb = _try(150, sekunden=3600, erfolg=50)
-    assert "150 gold (300 for 100%)" in maps.note(fund, halb, (ich, halb), None)[0]
+    halb = _try(200, sekunden=3600, erfolg=50)
+    assert "400 per full map" in maps.note(fund, halb, (ich, halb), None)[0]
     assert maps.note(fund, halb, (ich, halb), None)[1] == look.WARN
 
 
 def test_without_the_crew_the_note_says_how_to_get_the_gold() -> None:
-    fund = Found(4, Quote(1, 100, 1352, 1), None, 0, QRect(), QRect())
+    fund = Found(4, Quote(1, 100, 100, 1352, 1), None, 0, QRect(), QRect())
     assert "in the workers window of this device" in maps.note(fund, None, (), None)[0]
-    assert "could not be read" in maps.note(fund._replace(quote=Quote(1, None, 1352, 1)), None, (), None)[0]
+    assert "could not be read" in maps.note(fund._replace(quote=Quote(1, None, None, 1352, 1)), None, (), None)[0]
     team = Team((1, 2, 3, 4), T0)
-    assert maps.usable(fund, team) and maps.usable(fund._replace(runners=None), team)
+    assert maps.usable(fund, team) and not maps.usable(fund._replace(runners=None), team)
+    assert "How many workers?" in maps.note(fund._replace(runners=None), None, (), None)[0]
     assert not maps.usable(fund._replace(runners=3), team) and not maps.usable(fund, None)
 
 
@@ -138,11 +183,12 @@ def test_the_file_keeps_crew_tries_and_clock() -> None:
     assert maps.load_team(KONTO, LIGA) is None and maps.load_tries(KONTO, LIGA) == ()
     maps.put_team(KONTO, LIGA, [288, 111], T0)
     maps.add_try(KONTO, LIGA, _try(111, 288))
-    maps.add_try(KONTO, LIGA, _try(111, 288, sekunden=5, risiko=None))         # dieselbe noch einmal
-    maps.add_try(KONTO, LIGA, _try(111, 288, stufe=2))
+    maps.add_try(KONTO, LIGA, _try(111, 288, sekunden=5, bis=100))             # dieselbe noch einmal
+    maps.add_try(KONTO, LIGA, _try(111, 288, erfolg=31, bis=94, stufe=2))
     maps.put_clock(KONTO, LIGA, Clock(T0, 2, 1, True))
     assert maps.load_team(KONTO, LIGA) == Team((111, 288), T0)
-    assert maps.load_tries(KONTO, LIGA) == (_try(111, 288, sekunden=5, risiko=None), _try(111, 288, stufe=2))
+    assert maps.load_tries(KONTO, LIGA) == (_try(111, 288, sekunden=5),
+                                                _try(111, 288, erfolg=31, bis=94, stufe=2))
     assert maps.load_clock(KONTO, LIGA) == Clock(T0, 2, 1, True)
     maps.put_team(KONTO, LIGA, [288, None], T0)         # einer nicht zu lesen: die alte gilt nicht mehr
     assert maps.load_team(KONTO, LIGA) is None
@@ -163,7 +209,7 @@ def test_the_key_at_the_map_device_stores_the_try_and_the_clock(panel, welt, mon
     [schild] = panel.overlay.labels
     assert "289 gold" in schild.text() and "done at" in schild.text()
     assert "289 gold for this Tier 1 map" in panel.status.text() and "<b>" not in panel.status.text()
-    welt["karten"] = welt["karten"]._replace(runners=3, quote=Quote(1, None, 5, 1))
+    welt["karten"] = welt["karten"]._replace(runners=3, quote=Quote(1, None, None, 5, 1))
     panel.read_now()
     assert len(maps.load_tries("", LIGA)) == 1 and aufgehoben == ["map"]
     welt["karten"] = welt["karten"]._replace(quote=None, left=None)

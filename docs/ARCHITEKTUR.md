@@ -1335,14 +1335,26 @@ Ob weniger Leute billiger sind, soll der Vergleich zeigen.
 **Der Tooltip** nennt Erfolg, Dauer und Todesrisiko; der Lohn fehlt. Den kennt
 PoE-VIEW2 aus dem Workers-Fenster des Map-Devices, wenn die Taste dort gedrückt
 wurde. Zeigt das Mapping-Fenster eine andere Zahl Arbeiter ("4/6"), gilt er
-nicht. Zwei Devices mit gleich vielen Leuten lassen sich so nicht unterscheiden,
+nicht. Diese Zahl liest der Ziffernleser, Windows übersieht "1/6" und "2/6"
+(unter 1440 Zeilen nur Windows, sonst wurde aus einer 3 eine 5). Bleibt sie
+offen, rechnet das Schild kein Gold aus. Zwei Devices mit gleich vielen Leuten lassen sich so nicht unterscheiden,
 deshalb steht in der Statuszeile, von wann der Lohn ist. Gelesen wird zweimal,
 einmal nur der Tooltip; was nicht übereinstimmt, bleibt offen. Fehlt die Zeile
 mit dem Risiko ganz, gilt 0 %. Das ist eine Annahme, so ein Bild gab es nicht.
 
-**Verglichen** wird je Stufe das Gold für eine ganze Karte (Gold durch Erfolg),
-je Mannschaft zählt die letzte Ablesung (`kingsmarch-maps-<Konto>.json`). Das
-Risiko steht daneben und wird nicht eingerechnet. Was die Mods einer Karte
+**Der Erfolg ist oft eine Spanne.** Peters Reihe vom 2026-12-28, dieselbe Karte
+der Stufe 2 mit einem bis sechs Leuten: 13–40 % (30:39, 28 % Risiko), 31–94 %
+(27:41, 11 %), 51–100 % (25:14, 1 %), 72–100 % (23:12, 1 %), 94–100 % (21:27, 1 %),
+100 % (19:58, 1 %). Oben steht das Dreifache von unten, bis 100. Gerechnet wird mit
+der Mitte; ob das Spiel gleichmäßig würfelt, ist nicht gemessen.
+
+**Verglichen** wird je Stufe, was eine ganze Karte kostet: Lohn plus Risiko ×
+2.500 Gold (`WORKER`: ein Reroll zu 2.000 und ein billiger Neuer), geteilt durch
+den Erfolg. Ohne das Risiko gewänne die kleinste Mannschaft, die am ehesten
+jemanden verliert. Zwei zu 228/h kosten je ganze Karte 168 Gold Lohn, mit einem
+Dritten zu 254/h 268; mit Risiko sind es 608 gegen 302, und das bleibt so,
+solange ein Verlust mehr als rund 600 Gold kostet.
+Je Mannschaft zählt die letzte Ablesung (`kingsmarch-maps-<Konto>.json`). Was die Mods einer Karte
 ausmachen, ist nicht bekannt: Ein fairer Vergleich braucht dieselbe Karte.
 
 **Die Uhr** (§4.99) liest die Restzeit auf der laufenden Karte, weiße Ziffern

@@ -470,8 +470,8 @@ class RecruitPanel(QWidget):
         q, versuch, gespeichert = karten.quote, None, True
         team = maps.load_team(konto, liga)
         team = team if maps.usable(karten, team) else None
-        if q is not None and team is not None and None not in (q.tier, q.completion, q.seconds):
-            versuch = maps.Try(q.tier, team.wages, q.completion, q.seconds, q.risk, jetzt)
+        if q is not None and team is not None and None not in q:
+            versuch = maps.Try(q.tier, team.wages, q.completion, q.most, q.seconds, q.risk, jetzt)
             gespeichert &= maps.add_try(konto, liga, versuch)
         versuche = maps.load_tries(konto, liga)
         uhr = maps.clock(karten, versuche, team, jetzt)

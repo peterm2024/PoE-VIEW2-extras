@@ -34,13 +34,16 @@ _HINWEIS = (-167, 455, 470, 112)
 _FENSTER = (-420, -40, 1000, 860)
 _BELEGT = 25                            # mittlere Helligkeit; leere Fächer haben 7
 _SCHWELLEN, _EINIG = (180, 190, 200, 210, 220), 2
+_HELL_LAEUFER = (140, 170, 200)
+WORKER = 2_500                          # ein verlorener Arbeiter: einmal neu auslosen und anheuern
 KEEP = timedelta(hours=12)              # so lange gilt die zuletzt gezeigte Dauer für wartende Karten
 
 
 class Quote(NamedTuple):
     """Der Tooltip einer Karte; ``None`` = nicht zu lesen."""
     tier: int | None
-    completion: int | None
+    completion: int | None              # mindestens; das Spiel nennt oft eine Spanne, "31-94%"
+    most: int | None
     seconds: int | None
     risk: int | None
 
@@ -68,8 +71,9 @@ class Try(NamedTuple):
     tier: int
     wages: tuple[int, ...]
     completion: int
+    most: int
     seconds: int
-    risk: int | None
+    risk: int
     read: datetime
 
     @property
@@ -78,7 +82,10 @@ class Try(NamedTuple):
 
     @property
     def per_full_map(self) -> float:
-        return self.gold * 100 / self.completion if self.completion else float("inf")
+        """Lohn und Todesrisiko, auf eine ganze Karte gerechnet. Vom Erfolg
+        zählt die Mitte der Spanne."""
+        erfolg = (self.completion + self.most) / 200
+        return (self.gold + self.risk / 100 * WORKER) / erfolg if erfolg else float("inf")
 
 
 class Clock(NamedTuple):
@@ -96,7 +103,8 @@ def _tooltip(woerter: list[api.Word], anker: api.Word) -> str:
     return " ".join(w.text for w in sorted(drin, key=lambda w: (round((w.y - anker.y) / _ZEILE), w.x)))
 
 
-def _werte(text: str) -> tuple[int | None, int | None, int | None]:
+def _werte(text: str) -> tuple[int | None, int | None, int | None, int | None]:
+    """(mindestens, höchstens, Sekunden, Risiko)"""
     def prozent(muster: str) -> int | None:
         treffer = re.search(muster, text, re.IGNORECASE)
         return int(treffer.group(1)) if treffer and int(treffer.group(1)) <= 100 else None
@@ -104,29 +112,55 @@ def _werte(text: str) -> tuple[int | None, int | None, int | None]:
     risiko = prozent(r"\b(\d{1,3})% chance")
     if risiko is None and not re.search("chance|runner|killed", text, re.IGNORECASE):
         risiko = 0                      # dann fehlt die Zeile
-    return (prozent(r"Completion:? (\d{1,3})%"),
+    erfolg = re.search(r"Completion:? (?:(\d{1,3}) ?[-–—] ?)?(\d{1,3})%", text, re.IGNORECASE)
+    hoechstens = int(erfolg[2]) if erfolg else 101
+    mindestens = int(erfolg[1] or erfolg[2]) if erfolg else 101
+    if not mindestens <= hoechstens <= 100:
+        mindestens = hoechstens = None
+    return (mindestens, hoechstens,
             int(zeit[1]) * 3600 + int(zeit[2]) * 60 + int(zeit[3]) if zeit else None, risiko)
+
+
+def _laeufer(feld: QImage) -> int | None:
+    """"2/6" aus den Ziffern: Windows übersieht "1/6" und "2/6"."""
+    hell = _helligkeit(feld)
+    gelesen = set()
+    for schwelle in _HELL_LAEUFER:
+        flecken = [f for f in api.blobs([[int(p >= schwelle) for p in zeile] for zeile in hell])
+                   if 15 <= max(p[1] for p in f) - min(p[1] for p in f) + 1 <= 32]
+        text = [api.digit(_zeichen(f)) for f in sorted(flecken, key=lambda f: min(p[0] for p in f))]
+        # Der Schrägstrich ist keine Ziffer, manchmal sieht er aus wie eine 1.
+        gelesen.add(text[0] if len(text) == 3 and text[2] == "6" else None)
+    wert = gelesen.pop() if len(gelesen) == 1 else None
+    return int(wert) if wert is not None and wert in "0123456" else None
+
+
+def _helligkeit(feld: QImage) -> list[list[int]]:
+    return [[min((c := feld.pixelColor(i, j)).red(), c.green(), c.blue()) for i in range(feld.width())]
+            for j in range(feld.height())]
+
+
+def _zeichen(fleck) -> list[list[int]]:
+    xs, ys = [p[0] for p in fleck], [p[1] for p in fleck]
+    zeichen = [[0] * (max(xs) - min(xs) + 1) for _ in range(max(ys) - min(ys) + 1)]
+    for px, py in fleck:
+        zeichen[py - min(ys)][px - min(xs)] = 1
+    return zeichen
 
 
 def _restzeit(bild: QImage, x: int, y: int) -> timedelta | None:
     """Weiße Ziffern auf der laufenden Karte."""
     dx, dy, breite, hoehe = _ZEIT
     feld = bild.copy(x + dx, y + dy, breite, hoehe)
-    hell = [[min((c := feld.pixelColor(i, j)).red(), c.green(), c.blue()) for i in range(breite)]
-            for j in range(hoehe)]
+    hell = _helligkeit(feld)
     gelesen = []
     for schwelle in _SCHWELLEN:
         text = ""
         for fleck in sorted(api.blobs([[int(p >= schwelle) for p in zeile] for zeile in hell]),
                             key=lambda f: min(p[0] for p in f)):
-            xs, ys = [p[0] for p in fleck], [p[1] for p in fleck]
-            w, h = max(xs) - min(xs) + 1, max(ys) - min(ys) + 1
-            if not 10 <= h <= 15:       # Doppelpunkte, Glanzlichter, der Rahmen
-                continue
-            zeichen = [[0] * w for _ in range(h)]
-            for px, py in fleck:
-                zeichen[py - min(ys)][px - min(xs)] = 1
-            text += api.digit(zeichen) or "?"
+            zeichen = _zeichen(fleck)
+            if 10 <= len(zeichen) <= 15:            # sonst Doppelpunkte, Glanzlichter, der Rahmen
+                text += api.digit(zeichen) or "?"
         if re.fullmatch(r"\d\d[0-5]\d[0-5]\d", text):
             gelesen.append(text)
     if len(gelesen) < _EINIG or len(set(gelesen)) > 1:
@@ -164,8 +198,11 @@ def read_maps(bild: QImage, erkennen: api.Recognizer | None = None) -> Found | N
         return None
     x, y = round(titel.x), round(titel.y)
     dx, dy, breite, hoehe = _LAEUFER
-    laeufer = next((int(t[1]) for w in lesen(QRect(x + dx, y + dy, breite, hoehe))
-                    if (t := re.fullmatch(r"([0-6])[/1l|]6", w.text))), None)
+    ort = QRect(x + dx, y + dy, breite, hoehe)
+    # Hochgerechnet verschwimmen die Ziffern: Bei 1080 wurde aus der 3 eine 5.
+    laeufer = _laeufer(bild.copy(ort)) if faktor >= 1 else None
+    if laeufer is None:
+        laeufer = next((int(t[1]) for w in lesen(ort) if (t := re.fullmatch(r"([0-6])[/1l|]6", w.text))), None)
     angebot = None
     anker = min((w for w in woerter if w.text == "Expected"), key=lambda w: w.y, default=None)
     if anker is not None:
@@ -219,8 +256,9 @@ def put_team(konto: str, liga: str, loehne: list[int | None], jetzt: datetime | 
 
 def load_tries(konto: str, liga: str) -> tuple[Try, ...]:
     return _laden(konto, liga, "tries", lambda liste: tuple(
-        Try(int(d["tier"]), tuple(int(w) for w in d["wages"]), int(d["completion"]), int(d["seconds"]),
-            d["risk"], datetime.fromisoformat(d["read"])) for d in liste), ())
+        Try(int(d["tier"]), tuple(int(w) for w in d["wages"]), int(d["completion"]),
+            int(d.get("most", d["completion"])), int(d["seconds"]), int(d["risk"]),
+            datetime.fromisoformat(d["read"])) for d in liste if d["risk"] is not None), ())
 
 
 def add_try(konto: str, liga: str, neu: Try) -> bool:
@@ -257,21 +295,21 @@ def clock(gefunden: Found, versuche: tuple[Try, ...], team: Team | None, jetzt: 
 
 
 def usable(gefunden: Found, team: Team | None) -> bool:
-    """Ob die zuletzt gelesene Mannschaft die an diesem Map-Device sein kann."""
-    return team is not None and gefunden.runners in (None, len(team.wages))
+    """Ob die zuletzt gelesene Mannschaft die an diesem Map-Device sein kann.
+    Ohne die Zahl der Läufer weiß das niemand."""
+    return team is not None and gefunden.runners == len(team.wages)
 
 
 def _dauer(sekunden: int) -> str:
     return f"{sekunden // 3600}:{sekunden % 3600 // 60:02} h"
 
 
-def _risiko(risiko: int | None) -> str:
-    return "risk not readable" if risiko is None else f"{risiko}% risk of losing a worker"
+def _risiko(risiko: int) -> str:
+    return f"{risiko}% risk of losing a worker"
 
 
-def _gold(versuch: Try) -> str:
-    voll = f" ({versuch.per_full_map:,.0f} for 100%)" if 0 < versuch.completion < 100 else ""
-    return f"{versuch.gold:,.0f} gold{voll}"
+def _erfolg(wert: Quote | Try) -> str:
+    return f"{wert.completion}%" if wert.completion == wert.most else f"{wert.completion}–{wert.most}%"
 
 
 def note(gefunden: Found, versuch: Try | None, versuche: tuple[Try, ...], uhr: Clock | None) -> tuple[str, str]:
@@ -284,22 +322,23 @@ def note(gefunden: Found, versuch: Try | None, versuche: tuple[Try, ...], uhr: C
     if versuch is not None:
         andere = [t for t in versuche if t.tier == versuch.tier and t.wages != versuch.wages]
         beste = min(andere, key=lambda t: t.per_full_map, default=None)
-        zeilen += [f"<b>{_gold(versuch)}</b> for this Tier {versuch.tier} map",
-                   f"{versuch.completion}% in {_dauer(versuch.seconds)}, {_risiko(versuch.risk)}"]
+        zeilen += [f"<b>{versuch.gold:,.0f} gold</b> for this Tier {versuch.tier} map",
+                   f"{_erfolg(versuch)} in {_dauer(versuch.seconds)}, {_risiko(versuch.risk)}",
+                   f"{versuch.per_full_map:,.0f} per full map with the risk"]
         if beste is None:
             zeilen.append("Swap workers and press again to compare")
         elif versuch.per_full_map <= beste.per_full_map:
-            zeilen.append("✅ Cheapest crew so far for this tier")
+            zeilen.append("✅ Best crew so far for this tier")
             ton = look.GOOD
         else:
-            zeilen.append(f"Cheaper: {len(beste.wages)} workers for {sum(beste.wages):,}/h, "
-                          f"{_gold(beste)}, {'?' if beste.risk is None else beste.risk}% risk")
+            leute = "1 worker" if len(beste.wages) == 1 else f"{len(beste.wages)} workers"
+            zeilen.append(f"Better: {leute} for {sum(beste.wages):,}/h, {beste.per_full_map:,.0f}")
             ton = look.WARN
     elif q is not None:
-        if q.completion is not None and q.seconds is not None:
-            zeilen.append(f"{q.completion}% in {_dauer(q.seconds)}, {_risiko(q.risk)}")
+        if None not in q:
+            zeilen.append(f"{_erfolg(q)} in {_dauer(q.seconds)}, {_risiko(q.risk)}")
             zeilen.append("What does it cost? Press the key once<br>in the workers window of this device"
-                          if q.tier is not None else "The tier could not be read")
+                          if gefunden.runners is not None else "How many workers? Could not be read")
         else:
             zeilen.append("This map could not be read completely")
             ton = look.WARN

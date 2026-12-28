@@ -215,7 +215,8 @@ Without the key, press *Sent* instead.
 
 The same key works at a map device. Press it once in the device's workers
 window, then point at a map: a note says how much gold in wages the map costs,
-and which crew did it cheapest so far. While a map is running, press the key to
+and which crew did it best so far. A lost worker counts as 2,500 gold, so a
+cheap crew that gets itself killed does not win. While a map is running, press the key to
 be told when the maps are done.
 
 Ports pay a bonus on goods they want. Point at a port in the harbour and press

@@ -88,7 +88,9 @@ to load on them, from the stock you read last.</p>
 workers window of the device, so that PoE-VIEW2 knows the wages. Then point at a
 map in the device and press it again: the note shows the gold in wages for this
 map, its completion and the risk of losing a worker. Swap workers and repeat, and
-it says which crew was cheapest for this tier; use the same map to compare, as
+it says which crew was best for this tier: wages for a full map plus the risk, a
+lost worker counted as 2,500 gold. If the game expects a range such as 31-94%, the
+middle counts. Use the same map to compare, as
 modifiers may matter. While a map is running, press the key without pointing at
 anything, and you are told when the maps are done.</p>
 <p>Every port wants certain goods and pays a bonus on them. Point at a port in the
