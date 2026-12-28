@@ -1046,6 +1046,16 @@ Wiedererkannt wird ein Arbeiter an Berufen, Rängen und Lohn. Stehen auf einem
 Bild zwei gleiche, sind es zwei; stehen sie auf verschiedenen, hält das
 Programm sie für denselben.
 
+**Das Namensbild fängt Lesefehler.** Am 2026-12-27 war bei einem Arbeiter
+Shipping IV einmal als V gelesen, und er stand zweimal da: 21 statt 20 Leute,
+also kein Rat zum Entlassen mehr. Stimmt der Lohn oder stimmen die Berufe samt
+Rängen, werden jetzt die Namen verglichen (`same_name`), und bei gleichem
+ersetzt die neue Ablesung die alte. Verglichen wird die schwarze Tinte, ein paar
+Pixel gegeneinander verschoben, denn in Raulfs Liste sitzt der Name anders als
+auf den Karten. An 67 Bildern deckten sich gleiche Namen zu 100 %, verschiedene
+höchstens zu 84 %. Sehr lange Namen staucht das Spiel auf den Karten, dort bleibt
+der Vergleich ohne Ergebnis und alles wie zuvor. Wer auf demselben Bild steht, bleibt immer zwei.
+
 **Wer entlassen ist, zeigt sich nur an der Gesamtzahl.** Dass jemand auf einem
 Bild fehlt, sagt nichts. Über der Liste steht aber "18/90": Sind so viele
 innerhalb von 15 Minuten gelesen, gelten die übrigen als gegangen. Gezählt wird

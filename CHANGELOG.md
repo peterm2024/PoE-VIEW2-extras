@@ -187,6 +187,10 @@ Gegenüber v0.35.0 hat sich geändert:
   den Lohn für diese Karte, Erfolg und Todesrisiko und vergleicht mit anderen
   Mannschaften derselben Stufe, ein verlorener Arbeiter zählt 2.500 Gold. Läuft schon eine, meldet die Uhr, wann die Karten
   fertig sind.
+- **Kingsmarch: Arbeiter werden auch am Namen erkannt** (Peter: "bau das
+  Wiedererkennen am Namensbild"). Ein verlesener Rang oder Lohn ergibt
+  keinen zweiten Eintrag mehr, schon vorhandene doppelte verschwinden beim
+  nächsten Lesen.
 - **Kingsmarch: Was bringen die Karten?** (Peter: "Kartenbeute bitte
   mitschreiben"). Der Reiter "Maps" schlägt neue Beute aus dem Map-Device selbst
   vor, ein Klick trägt sie ein. Je Stufe und Mannschaft stehen dann Lohn und

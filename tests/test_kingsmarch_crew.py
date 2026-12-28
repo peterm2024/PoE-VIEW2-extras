@@ -104,6 +104,76 @@ def test_the_number_of_workers_is_read_in_both_windows() -> None:
     assert w.read_workers(bild).total == 19
 
 
+def _name(ziffern: str, dx: int = 0, breite: int = 160) -> QImage:
+    """Ein Namenszug aus den Ziffern der Löhne, ``dx`` versetzt; links der dunkle Kartenrand."""
+    bild = QImage(breite, 34, QImage.Format.Format_RGB32)
+    bild.fill(_grau(150))
+    maler = QPainter(bild)
+    maler.fillRect(0, 0, 1, 34, _grau(20))
+    x = 5 + dx
+    for z in ziffern:
+        b, zeilen = _muster(z)
+        for j, bits in enumerate(zeilen):
+            for i in range(b):
+                if bits >> (b - 1 - i) & 1:
+                    maler.fillRect(x + i, 10 + j, 1, 1, _grau(20))
+        x += b + 1
+    maler.end()
+    return bild
+
+
+GOBALT, DAVID = "388254388254", "617093425178"
+
+
+def _person(name: str, lohn: int, *skills: Skill, dx: int = 0, works: str | None = None) -> crew.Seen:
+    return crew.Seen(Recruit(0, skills, None, lohn, own=True), works, _name(name, dx))
+
+
+def test_the_same_name_is_recognised_a_few_pixels_off() -> None:
+    assert crew.same_name(_name(GOBALT), _name(GOBALT, 3, breite=178))
+    assert not crew.same_name(_name(GOBALT), _name(DAVID))
+    kurz = _name(GOBALT[:6])                                        # nur der Anfang
+    assert not crew.same_name(_name(GOBALT), kurz) and not crew.same_name(kurz, _name(GOBALT))
+    assert not crew.same_name(_name(""), _name("")) and not crew.same_name(QImage(), QImage())
+
+
+def test_a_misread_rank_does_not_make_a_second_worker() -> None:
+    """2026-12-28: Shipping IV einmal als V gelesen, und die Liste hatte 21 statt
+    20 Leute; dann rät das Programm nicht mehr zum Entlassen."""
+    vier, fuenf = Skill("Shipping", 4), Skill("Shipping", 5)
+    crew.add(KONTO, "Covens", [_person(GOBALT, 388, fuenf, works="Shipping"), MINER], 2, JETZT)
+    crew.add(KONTO, "Covens", [_person(GOBALT, 388, vier, dx=3)], None, JETZT + timedelta(days=1))
+    stand = crew.load(KONTO, "Covens")
+    assert stand.complete and [(a.wage, a.skills, a.works) for a in stand.workers if a.wage == 388] == [
+        (388, (vier,), "Shipping")]
+    crew.add(KONTO, "Covens", [_person(GOBALT, 383, vier)], None, JETZT + timedelta(days=2))
+    assert _loehne() == {383, 102}                                  # auch ein verlesener Lohn
+
+
+def test_an_old_double_goes_away_with_the_next_reading() -> None:
+    vier, fuenf = Skill("Shipping", 4), Skill("Shipping", 5)
+    crew.add(KONTO, "Covens", [_person(GOBALT, 388, fuenf), _person(GOBALT, 388, vier)], 1, JETZT)
+    assert len(crew.load(KONTO, "Covens").workers) == 2             # auf EINEM Bild sind es zwei
+    crew.add(KONTO, "Covens", [_person(GOBALT, 388, vier)], None, JETZT + timedelta(minutes=1))
+    assert [a.skills for a in crew.load(KONTO, "Covens").workers] == [(vier,)]
+
+
+def test_another_name_or_another_person_stays() -> None:
+    vier, fuenf = Skill("Shipping", 4), Skill("Shipping", 5)
+    crew.add(KONTO, "Covens", [_person(GOBALT, 388, vier)], None, JETZT)
+    crew.add(KONTO, "Covens", [_person(DAVID, 388, fuenf)], None, JETZT + timedelta(minutes=1))
+    crew.add(KONTO, "Covens", [_person(GOBALT, 91, Skill("Mining", 1))], None, JETZT + timedelta(minutes=2))
+    assert len(crew.load(KONTO, "Covens").workers) == 3             # gleicher Name, sonst nichts gleich
+
+
+def test_twins_are_told_apart_by_their_names() -> None:
+    eins = Skill("Mining", 1)
+    crew.add(KONTO, "Covens", [_person(GOBALT, 91, eins), _person(DAVID, 91, eins)], 2, JETZT)
+    crew.add(KONTO, "Covens", [_person(DAVID, 91, eins, works="Mining")], None, JETZT + timedelta(minutes=1))
+    orte = {crew.same_name(a.name_image(), _name(DAVID)): a.works for a in crew.load(KONTO, "Covens").workers}
+    assert orte == {True: "Mining", False: ""}
+
+
 def test_workers_are_kept_per_league_and_updated() -> None:
     assert crew.add(KONTO, "Covens", [MINER, FARMER], 3, JETZT)
     crew.add(KONTO, "Ruthless", [SMELTER], 1, JETZT)
