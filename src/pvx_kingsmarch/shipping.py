@@ -186,6 +186,12 @@ def at_sea(fahrten: list[Voyage], liga: str | None = None) -> list[Voyage]:
     return [f for f in fahrten if f.state == AT_SEA and liga in (None, f.league)]
 
 
+def may_be_from(f: Voyage, gegangen: datetime) -> bool:
+    """Ob ein Besuch, der dann endete, schon Beute dieser Fahrt enthalten kann.
+    Auch Karten im Map-Device bringen Belohnungen."""
+    return gegangen >= (f.sent if f.due is None else f.due - SLACK)
+
+
 def orders(fahrten: list[Voyage], runde: int = 0, stehen: list[Order] | None = None,
            boni: dict[tuple[str, str], int] | None = None,
            lager: dict[Row, int] | None = None) -> list[Order]:

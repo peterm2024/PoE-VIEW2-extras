@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
+from datetime import datetime
+from typing import NamedTuple
 
 from poe_view.extras.api import Item, get_property_value, item_category, req_attribute
 from pvx_kingsmarch.shipping import OTHER, UNIQUES
@@ -88,6 +90,12 @@ def arrived(vorher: Iterable[Item], nachher: Iterable[Item],
     return {art: dict(n) for art, n in fund.items()}
 
 
+class Trip(NamedTuple):
+    league: str
+    found: dict[str, dict[str, int]]
+    left: datetime                      # Kingsmarch verlassen: Später geholt ist nichts davon
+
+
 class Visit:
     """Vergleicht je Besuch den Stand nach der Ankunft mit dem ersten neuen
     nach dem Verlassen.
@@ -99,13 +107,14 @@ class Visit:
 
     def __init__(self) -> None:
         self.here = False
-        self.results: list[tuple[str, dict[str, dict[str, int]]]] = []      # (Liga, was ankam)
+        self.results: list[Trip] = []
         self.waiting = False                # verlassen, der neue Stand steht noch aus
         self._vorher: list[Item] | None = None
         self._letzter: list[Item] | None = None
         self._seit: list[Item] = []         # in der Stadt zwischendurch gesehen
         self._character = ""
         self._seit_wann = 0.0
+        self._gegangen = datetime.min
         self._vorlaeufig = False            # ``_vorher`` ist von vor dem Einlagern
         self._ruhig = False                 # seit dem Verlassen nur, wo keine Beute liegt
 
@@ -119,6 +128,7 @@ class Visit:
         if self.here:
             if area_id != AREA:
                 self.here, self.waiting, self._ruhig = False, self._vorher is not None, ruhe
+                self._gegangen = datetime.now()
             return
         # Aus einer Zone mit Beute heraus läge die schon mit im Inventar.
         self.waiting = self.waiting and self._ruhig
@@ -140,7 +150,7 @@ class Visit:
             fund = arrived(self._vorher or [], nachher.values(), truhe)
             if not fund:
                 return False                # GGG war noch nicht so weit
-            self.results.append((league, fund))
+            self.results.append(Trip(league, fund, self._gegangen))
             self.waiting = False
             self._vorher, self._letzter, self._seit = items, items, []
             self._vorlaeufig = False
@@ -156,12 +166,12 @@ class Visit:
             self._letzter = items
         return False
 
-    def next(self, league: str) -> dict[str, dict[str, int]]:
-        """Der älteste noch nicht vergebene Besuch dieser Liga."""
-        return next((fund for liga, fund in self.results if liga == league), {})
+    def next(self, league: str, passt: Callable[[datetime], bool]) -> Trip | None:
+        """Der älteste noch nicht vergebene Besuch dieser Liga, dessen Ende passt."""
+        return next((t for t in self.results if t.league == league and passt(t.left)), None)
 
-    def take(self, league: str) -> dict[str, dict[str, int]]:
-        fund = self.next(league)
-        if fund:
-            self.results.remove((league, fund))
-        return fund
+    def take(self, league: str, passt: Callable[[datetime], bool]) -> Trip | None:
+        gang = self.next(league, passt)
+        if gang is not None:
+            self.results.remove(gang)
+        return gang

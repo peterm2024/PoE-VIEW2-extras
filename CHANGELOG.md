@@ -179,7 +179,9 @@ Gegenüber v0.35.0 hat sich geändert:
   Hafen, Ladung und Restzeit und trägt die Fahrten selbst ein, "Sent" braucht
   es nur noch, wenn das nicht geht. Was sie mitnahmen, zieht PoE-VIEW2 vom Lager ab.
   Ist ein Schiff zurück, kommen ein Ton und ein Schild im Spiel, auch bei
-  geschlossenem Fenster; abschaltbar im Reiter "Shipping".
+  geschlossenem Fenster; abschaltbar im Reiter "Shipping". Was du abholst, bevor
+  ein Schiff zurück sein kann, gilt nicht als seine Beute (Peter: "ist aber
+  Map-Belohnung"); danach sortiert "Not from a ship" sie aus.
 - **Kingsmarch: Was kostet eine Karte?** (Peter: "Ja bitte, bau das so"). Im
   Mapping-Fenster auf eine Karte zeigen und die Taste drücken: Das Schild nennt
   den Lohn für diese Karte, Erfolg und Todesrisiko und vergleicht mit anderen

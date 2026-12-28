@@ -1187,6 +1187,14 @@ Vergleich läuft auch ohne offenes Fenster (`live.py`). Bei Peters
 erster Fahrt (2026-12-28) war der neue Stand zwei Sekunden nach dem Verlassen
 da, und alle 13 Stapel aus dem Belohnungsfenster stimmten.
 
+**Nicht alles Neue kommt vom Schiff** (Peter, 2026-12-28: "Das Reenter in
+Kingsmarch hat den Shipping-Event getriggert, ist aber Map-Belohnung"). Jeder
+Eintrag merkt sich, wann Kingsmarch verlassen wurde. Zu einer Fahrt passt er
+erst ab ihrer Rückkehr (`may_be_from`, 3 Minuten Spielraum), ohne gelesene
+Restzeit ab der Abfahrt. Sonst stünde die Beute der Karten nicht nur zu früh
+da, sie ginge später auch mit an das Schiff. Ist schon eines zurück, lässt sich
+beides nicht unterscheiden: Dafür gibt es "Not from a ship".
+
 **Das Logbuch** gilt über Ligen hinweg, für Ruthless ein eigenes. "New
 chapter" leert die Karte, nicht die Datei (Regel: verworfen wird nur von Hand);
 Schiffe auf See kommen mit. Ist die Datei unlesbar, wird nie geschrieben.

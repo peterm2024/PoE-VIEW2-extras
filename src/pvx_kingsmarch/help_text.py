@@ -65,7 +65,9 @@ you came with and shows what is new: click away what did not come from the
 ship and confirm. The quickest way is typing <i>/hideout</i> in the chat and
 then <i>/kingsmarch</i>. If the ship brought more than you can carry, go
 several times: every trip is added until you confirm. Take one ship after the
-other, or their rewards mix. For this
+other, or their rewards mix. The rewards of a map device need a trip of their
+own as well: press <i>Not from a ship</i> for those. What you take before a
+ship can be back is left out by itself. For this
 PoE-VIEW2 has to be running and logged in, with the Client.txt set; otherwise
 <i>Add</i> lets you pick the kinds by hand.</p>
 <p>PoE-VIEW2 can read your stock: open <i>Shipment</i> of a ship in the harbour

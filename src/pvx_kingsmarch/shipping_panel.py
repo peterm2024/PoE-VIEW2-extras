@@ -11,6 +11,7 @@ from __future__ import annotations
 import html
 from collections.abc import Callable
 from datetime import datetime, timedelta
+from functools import partial
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QBrush, QColor
@@ -22,7 +23,7 @@ from poe_view.extras.api import Tile, TileRow, tone_color
 from pvx_kingsmarch import clock, look, maps, ports, shipping, shipping_log, stock
 from pvx_kingsmarch.shipping import (AT_SEA, BACK, CANCELLED, CONFIRMED, CROPS, GOODS, LOST,
                                      MIN_VALUE, PORTS, ROWS, SUSPECTED, Order, Row, Voyage)
-from pvx_kingsmarch.visit import AREA, KINDS, Visit
+from pvx_kingsmarch.visit import AREA, KINDS, Trip, Visit
 
 SYMBOLS = {"Wheat": "🌾", "Corn": "🌽", "Pumpkin": "🎃", "Orgourd": "🏺", "Blue Zanthimum": "🌼",
            "Crimson Iron": "🟥", "Orichalcum": "🟫", "Petrified Amber": "🟧", "Bismuth": "🟪",
@@ -110,6 +111,9 @@ class ShippingPanel(QWidget):
         self._uhr.start(TICK_MS)
         self.arrival = QLabel()
         self.arrival.setWordWrap(True)
+        self.not_a_ship = _knopf("Not from a ship", self._kein_schiff,
+                                 "Rewards from a map device, for example.\n"
+                                 "Only this note goes away, nothing in your logbook changes.")
         self.remind = QCheckBox("🔔 Tell me when a ship is back or the maps are done")
         self.remind.setToolTip("A sound, and a note on top of the game if you are playing. Works with this "
                                "window closed\ntoo. PoE-VIEW2 knows the time once you have pressed the key "
@@ -153,7 +157,10 @@ class ShippingPanel(QWidget):
         aufbau.addLayout(zeile)
         aufbau.addWidget(self.other)
         aufbau.addWidget(self.remind)
-        aufbau.addWidget(self.arrival)
+        ankunft = QHBoxLayout()
+        ankunft.addWidget(self.arrival, 1)
+        ankunft.addWidget(self.not_a_ship)
+        aufbau.addLayout(ankunft)
         aufbau.addLayout(self.sea)
         aufbau.addLayout(suche)
         aufbau.addWidget(self.map, 1)
@@ -235,14 +242,26 @@ class ShippingPanel(QWidget):
 
     def _einsammeln(self) -> None:
         """Solange ein Schiff offen ist, gehört ihm jeder weitere Gang."""
-        while self._holt is not None and not self._leer and (fund := self.visit.take(self._league())):
-            self._gaenge.append(fund)
+        fahrt = next((f for f in self._auf_see() if f.sent == self._holt), None)
+        while fahrt is not None and not self._leer and (
+                gang := self.visit.take(self._league(), partial(shipping.may_be_from, fahrt))):
+            self._gaenge.append(gang)
+
+    def _angekommen(self) -> Trip | None:
+        """Was von irgendeinem Schiff auf See stammen könnte."""
+        return None if self._holt is not None else self.visit.next(
+            self._league(), lambda wann: any(shipping.may_be_from(f, wann) for f in self._auf_see()))
+
+    def _kein_schiff(self) -> None:
+        if (gang := self._angekommen()) is not None:
+            self.visit.results.remove(gang)
+        self._seeliste()
 
     def _fund(self) -> dict[str, dict[str, int]]:
         """Alle Gänge zusammen, auch das Weggeklickte."""
         summe: dict[str, dict[str, int]] = {}
         for gang in self._gaenge:
-            for art, namen in gang.items():
+            for art, namen in gang.found.items():
                 ziel = summe.setdefault(art, {})
                 for name, zahl in namen.items():
                     ziel[name] = ziel.get(name, 0) + zahl
@@ -379,12 +398,13 @@ class ShippingPanel(QWidget):
         _leeren(self.sea)
         self.sea_labels = []
         unterwegs = self._auf_see()
-        neu = self.visit.next(self._league()) if self._holt is None else {}
+        neu = self._angekommen()
         self.arrival.setText(
-            f"📦 New in your inventory from Kingsmarch: <b>{html.escape(self._aufzaehlen(neu))}</b>. "
+            f"📦 New in your inventory from Kingsmarch: <b>{html.escape(self._aufzaehlen(neu.found))}</b>. "
             "If that is a ship's reward, press <i>Rewards taken</i> next to it."
-            if neu and unterwegs else "")
-        self.arrival.setVisible(bool(self.arrival.text()))
+            if neu else "")
+        self.arrival.setVisible(neu is not None)
+        self.not_a_ship.setVisible(neu is not None)
         for f in unterwegs:
             rahmen, innen = _karte()
             oben = QHBoxLayout()
@@ -408,7 +428,7 @@ class ShippingPanel(QWidget):
 
     def _auswertung(self, innen: QVBoxLayout, f: Voyage) -> None:
         """Unter der Fahrt: was ankam, zum Bestätigen."""
-        self.step = QLabel(self._naechster_schritt())
+        self.step = QLabel(self._naechster_schritt(f))
         self.step.setWordWrap(True)
         innen.addWidget(self.step)
         zeile = QHBoxLayout()
@@ -444,7 +464,7 @@ class ShippingPanel(QWidget):
         zeile.addWidget(_knopf("Not yet", self._doch_nicht))
         innen.addLayout(zeile)
 
-    def _naechster_schritt(self) -> str:
+    def _naechster_schritt(self, f: Voyage) -> str:
         if self._fund():
             if self._leer:
                 return "This ship is empty. Confirm it, then go on with the next one."
@@ -452,6 +472,9 @@ class ShippingPanel(QWidget):
             return (("This arrived" + (f" in {gaenge} trips" if gaenge > 1 else "") + ". ")
                     + "Click away whatever did not come from the ship. More rewards left? Go back and "
                       "take them, every trip is added until you confirm.")
+        if f.due is not None and not shipping.may_be_from(f, datetime.now()):
+            return (f"This ship is not back before {self._uhrzeit(f.due)}. Whatever arrived until then "
+                    "came from somewhere else, a map device for example.")
         if self.visit.here:
             return ("Take all rewards into your inventory, not into the stash, then <b>leave "
                     "Kingsmarch</b>, quickest with /hideout and back with /kingsmarch. The game only "
@@ -562,14 +585,14 @@ class ShippingPanel(QWidget):
 
     def _zuruecklegen(self) -> None:
         """Verglichenes gehört noch zu keiner Fahrt; Handarbeit verfällt."""
-        self.visit.results[:0] = [(self._league(), g) for g in self._gaenge]
+        self.visit.results[:0] = self._gaenge
         self._schliessen()
 
     def _gang_zurueck(self) -> None:
         """Dann ist dieses Schiff leer; sonst sammelte es den Gang beim
         nächsten Zonenwechsel wieder ein."""
         self._leer = True
-        self.visit.results.insert(0, (self._league(), self._gaenge.pop()))
+        self.visit.results.insert(0, self._gaenge.pop())
         self._seeliste()
 
     def _doch_nicht(self) -> None:

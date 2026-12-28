@@ -196,7 +196,9 @@ Kingsmarch, quickest with `/hideout` and back with `/kingsmarch`: PoE-VIEW2
 compares your inventory before and after the visit, and you confirm what came
 from the ship. If it is more than you can carry, go several times, every trip
 is added until you confirm. Take one ship after the other, or their rewards
-mix. One voyage makes a field suspected, a
+mix. The same goes for the rewards of a map device: take them on a trip of
+their own and press *Not from a ship*. What you take before a ship can be back
+is left out by itself. One voyage makes a field suspected, a
 second one certain. Ordinary shipments count too, and *I need* looks up the
 way to anything you have already found.
 

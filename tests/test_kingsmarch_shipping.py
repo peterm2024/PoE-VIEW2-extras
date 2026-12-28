@@ -250,8 +250,11 @@ def test_a_visit_is_the_difference_between_coming_and_going() -> None:
     assert not b.items("WitchOfPeter", LIGA, [_item("Coral Ring", "x")], jetzt=601)     # wer anders
     assert not b.items("PeterM", LIGA, [_item("Gold Ring", "r1")], jetzt=601)           # noch der alte Stand
     assert b.items("PeterM", LIGA, [_item("Gold Ring", "r1"), _item("Leather Belt", "g")], jetzt=605)
-    assert b.results == [(LIGA, {"Belts": {"Leather Belt": 1}})] and not b.waiting
-    assert b.next("Standard") == {} and b.take(LIGA) == {"Belts": {"Leather Belt": 1}} and b.results == []
+    gang, = b.results
+    assert gang[:2] == (LIGA, {"Belts": {"Leather Belt": 1}}) and not b.waiting
+    assert abs(datetime.now() - gang.left) < timedelta(seconds=30)
+    assert b.next("Standard", bool) is None and b.next(LIGA, lambda _w: False) is None
+    assert b.take(LIGA, bool) == gang and b.results == []
 
 
 def test_hideout_and_straight_back_loses_nothing() -> None:
@@ -269,7 +272,7 @@ def test_hideout_and_straight_back_loses_nothing() -> None:
     b.zone(v.AREA, True, 703)
     b.zone("HideoutProbe", True, 800)
     assert b.items("PeterM", LIGA, [amulett, _item("Coral Ring", "k")], jetzt=801)
-    assert [f for _l, f in b.results] == [{"Belts": {"Leather Belt": 1}}, {"Amulets": {"Jade Amulet": 1}},
+    assert [g.found for g in b.results] == [{"Belts": {"Leather Belt": 1}}, {"Amulets": {"Jade Amulet": 1}},
                                           {"Rings": {"Coral Ring": 1}}]
 
 
@@ -279,7 +282,7 @@ def test_what_was_seen_in_town_still_counts_after_a_quick_return() -> None:
     b.zone("HideoutProbe", True, 600)
     b.zone(v.AREA, True, 603)
     assert b.items("PeterM", LIGA, [_item("Gold Ring", "r1")], jetzt=604)     # Gürtel schon im Fach
-    assert b.next(LIGA) == {"Belts": {"Leather Belt": 1}}
+    assert b.next(LIGA, bool).found == {"Belts": {"Leather Belt": 1}}
 
 
 def test_the_state_may_still_come_when_a_map_begins() -> None:
@@ -299,7 +302,7 @@ def test_what_was_stored_in_the_hideout_does_not_hide_the_next_load() -> None:
     assert not b.needs_start
     b.zone("HideoutProbe", True, 800)
     assert b.items("PeterM", LIGA, [_item("Chaos Orb", "d", stapel=8)], jetzt=801)
-    assert b.results[-1][1] == {"Currency": {"Chaos Orb": 8}}
+    assert b.results[-1].found == {"Currency": {"Chaos Orb": 8}}
 
 
 def test_a_map_in_between_makes_the_last_state_useless() -> None:
@@ -327,7 +330,7 @@ def test_a_late_arrival_state_moves_the_baseline_and_a_later_one_counts() -> Non
     b.items("PeterM", LIGA, [_item("Beute", "b"), _item("Leather Belt", "g")], jetzt=300)
     b.zone("1_1_town", True, 600)
     assert b.items("PeterM", LIGA, [_item("Beute", "b")], jetzt=601)
-    assert b.next(LIGA) == {"Belts": {"Leather Belt": 1}}
+    assert b.next(LIGA, bool).found == {"Belts": {"Leather Belt": 1}}
 
 
 def test_the_listener_asks_once_more_when_it_was_too_soon(monkeypatch) -> None:
@@ -362,7 +365,7 @@ def test_the_listener_asks_for_items_and_knows_the_stash() -> None:
     ohr.zone_changed(kontext, ZoneChange("Lioneye's Watch", "1_1_town", v.AREA))
     ohr.items_updated(kontext, ItemsUpdate("PeterM", LIGA, [_item("Coral Ring", "alt"),
                                                             _item("Leather Belt", "g")], []))
-    assert ohr.visit.results == [(LIGA, {"Belts": {"Leather Belt": 1}})]
+    assert [g[:2] for g in ohr.visit.results] == [(LIGA, {"Belts": {"Leather Belt": 1}})]
     assert len(gebeten) == 2 and len(gemeldet) == 3
 
 
@@ -373,6 +376,10 @@ def panel(qapp):
     p = sp.ShippingPanel(lambda: LIGA, lambda: KONTO)
     yield p
     p.deleteLater()
+
+
+def _gang(liga: str, fund, nach: timedelta = timedelta(0)) -> v.Trip:
+    return v.Trip(liga, fund, datetime.now() + timedelta(seconds=1) + nach)
 
 
 def _zu_sehen(k, panel) -> bool:
@@ -420,7 +427,7 @@ def test_three_clicks_take_a_voyage_from_the_order_to_the_map(panel) -> None:
     assert (fahrt.port, fahrt.cargo, fahrt.state, fahrt.league) == (hafen, (ware,), AT_SEA, LIGA)
     zelle = panel.map.item(GOODS.index(ware), PORTS.index(hafen))
     assert zelle.text() == "? ⛵"
-    panel.visit.results = [(LIGA, {"Flasks": {"Ruby Flask": 2}, "Jewels": {"Cobalt Jewel": 1}})]
+    panel.visit.results = [_gang(LIGA, {"Flasks": {"Ruby Flask": 2}, "Jewels": {"Cobalt Jewel": 1}})]
     panel.visit_changed()
     assert "Flasks ×2, Jewels ×1" in panel.arrival.text()
     _knoepfe(panel, "Rewards taken")[0].click()
@@ -440,7 +447,7 @@ def test_the_result_appears_by_itself_while_waiting(panel) -> None:
     panel.visit.here = True
     panel.collect(panel.voyages[0].sent)
     assert "leave Kingsmarch" in panel.step.text().replace("<b>", "") and not panel.save_button.isEnabled()
-    panel.visit.here, panel.visit.results = False, [(LIGA, {"Rings": {"Gold Ring": 1}})]
+    panel.visit.here, panel.visit.results = False, [_gang(LIGA, {"Rings": {"Gold Ring": 1}})]
     panel.visit_changed()
     assert list(panel.chips) == ["Rings"] and panel.save_button.isEnabled()
 
@@ -449,11 +456,11 @@ def test_a_big_load_takes_several_trips(panel) -> None:
     """Peter, 2026-12-27: "dass man nicht nur einmal zum Identifizieren ins
     Hideout portet und zurück kommt"."""
     panel.send(HAFEN, (A,))
-    panel.visit.results = [(LIGA, {"Rings": {"Gold Ring": 2}, "Jewels": {"Cobalt Jewel": 1}}),
-                           (LIGA, {"Rings": {"Gold Ring": 1, "Coral Ring": 4}})]
+    panel.visit.results = [_gang(LIGA, {"Rings": {"Gold Ring": 2}, "Jewels": {"Cobalt Jewel": 1}}),
+                           _gang(LIGA, {"Rings": {"Gold Ring": 1, "Coral Ring": 4}})]
     panel.collect(panel.voyages[0].sent)                # zwei Gänge lagen schon bereit
     panel.chips["Jewels"].click()
-    panel.visit.results.append((LIGA, {"Belts": {"Leather Belt": 1}}))
+    panel.visit.results.append(_gang(LIGA, {"Belts": {"Leather Belt": 1}}))
     panel.visit_changed()                               # ein dritter, während es offen ist
     assert "3 trips" in panel.step.text() and not panel.chips["Jewels"].isChecked()
     panel.save_button.click()
@@ -465,10 +472,10 @@ def test_a_big_load_takes_several_trips(panel) -> None:
 def test_the_last_trip_can_belong_to_the_next_ship(panel) -> None:
     panel.send(HAFEN, (A,))
     panel.send(PORTS[1], (B,))
-    panel.visit.results = [(LIGA, {"Rings": {"Gold Ring": 1}})]
+    panel.visit.results = [_gang(LIGA, {"Rings": {"Gold Ring": 1}})]
     panel.collect(panel.voyages[0].sent)
     assert _knoepfe(panel, "another ship") == []
-    panel.visit.results.append((LIGA, {"Belts": {"Leather Belt": 1}}))
+    panel.visit.results.append(_gang(LIGA, {"Belts": {"Leather Belt": 1}}))
     panel.visit_changed()
     _knoepfe(panel, "another ship")[0].click()
     panel.visit_changed()                               # zurück nach Kingsmarch
@@ -481,7 +488,7 @@ def test_the_last_trip_can_belong_to_the_next_ship(panel) -> None:
 
 def test_not_yet_puts_every_trip_back_in_its_place(panel) -> None:
     panel.send(HAFEN, (A,))
-    gaenge = [(LIGA, {"Rings": {"Gold Ring": 1}}), (LIGA, {"Belts": {"Leather Belt": 1}})]
+    gaenge = [_gang(LIGA, {"Rings": {"Gold Ring": 1}}), _gang(LIGA, {"Belts": {"Leather Belt": 1}})]
     panel.visit.results = list(gaenge)
     panel.collect(panel.voyages[0].sent)
     _knoepfe(panel, "Not yet")[0].click()
@@ -491,7 +498,7 @@ def test_not_yet_puts_every_trip_back_in_its_place(panel) -> None:
 def test_switching_ships_keeps_what_was_compared(panel) -> None:
     panel.send(HAFEN, (A,))
     panel.send(PORTS[1], (B,))
-    panel.visit.results = [(LIGA, {"Rings": {"Gold Ring": 1}})]
+    panel.visit.results = [_gang(LIGA, {"Rings": {"Gold Ring": 1}})]
     panel.collect(panel.voyages[0].sent)
     panel.add_kind("Belts")                             # von Hand: gehört nur hierher
     panel.collect(panel.voyages[1].sent)
@@ -500,11 +507,47 @@ def test_switching_ships_keeps_what_was_compared(panel) -> None:
 
 def test_a_visit_in_another_league_is_not_offered(panel) -> None:
     panel.send(HAFEN, (A,))
-    panel.visit.results = [("Standard", {"Rings": {"Gold Ring": 1}})]
+    panel.visit.results = [_gang("Standard", {"Rings": {"Gold Ring": 1}})]
     panel.visit_changed()
     assert panel.arrival.isHidden()
     panel.collect(panel.voyages[0].sent)
     assert panel.chips == {}
+
+
+def test_map_rewards_are_not_offered_while_no_ship_can_be_back(panel) -> None:
+    """Peter, 2026-12-28: "Das Reenter in Kingsmarch hat den Shipping-Event
+    getriggert, ist aber Map-Belohnung". Auch nach der Rückkehr des Schiffs
+    gehört dieser Gang nicht dazu."""
+    jetzt = datetime.now()
+    fahrt = Voyage(jetzt - timedelta(hours=2), LIGA, HAFEN, (A,), due=jetzt + timedelta(hours=1))
+    shipping_log.put(KONTO, LIGA, fahrt)
+    panel.refresh()
+    karte = _gang(LIGA, {"Rings": {"Gold Ring": 1}})
+    panel.visit.results = [karte]
+    panel.visit_changed()
+    assert panel.arrival.isHidden() and panel.not_a_ship.isHidden()
+    panel.collect(fahrt.sent)
+    assert panel.chips == {} and f"not back before {fahrt.due:%H:%M}" in panel.step.text()
+    panel.visit.results.append(_gang(LIGA, {"Belts": {"Leather Belt": 1}}, timedelta(hours=1)))
+    panel.visit_changed()                               # der Gang nach der Rückkehr
+    assert list(panel.chips) == ["Belts"] and panel.visit.results == [karte]
+
+
+def test_what_was_carried_before_the_ship_left_is_not_its_reward(panel) -> None:
+    panel.visit.results = [_gang(LIGA, {"Rings": {"Gold Ring": 1}}, -timedelta(minutes=5))]
+    panel.send(HAFEN, (A,))
+    assert panel.arrival.isHidden()
+
+
+def test_a_find_from_elsewhere_can_be_waved_off(panel) -> None:
+    panel.send(HAFEN, (A,))
+    guertel = _gang(LIGA, {"Belts": {"Leather Belt": 1}})
+    panel.visit.results = [_gang(LIGA, {"Rings": {"Gold Ring": 1}}), guertel]
+    panel.visit_changed()
+    panel.not_a_ship.click()
+    assert panel.visit.results == [guertel] and "Belts" in panel.arrival.text()
+    panel.not_a_ship.click()
+    assert panel.arrival.isHidden() and panel.not_a_ship.isHidden() and panel.voyages[0].state == AT_SEA
 
 
 def test_without_a_comparison_kinds_are_picked_by_hand(panel) -> None:
@@ -516,7 +559,7 @@ def test_without_a_comparison_kinds_are_picked_by_hand(panel) -> None:
     panel.chips["Belts"].click()
     panel.add_kind("Quivers")                           # Weggeklicktes bleibt weg
     assert not panel.chips["Belts"].isChecked()
-    panel.visit.results = [(LIGA, {"Jewels": {"Cobalt Jewel": 1}})]
+    panel.visit.results = [_gang(LIGA, {"Jewels": {"Cobalt Jewel": 1}})]
     panel.visit_changed()                               # kommt dazu, überschreibt nichts
     panel.save_button.click()
     assert set(panel.voyages[0].found) == {"Rings", "Quivers", "Jewels"}
