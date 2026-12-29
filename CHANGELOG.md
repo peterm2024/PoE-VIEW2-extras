@@ -7,6 +7,11 @@ Fenster auf Wunsch von selbst, wenn man ihr Gebiet betritt (Peter:
 "automatisch öffnen, falls gewünscht"); das Häkchen steht unter Settings →
 Extras, ab Werk aus.
 
+## Kingsmarch - unveröffentlicht
+
+- Hilfe zum Reiter "Shipping" freundlicher (Peter: "Baue deinen eigenen
+  Spickzettel, indem du die einzelnen Häfen abfährst").
+
 ## Atlas 1.0 - 2026-12-29
 
 - **Atlas als Bild** (Peter, 2026-12-23: "danach als neues Modul den

@@ -85,21 +85,25 @@ first.
 ![Uniques with dust and price](docs/screenshots/kingsmarch-dust.png)
 
 **Workers.** Press the hotkey (the key left of 1, unless you choose another) in
-Raulf's Recruitment window, at a station or in the harbour. Notes appear beside the workers: what each is best at, what the same
-work costs with them, who should stay idle, who is too expensive to keep.
+Raulf's Recruitment window, at a station or in the harbour. Notes appear beside
+the workers: what each is best at, what the same work costs with them, who should
+stay idle, who is too expensive to keep.
 
 ![Your workers with wage and output](docs/screenshots/kingsmarch-workers.png)
 
-**Shipping.** A small game. PoE-VIEW2 does not tell you what the ports give for
-your goods. It gives you orders, you send the ships, and a map fills in with
-what you find.
+**Shipping.** Build your own cheat sheet. Send your ships from port to port:
+PoE-VIEW2 works out what each port trades for your goods and puts it into one
+table. It stays from season to season, until you decide to start a new one.
 
-1. Pick an order and load the ship as it says.
-2. Press the hotkey once the ship is at sea. You are told when it is back.
-3. Press *Rewards taken*, take everything into your inventory and leave
-   Kingsmarch (`/hideout`, then `/kingsmarch`).
-4. PoE-VIEW2 shows what is new in your inventory. Confirm what came from the
-   ship.
+1. In PoE-VIEW2, pick one of the three orders. In the game, load a ship with the
+   goods and the amount it names, and send it to that port.
+2. With the harbour window still open in the game, press the hotkey. PoE-VIEW2
+   notes the port, the cargo and the time, and tells you when the ship is back.
+3. Click *Rewards taken* in PoE-VIEW2. In the game, take everything from the ship
+   into your inventory, then type `/hideout` and `/kingsmarch` in the chat.
+4. PoE-VIEW2 lists what is new in your inventory. Remove what did not come from
+   the ship and confirm. The result is now in your cheat sheet, and a second
+   voyage makes it certain.
 
 ![Orders, ships at sea and the map of what is known so far](docs/screenshots/kingsmarch-shipping.png)
 

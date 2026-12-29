@@ -55,10 +55,10 @@ After you release or hire someone, read the whole list once more.
 The notes disappear with your
 next click. In Kingsmarch the key belongs to this window, everywhere else to
 the Delve ring.</p>
-<p>The tab <b>Shipping</b> is a small game. PoE-VIEW2 does not know what the
-six ports give for your goods, and it does not tell you that other people do.
-It gives you orders instead, and you find out. Pick an order you have the
-goods for, load your ship in the harbour as it says, without dust, and send it
+<p>The tab <b>Shipping</b> is your own cheat sheet. Send your ships from port to
+port: PoE-VIEW2 works out what each of the six trades for your goods and puts it
+into one table. Everything in it comes from your own voyages, and the orders name
+the ones still missing. Pick an order you have the goods for, load your ship in the harbour as it says, without dust, and send it
 off. When the ship is back, press <i>Rewards taken</i>, take
 everything into your inventory and leave Kingsmarch. The game reports your
 inventory when you change the zone, so PoE-VIEW2 can compare it with the one
