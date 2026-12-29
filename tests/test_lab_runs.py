@@ -295,6 +295,15 @@ def test_splits_saved_before_the_chamber_id_still_load(tmp_path) -> None:
     assert runs[0].splits == [lr.Split("", "Estate Crossing", 226.0)]
 
 
+def test_a_broken_split_costs_only_its_own_run(tmp_path) -> None:
+    kopf = ('{"started": "2026-04-13T13:01:52", "ended": "2026-04-13T13:25:19", '
+            '"difficulty": "Eternal", "level": 75, "splits": ')
+    zeilen = [kopf + s + "}" for s in ('[["Estate Crossing", 226.0]]', "[[]]", '[""]', "[7]")]
+    pfad = tmp_path / "lab-runs.json"
+    pfad.write_text('{"version": 1, "runs": [7, ' + ", ".join(zeilen) + "]}", encoding="utf-8")
+    assert [len(r.splits) for r in lr.load(pfad)] == [1]
+
+
 def test_a_chamber_split_compares_against_the_best_in_that_chamber(qapp) -> None:
     fenster = board.ChamberSplit()
     try:

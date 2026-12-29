@@ -242,7 +242,7 @@ def load(path: Path) -> list[LabRun]:
                 difficulty=str(eintrag["difficulty"]),
                 level=int(eintrag.get("level") or 0),
                 splits=[_split_aus(teil) for teil in eintrag.get("splits") or []]))
-        except (KeyError, TypeError, ValueError):
+        except (AttributeError, LookupError, TypeError, ValueError):
             continue
     return runs
 

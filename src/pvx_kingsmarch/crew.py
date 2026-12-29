@@ -19,7 +19,6 @@ kann inzwischen der Entlassene sein.
 
 from __future__ import annotations
 
-import base64
 import itertools
 import json
 import logging

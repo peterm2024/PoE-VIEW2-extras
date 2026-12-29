@@ -11,7 +11,10 @@ log, so it includes every run you played before installing PoE-VIEW2,
 and it is kept even if the log is cleared. <b>Extras → 🏆 Lab</b> in
 the toolbar opens it at any time; an open list follows each run.</p>
 <p>Moving from one chamber to the next shows the time you needed there,
-against your best in the same chamber. An optional stopwatch on the left
+against your best in the same chamber (gold for a new best). Chambers that
+share a name but not a layout are kept apart, e.g. <i>Sepulchre Halls
+(bottleneck 2)</i>, and a wrong door you step straight back out of does not
+count. An optional stopwatch on the left
 edge of the screen shows the running time of the current run. All three
 are switched on and off under <b>Settings → Extras</b>.</p>
 """

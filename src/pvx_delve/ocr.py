@@ -48,7 +48,7 @@ from collections import Counter
 from collections.abc import Callable
 from typing import NamedTuple
 
-from PySide6.QtCore import QPoint, QRect, Qt
+from PySide6.QtCore import QPoint, QRect
 from PySide6.QtGui import QColor, QImage, QPainter
 
 from poe_view.extras.api import Recognizer, Word, recognize, scaled, with_margin

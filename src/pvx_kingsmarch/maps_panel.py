@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QHBoxLayout, QLabel
                                QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from poe_view.extras.api import Tile, TileRow
-from pvx_kingsmarch import look, map_loot, maps
+from pvx_kingsmarch import map_loot, maps
 from pvx_kingsmarch.map_loot import Loot, Row
 from pvx_kingsmarch.maps import Try
 from pvx_kingsmarch.visit import Trip, Visit
