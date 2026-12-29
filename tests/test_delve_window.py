@@ -1044,7 +1044,7 @@ KNAPP = Supplies(474, (1, 9), (2, 3))
 
 
 @pytest.mark.parametrize(("vorrat", "fehlt"), [
-    (KNAPP, "flares 1/9, dynamite 2/3"), (Supplies(1108, (3, 9), (3, 3)), "flares 3/9"),
+    (KNAPP, "flares 1/9"), (Supplies(1108, (3, 9), (3, 3)), "flares 3/9"),
     (Supplies(1982, (0, 9), (3, 3)), "flares 0/9"),
     (Supplies(414, (9, 9), (3, 3)), ""), (Supplies(), "")])
 def test_the_ring_holds_back_without_full_supplies(qapp, vorrat, fehlt) -> None:
@@ -1641,7 +1641,7 @@ def test_the_notice_shows_the_coloured_form_only_when_held_back(qapp) -> None:
     QTest.mouseClick(ring, Qt.MouseButton.LeftButton)
     assert fenster._notice.label.textFormat() == Qt.TextFormat.RichText
     assert "NOT RESTOCKED" in fenster._notice.label.text()
-    assert "Not restocked: flares 1/9, dynamite 2/3" in fenster._notice.text
+    assert "Not restocked: flares 1/9\n" in fenster._notice.text
     ring.stop()
     voll, fenster2 = _vorrat_fenster(Supplies(414, (9, 9), (3, 3)))
     ring2 = fenster2._ring
@@ -1660,17 +1660,20 @@ def test_the_allowance_follows_the_length_of_the_trip() -> None:
     gestrichelten Linie: 1,0 kurz, 1,9 mittel, 2,7 lang (gemessen an seinen
     44 Knoten). (Flares, Dynamit), die fehlen dürfen."""
     from pvx_delve import window as dw
-    assert dw.allowed_missing(358, 95) == (2, 1)        # 1,0× auf Tiefe 95
-    assert dw.allowed_missing(680, 93) == (1, 1)        # 1,9×
-    assert dw.allowed_missing(872, 86) == (0, 0)        # 2,7×
+    assert dw.allowed_missing(358, 95) == (3, 2)        # 1,0× auf Tiefe 95
+    assert dw.allowed_missing(680, 93) == (2, 2)        # 1,9×
+    assert dw.allowed_missing(872, 86) == (1, 1)        # 2,7×
     assert dw.allowed_missing(217, 62) == dw.allowed_missing(358, 95)   # gleiche Länge, andere Tiefe
-    assert dw.allowed_missing(17, 64) == (2, 1)         # schon erkundet, fast umsonst
-    assert dw.allowed_missing(None, 95) == dw.allowed_missing(358, None) == (0, 0)
-    assert dw.allowed_missing(358, 0) == (0, 0)         # Basis: kein Grundpreis
+    assert dw.allowed_missing(17, 64) == (3, 2)         # schon erkundet, fast umsonst
+    assert dw.allowed_missing(None, 95) == dw.allowed_missing(358, None) == (1, 1)
+    assert dw.allowed_missing(358, 0) == (1, 1)         # Basis: kein Grundpreis
     v = Supplies(500, (10, 11), (3, 4))
     assert dw.too_short(v, (1, 1)) == ""
     assert dw.too_short(v, (0, 0)) == "flares 10/11, dynamite 3/4"
     assert dw.too_short(Supplies(500, (11, 11), (2, 4)), (2, 1)) == "dynamite 2/4"
+    # Nie mehr als die Hälfte, auch wenn die Strecke es erlaubte.
+    assert dw.too_short(Supplies(500, (2, 4), (1, 3)), (3, 2)) == "dynamite 1/3"
+    assert dw.too_short(Supplies(500, (1, 4), (0, 1)), (3, 2)) == "flares 1/4, dynamite 0/1"
 
 
 def _strecke(vorrat: Supplies, kosten: int | None, fehler: bool = False):
@@ -1690,8 +1693,16 @@ def _strecke(vorrat: Supplies, kosten: int | None, fehler: bool = False):
     return fenster, ring
 
 
-def test_a_short_trip_with_one_flare_missing_lets_you_go(qapp) -> None:
-    fenster, ring = _strecke(Supplies(500, (10, 11), (3, 3)), 217)
+def test_one_missing_is_fine_on_any_trip_and_costs_no_waiting(qapp) -> None:
+    fenster, ring = _strecke(Supplies(500, (10, 11), (2, 3)), 590)
+    assert not ring.isVisible()                 # weg mit dem ersten Klick
+    _abwarten(fenster)
+    assert "Not restocked" not in fenster._notice.text
+    ring.stop()
+
+
+def test_a_short_trip_with_three_flares_missing_lets_you_go(qapp) -> None:
+    fenster, ring = _strecke(Supplies(500, (8, 11), (3, 3)), 217)
     # Bis die Kosten gelesen sind, hält der Ring — aber nicht rot.
     assert ring.isVisible() and ring._wartet
     _abwarten(fenster)
@@ -1700,41 +1711,44 @@ def test_a_short_trip_with_one_flare_missing_lets_you_go(qapp) -> None:
     ring.stop()
 
 
-def test_a_long_trip_with_one_flare_missing_warns(qapp) -> None:
-    fenster, ring = _strecke(Supplies(500, (10, 11), (3, 3)), 590)     # 2,7× auf Tiefe 62
+def test_a_long_trip_with_two_flares_missing_warns(qapp) -> None:
+    fenster, ring = _strecke(Supplies(500, (9, 11), (3, 3)), 590)     # 2,7× auf Tiefe 62
     _abwarten(fenster)
     assert ring.holding() and not ring._wartet
-    assert "Not restocked: flares 10/11 for a long trip (590 Sulphite)" in fenster._notice.text
-    assert "Long trip (2.7× the depth's base cost) — needs full supplies" in fenster._notice.label.text()
+    assert "Not restocked: flares 9/11 for a long trip (590 Sulphite)" in fenster._notice.text
+    assert ("Long trip (2.7× the depth's base cost) — up to 1 flare and 1 dynamite may be missing"
+            in fenster._notice.label.text())
     QTest.mouseClick(ring, Qt.MouseButton.LeftButton)          # trotzdem los
     assert not ring.isVisible()
     ring.stop()
 
 
-def test_a_middle_trip_allows_exactly_one(qapp) -> None:
-    eins, ring1 = _strecke(Supplies(500, (10, 11), (3, 3)), 323)
-    _abwarten(eins)
+def test_a_middle_trip_allows_exactly_two(qapp) -> None:
+    zwei, ring1 = _strecke(Supplies(500, (9, 11), (3, 3)), 323)
+    _abwarten(zwei)
     assert not ring1.isVisible()
     ring1.stop()
-    zwei, ring2 = _strecke(Supplies(500, (9, 11), (3, 3)), 323)
-    _abwarten(zwei)
+    drei, ring2 = _strecke(Supplies(500, (8, 11), (3, 3)), 323)
+    _abwarten(drei)
     assert ring2.holding()
-    assert ("Medium trip (1.5× the depth's base cost) — up to 1 flare and 1 dynamite may be missing"
-            in zwei._notice.label.text())
+    # Von drei Dynamit nur eins, nie mehr als die Hälfte.
+    assert ("Medium trip (1.5× the depth's base cost) — up to 2 flares and 1 dynamite may be missing"
+            in drei._notice.label.text())
     ring2.stop()
 
 
-def test_unread_trip_costs_mean_full_supplies(qapp) -> None:
+def test_unread_trip_costs_count_as_a_long_trip(qapp) -> None:
     for kosten, fehler in ((None, False), (217, True)):
-        fenster, ring = _strecke(Supplies(500, (10, 11), (3, 3)), kosten, fehler)
+        fenster, ring = _strecke(Supplies(500, (9, 11), (3, 3)), kosten, fehler)
         _abwarten(fenster)
         assert ring.holding(), (kosten, fehler)
-        assert "Not restocked: flares 10/11" in fenster._notice.text
+        assert "Not restocked: flares 9/11" in fenster._notice.text
+        assert "Trip length not read — up to 1 flare" in fenster._notice.label.text()
         ring.stop()
 
 
 def test_much_missing_warns_at_once_without_waiting(qapp) -> None:
-    fenster, ring = _strecke(Supplies(500, (8, 11), (3, 3)), 100)
+    fenster, ring = _strecke(Supplies(500, (7, 11), (3, 3)), 100)
     assert ring.holding() and not ring._wartet
     assert "More missing than any trip allows" in fenster._notice.label.text()
     _abwarten(fenster)
@@ -1745,17 +1759,17 @@ def test_a_second_click_while_waiting_was_held_back_and_says_so_in_red(qapp) -> 
     """Peter, 2026-12-24: grün angezeigt, "obwohl der Start durch fehlen von
     Explosives verhindert wurde". Der Ring nahm beide Klicks, das Spiel
     keinen: Der Hinweis ist rot und sagt, was fehlt."""
-    fenster, ring = _strecke(Supplies(500, (10, 11), (3, 3)), 590)
+    fenster, ring = _strecke(Supplies(500, (9, 11), (3, 3)), 590)
     QTest.mouseClick(ring, Qt.MouseButton.LeftButton)
     assert not ring.isVisible()
     _abwarten(fenster)
-    assert "Not restocked: flares 10/11 for a long trip (590 Sulphite)" in fenster._notice.text
+    assert "Not restocked: flares 9/11 for a long trip (590 Sulphite)" in fenster._notice.text
     assert "NOT RESTOCKED" in fenster._notice.label.text()
     ring.stop()
 
 
 def test_a_second_click_while_waiting_on_enough_supplies_asks_to_click_again(qapp) -> None:
-    fenster, ring = _strecke(Supplies(500, (10, 11), (3, 3)), 217)
+    fenster, ring = _strecke(Supplies(500, (9, 11), (3, 3)), 217)
     QTest.mouseClick(ring, Qt.MouseButton.LeftButton)
     _abwarten(fenster)
     assert "Not restocked" not in fenster._notice.text
@@ -1795,11 +1809,11 @@ def test_the_badge_shows_the_supplies_right_after_the_key(qapp) -> None:
     _abwarten(fenster)
     ring.stop()
     assert not ring._badge.isVisible()                  # geht mit dem Ring
-    assert dw.supply_badge_html(Supplies(1, (8, 11), (3, 3)), None, True).count("✗") == 1
+    assert dw.supply_badge_html(Supplies(1, (7, 11), (3, 3)), None, True).count("✗") == 1
 
 
 def test_a_long_trip_turns_the_ring_red_before_the_click(qapp) -> None:
-    quelle, fenster, ring, _ = _druck(Supplies(500, (10, 11), (3, 3)), kosten=590)
+    quelle, fenster, ring, _ = _druck(Supplies(500, (9, 11), (3, 3)), kosten=590)
     assert "…" in _schild(ring) and not ring._gesperrt   # wartet auf die Kosten
     _abwarten(fenster)
     assert "✗" in _schild(ring) and ring._gesperrt       # vor dem Klick schon rot
@@ -1813,7 +1827,7 @@ def test_a_long_trip_turns_the_ring_red_before_the_click(qapp) -> None:
 
 
 def test_a_short_trip_known_before_the_click_lets_you_go_at_once(qapp) -> None:
-    quelle, fenster, ring, _ = _druck(Supplies(500, (10, 11), (3, 3)), kosten=217)
+    quelle, fenster, ring, _ = _druck(Supplies(500, (9, 11), (3, 3)), kosten=217)
     _abwarten(fenster)
     assert "…" not in _schild(ring) and "✗" not in _schild(ring) and not ring._gesperrt
     QTest.mouseClick(ring, Qt.MouseButton.LeftButton)
@@ -1899,7 +1913,7 @@ def test_an_old_press_does_not_decide_for_the_current_one(qapp) -> None:
         return BILD._replace(node_cost=590)
     bilder = []
     fenster = quelle.fenster(grab=lambda ganz: bilder.append(ganz) or f"Bild {len(bilder)}",
-                             read=lesen, read_supplies=lambda bild: Supplies(500, (10, 11), (3, 3)))
+                             read=lesen, read_supplies=lambda bild: Supplies(500, (9, 11), (3, 3)))
     fenster._hotkey.held = lambda: True
     ring = fenster._ring
     ring.start()
@@ -1981,22 +1995,22 @@ def test_an_unread_dynamite_shows_a_question_mark_and_keeps_the_picture(qapp) ->
 
 
 
-def test_one_dynamite_may_be_missing_except_on_a_long_trip(qapp) -> None:
+def test_two_dynamite_may_be_missing_except_on_a_long_trip(qapp) -> None:
     """Peter: "Danymite wird in der Regel nur bei Mauern benötigt und die sind
-    seltener" — eins darf fehlen, auf langer Strecke nicht; zwei nie."""
-    kurz, f1, ring1, _ = _druck(Supplies(500, (12, 12), (3, 4)), kosten=217)
+    seltener" — zwei dürfen fehlen, auf langer Strecke eins; drei nie."""
+    kurz, f1, ring1, _ = _druck(Supplies(500, (12, 12), (2, 4)), kosten=217)
     _abwarten(f1)
     assert not ring1._gesperrt and "✓" in _schild(ring1).split("🧨")[1]
     ring1.stop()
-    lang, f2, ring2, _ = _druck(Supplies(500, (12, 12), (3, 4)), kosten=590)
+    lang, f2, ring2, _ = _druck(Supplies(500, (12, 12), (2, 4)), kosten=590)
     _abwarten(f2)
     assert ring2._gesperrt and "✗" in _schild(ring2).split("🧨")[1]
     ring2.stop()
-    zwei, f3, ring3, _ = _druck(Supplies(500, (12, 12), (2, 4)), kosten=217)
+    drei, f3, ring3, _ = _druck(Supplies(500, (12, 12), (1, 4)), kosten=217)
     assert ring3._gesperrt and "…" not in _schild(ring3)       # sofort, ohne zu warten
     QTest.mouseClick(ring3, Qt.MouseButton.LeftButton)
     _abwarten(f3)
-    assert "Not restocked: dynamite 2/4" in f3._notice.text
+    assert "Not restocked: dynamite 1/4" in f3._notice.text
     assert "More missing than any trip allows" in f3._notice.label.text()
     ring3.stop()
 

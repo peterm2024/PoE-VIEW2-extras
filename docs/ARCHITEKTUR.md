@@ -312,17 +312,24 @@ nodes and the depth of the destination node". Der Faktor ist die Länge
 der gestrichelten Linie: Das Spiel wählt selbst den Startpunkt, portet
 dorthin, und die Linie von dort zum Ziel ist die Fahrt (Peter; zuerst
 hatte ich ein Zwischenfeld mitgezählt). Genau auf ihr braucht man die
-Flares. Regel (`_FAHRTEN`, `trip_kind`): unter 1,45× kurz (2 Flares,
-1 Dynamit dürfen fehlen), unter 2,3× mittel (je 1), sonst lang (nichts).
-Dynamit kurz "immer voll", dann eine Stufe sparsamer als die Flares
-(Peter: "Danymite wird in der Regel nur bei Mauern benötigt"). Ohne
-gelesene Kosten oder Tiefe gilt voll. Gemessen
+Flares. Regel (`_FAHRTEN`, `trip_kind`): unter 1,45× kurz (3 Flares,
+2 Dynamit dürfen fehlen), unter 2,3× mittel (je 2), sonst lang (je 1).
+Dynamit eine Stufe sparsamer als die Flares
+(Peter: "Danymite wird in der Regel nur bei Mauern benötigt"). Bis zum
+2026-12-29 war es je eins weniger; Peter: "großzügiger mit dem Restock ...,
+so dass man auch bei langen Strecken sich nicht 100% sicher sein kann, alle
+aufgefüllt zu haben". Anlass: GGG rät von Programmen ab, die einen Klick je
+nach gelesenem Ergebnis sperren (Forum, Thread 3518296, 2024); der Ring soll
+an einen fast leeren Vorrat erinnern, nicht das Nachsehen ersetzen. Nie darf
+mehr als die Hälfte fehlen (`_frei`), sonst liefe mit kleinem Vorrat
+jemand mit 1 von 3 Dynamit los. Ohne gelesene Kosten oder Tiefe gilt "lang". Gemessen
 bisher nur 3 und 4 Flares für einen Knoten zu 323 (Tiefe 78) — der
 Vorrat steht seit dem 2026-12-24 bei jeder Ablesung im Delve-Speicher,
 die Stufen lassen sich also später nachrechnen. Den Vorrat liest
 `_ring_geklickt` sofort, die Kosten erst der Hintergrund (0,7–0,9 s nach
 dem Klick, an den Log-Zeitstempeln gemessen). Daher: Fehlt mehr, als
-irgendeine Strecke erlaubt, warnt der Ring sofort; fehlt wenig, hält er
+irgendeine Strecke erlaubt, warnt der Ring sofort; fehlt nur, was jede
+erlaubt, wartet er nicht; dazwischen hält er
 in seiner normalen Farbe (`CursorRing.wait`), und `_kosten_entscheiden`
 lässt ihn nach dem Lesen los (`release`) oder färbt ihn rot
 (`confirm_hold`). Hat der Nutzer inzwischen ein zweites Mal geklickt,

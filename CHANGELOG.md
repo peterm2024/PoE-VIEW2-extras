@@ -14,6 +14,14 @@ Extras, ab Werk aus.
   Smuggler's Cache, Forbidden Tome und Pantheon-Boss. Die Suche findet sie, auch
   über den Namen des Gottes ("solaris"), der Tooltip nennt sie.
 
+## Delve - unveröffentlicht
+
+- **Roter Ring erst bei größerem Mangel** (Peter: "großzügiger mit dem
+  Restock"): Auf jeder Strecke darf eine Flare und ein Dynamit mehr fehlen als
+  bisher, also auf kurzer 3 und 2, auf mittlerer je 2, auf langer je 1, aber nie
+  mehr als die Hälfte. Fehlt höchstens je eins, wartet der Ring auch nicht mehr
+  auf die Kosten der Strecke.
+
 ## Kingsmarch - unveröffentlicht
 
 - **Roter Rahmen bei Raulf** (Peter: "mit rotem Rand. ... Die beiden wären
