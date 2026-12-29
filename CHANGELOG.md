@@ -42,6 +42,8 @@ Extras, ab Werk aus.
   mir?"): nur noch Raulfs Angebote, das Urteil vorn, das beste oben, daneben
   ein Balken von billig bis teuer mit ▼ beim eigenen Billigsten. Darunter je Beruf und Rang der günstigste Lohn bisher.
   "Looking for" und "Leave idle if another is" sind weg.
+- **Derselbe Balken im Reiter "Your workers"** (Peter: "auch bei den eigenen
+  Arbeitern"); die Prozentzahlen stehen dort im Tooltip.
 - Hilfe zum Reiter "Shipping" freundlicher (Peter: "Baue deinen eigenen
   Spickzettel, indem du die einzelnen Häfen abfährst").
 

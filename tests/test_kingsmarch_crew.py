@@ -18,6 +18,7 @@ from pvx_kingsmarch import crew
 from pvx_kingsmarch import crew_panel as cp
 from pvx_kingsmarch import recruits as r
 from pvx_kingsmarch import workers as w
+from pvx_kingsmarch.price_bar import BAR_ROLE, PriceBar
 from pvx_kingsmarch.recruits import Recruit, Skill
 
 JETZT = datetime(2026, 12, 27, 5, 0)
@@ -295,7 +296,7 @@ def test_the_table_shows_wage_output_and_verdict(tabelle) -> None:
     assert not tabelle.hint.isHidden()
     assert _spalte(tabelle, cp.BEST_COL) == ["🌾 Farming IV", "🌾 Farming III", "⛵ Shipping III",
                                              "🔨 Smelting IV"]
-    assert _spalte(tabelle, cp.VERDICT_COL) == ["✅ use first", "💤 leave idle, 319/h is 42% cheaper",
+    assert _spalte(tabelle, cp.VERDICT_COL) == ["✅ use first", "💤 leave idle",
                                                 "✅ use first", "✅ use first"]
     # Peter, 2026-12-27: "mache eine weitere Spalte mit Gold pro 1000 Barren".
     assert _spalte(tabelle, cp.THOUSAND_COL) == ["1,303", "2,260", "", "2,979"]
@@ -311,7 +312,16 @@ def test_the_table_shows_wage_output_and_verdict(tabelle) -> None:
     assert tabelle.tiles.tiles[2][:3] == ("🚪 1", "too expensive, release", "bad")
     [rot] = [z for z in range(4) if "release" in tabelle.table.item(z, cp.VERDICT_COL).text()]
     zelle = tabelle.table.item(rot, cp.VERDICT_COL)
-    assert zelle.text() == "🚪 too expensive, release: 319/h is 42% cheaper"
+    assert zelle.text() == "🚪 too expensive, release"
+    assert zelle.toolTip() == "Farming III: leave idle, 319/h is 42% cheaper"
+    # Peter, 2026-12-29: "Den Balken könnten wir auch bei den eigenen Arbeitern".
+    preis, grenze = tabelle.table.item(rot, cp.BAR_COL).data(BAR_ROLE)
+    assert preis == pytest.approx((417 / 2.05) / (319 / 2.72)) and preis > grenze == pytest.approx(100 / 85)
+    assert isinstance(tabelle.table.itemDelegateForColumn(cp.BAR_COL), PriceBar)
+    tabelle.table.sortByColumn(cp.BAR_COL, Qt.SortOrder.DescendingOrder)
+    assert _spalte(tabelle, cp.WAGE_COL)[0] == "417"        # der teuerste Vergleich zuerst
+    [rot] = [z for z in range(4) if "release" in tabelle.table.item(z, cp.VERDICT_COL).text()]
+    zelle = tabelle.table.item(rot, cp.VERDICT_COL)
     assert zelle.foreground().color().name() == tone_color(tabelle, "bad")
     assert tabelle.table.item(rot, cp.WAGE_COL).text() == "417"
 
@@ -410,5 +420,5 @@ def test_a_key_press_fills_the_table(monkeypatch) -> None:
     assert fenster.tabs.tabText(2) == "👷 Your workers"
     assert fenster.crew.table.rowCount() == len(FREI + HIER)
     spalte = _spalte(fenster.crew, cp.VERDICT_COL)
-    assert "✅ use 2nd, 581/h is 2% cheaper" in spalte
+    assert "✅ use 2nd" in spalte
     fenster.close()

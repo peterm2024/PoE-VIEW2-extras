@@ -52,7 +52,8 @@ cheaper. A waste of gold, better roll again.
 The tab lists Raulf's last offers with the same verdicts, best first. The bar next to each
 goes from cheap to dear, the line is the offer and ▼ your own cheapest; from the red part on, better roll again. The table below shows the lowest wage he has asked for
 per job and rank; the rank that gives you most for your gold is green.
-All your own workers read this way are listed in the tab <b>Your workers</b>.
+All your own workers read this way are listed in the tab <b>Your workers</b>,
+with the same bar: ▼ is your cheapest for the same work.
 To fill it, untick <i>Show Idle Only</i> in Raulf's window and press the key
 once per page. PoE-VIEW2 compares the number the game shows above the list:
 as soon as that many have been read within 15 minutes, the others count as gone.

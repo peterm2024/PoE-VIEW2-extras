@@ -1176,6 +1176,10 @@ Taste liest immer für die gespielte Liga und schaltet dorthin zurück; die
 zuletzt gelesene Liste steht nur bei ihrer Liga, sonst würde sie mit den
 Arbeitern einer anderen verglichen.
 
+**Derselbe Balken wie bei Raulfs Angeboten** (§4.84; Peter, 2026-12-29: "auch
+bei den eigenen Arbeitern"). Die Spalte "Use" nennt deshalb nur noch den Rat, die
+Zahlen und wo der Billigere arbeitet stehen im Tooltip.
+
 Menge und Wert rechnen mit dem wertvollsten Erz (Verisium); welches gerade
 dran ist, steht nur auf den Schildern. Eine unlesbare Datei wird nicht
 überschrieben. An zehn Bildern kamen genau die 18 Arbeiter heraus, die das

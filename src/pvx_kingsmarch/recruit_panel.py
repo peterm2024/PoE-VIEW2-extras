@@ -659,8 +659,7 @@ class RecruitPanel(QWidget):
                  look.with_symbol(urteil.skill.job, _name(urteil.skill)),
                  _gold(urteil.price) + einheit,
                  "nobody yet" if eigen is None else _gold(eigen) + einheit, ""),
-                None if eigen is None else (urteil.price / eigen,
-                                            100 / (100 - advice.limit(urteil.skill))))
+                advice.scale(urteil.price, urteil.skill, self._eigene))
 
     def _preis_tipp(self, job: str, rang: int, loehne: list[int] | None) -> str:
         eigene = [w.wage for w in self._eigene for s in w.skills if s == Skill(job, rang)]

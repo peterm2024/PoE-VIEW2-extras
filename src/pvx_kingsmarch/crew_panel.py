@@ -12,12 +12,13 @@ from PySide6.QtWidgets import (QAbstractItemView, QLabel, QTableWidget, QTableWi
 
 from poe_view.extras.api import Tile, TileRow, tone_color
 from pvx_kingsmarch import advice, crew, look, output, recruit_log
-from pvx_kingsmarch.recruits import JOBS, RANKS
+from pvx_kingsmarch.price_bar import BAR_ROLE, PriceBar
+from pvx_kingsmarch.recruits import JOBS, RANKS, work_price
 
 COLUMNS = ("Name", "Jobs", "Wage/h", "Seen at", "Best for", "Makes/h",
-           "Gold/1,000", "Value/gold", "Use")
+           "Gold/1,000", "Value/gold", "Cheap … dear", "Use")
 (NAME_COL, JOBS_COL, WAGE_COL, WORKS_COL, BEST_COL, MAKES_COL, THOUSAND_COL, VALUE_COL,
- VERDICT_COL) = range(len(COLUMNS))
+ BAR_COL, VERDICT_COL) = range(len(COLUMNS))
 _NAME = QSize(147, 28)
 MAX_WORKERS = 90                # so viele Plätze hat Kingsmarch ("19/90")
 # Qts eigene Breite reicht am echten Windows nicht: "Disenchanti…" (2026-12-27).
@@ -77,11 +78,14 @@ class CrewPanel(QWidget):
                 (THOUSAND_COL, "Wage for 1,000 bars, ore or crops, whatever this worker makes.\n"
                                "Miners and smelters: with Verisium. The lower the better."),
                 (VALUE_COL, "Shipment value the work adds for each gold of wage."),
+                (BAR_COL, "The line is this worker, ▼ your cheapest for the same work. Right end:\n"
+                          "four times as dear or more. In the red part, let the cheaper one work."),
                 (VERDICT_COL, "Who does the same work for the least gold? How long it takes does\n"
                               "not count. Shipping and Mapping: the least gold per rank, for a\n"
                               "crew of six. Release: that is so for every job they have.\n"
-                              "Hover over a cell for the other jobs.")):
+                              "Hover over a cell for the numbers and the other jobs.")):
             self.table.horizontalHeaderItem(col).setToolTip(text)
+        self.table.setItemDelegateForColumn(BAR_COL, PriceBar(self.table))
         self.table.verticalHeader().setVisible(False)
         self.table.verticalHeader().setDefaultSectionSize(_NAME.height() + 4)
         self.table.setIconSize(_NAME)
@@ -142,9 +146,12 @@ class CrewPanel(QWidget):
         rat = {s: toene[s][0]
                + (f" (now {p.best.works})" if p.best and p.best.works not in ("", crew.IDLE, s.job)
                   else "") for s, p in platz.items()}
-        ton, urteilstext = toene[best][1], rat[best]
+        # Der Abstand steht im Balken, die Zahl dazu im Tooltip.
+        ton, urteilstext = toene[best][1], toene[best][0].partition(", ")[0]
         if weg:
-            ton, urteilstext = look.BAD, "too expensive, release: " + rat[best].partition(", ")[2]
+            ton, urteilstext = look.BAD, "too expensive, release"
+        balken = advice.scale(work_price(w.wage, best), best, alle)
+        assert balken is not None               # er selbst ist ja dabei
         werte: list[tuple[str, float | str]] = [
             ("", w.name),
             ("  ".join(look.with_symbol(s.job, RANKS[s.rank - 1]) for s in w.skills), w.skills[0].job),
@@ -156,6 +163,7 @@ class CrewPanel(QWidget):
             ("" if je_tausend is None else f"{je_tausend:,.0f}",
              float("inf") if je_tausend is None else je_tausend),
             (str(je_gold) if je_gold is not None else "", -1 if je_gold is None else je_gold),
+            ("", balken[0]),
             (look.verdict(ton, urteilstext), 1 + platz[best].cheaper if weg else platz[best].cheaper),
         ]
         for col, (text, wert) in enumerate(werte):
@@ -166,7 +174,9 @@ class CrewPanel(QWidget):
                 zelle.setToolTip("\n".join(f"{s.job} {RANKS[s.rank - 1]}" for s in w.skills))
             if col == VERDICT_COL and ton:
                 zelle.setForeground(QBrush(QColor(tone_color(self.table, ton))))
-            if col == VERDICT_COL:
+            if col == BAR_COL:
+                zelle.setData(BAR_ROLE, balken)
+            if col in (BAR_COL, VERDICT_COL):
                 zelle.setToolTip("\n".join(f"{s.job} {RANKS[s.rank - 1]}: {t}" for s, t in rat.items()))
             if col in (NAME_COL, WORKS_COL):
                 zelle.setToolTip(f"Last read {w.seen:%Y-%m-%d %H:%M}")

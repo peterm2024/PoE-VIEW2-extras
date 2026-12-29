@@ -82,6 +82,13 @@ def limit(skill: Skill) -> int:
     return _TOO_COSTLY if skill.job in TEAM else IDLE_FROM
 
 
+def scale(price: float, skill: Skill, workers: Iterable[Worker]) -> tuple[float, float] | None:
+    """Für den Balken (§price_bar): Preis und Grenze als Vielfaches des billigsten
+    eigenen, ``None`` = das kann noch keiner."""
+    eigen = cheapest(skill, workers)
+    return None if eigen is None else (price / eigen, 100 / (100 - limit(skill)))
+
+
 def fair(recruit: Recruit, skill: Skill, workers: Iterable[Worker]) -> str | None:
     """Ob einer von Raulf taugt, falls man noch jemanden braucht: Eingestellt
     dürfte er arbeiten, die eigenen sind nicht deutlich billiger (§advise).
