@@ -30,10 +30,14 @@ def trip_tiles(data: dl.DelveData, character_level: int = 0) -> list[Tile]:
     if not data.trips:
         return [Tile("–", "no Delve trips in the game log yet")]
     abschnitte = sum(len(t.delved) for t in data.trips)
-    sekunden = sum((t.ended - t.started).total_seconds() for t in data.trips if t.ended)
+    # Eine laufende Auswahl zeigte "–" (Peter, 2026-12-29: "irgendwas stimmt
+    # glaub ich nicht").
+    sekunden = sum(t.seconds(data.readings) for t in data.trips)
+    laeuft = " so far" if any(t.ended is None for t in data.trips) else ""
     kacheln = [Tile(format_duration(sekunden) if sekunden else "–",
-                    f"in the mine · {abschnitte} {'area' if abschnitte == 1 else 'areas'}",
-                    tip="From entering the mine to leaving it, finished trips only.\n"
+                    f"in the mine{laeuft} · {abschnitte} {'area' if abschnitte == 1 else 'areas'}",
+                    tip="From entering the mine to leaving it; for the trip you are on,\n"
+                        "to the last thing known of it.\n"
                         "An area is a loading screen, not a node.")]
     if data.xp:
         xp, zeit = sum(x.gain for x in data.xp), sum(x.seconds for x in data.xp)

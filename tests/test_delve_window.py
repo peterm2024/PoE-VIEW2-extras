@@ -11,6 +11,7 @@ from PySide6.QtGui import QColor, QMouseEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
+from poe_view.extras.api import format_duration
 from pvx_delve import trips as dl
 from pvx_delve.bosses import AZURITE, BOSS, CITY, FOSSILS, boss_of, node_kinds
 from pvx_delve.mine import MineMap, Section
@@ -1251,6 +1252,36 @@ def test_the_trip_in_tiles(qapp) -> None:
     data.trips[1].deaths = []
     assert dt.trip_tiles(data)[-1] == dt.Tile("0", "deaths")         # ohne Level kein Bereich
     assert dt.trip_tiles(dl.DelveData()) == [dt.Tile("–", "no Delve trips in the game log yet")]
+
+
+@pytest.mark.parametrize(("womit", "zeit"), [
+    ("nichts", "1:30"), ("ablesung", "10:00"), ("kills", "8:20"), ("vendor", "6:40"),
+    ("tod", "5:00")])
+def test_the_trip_you_are_on_has_a_duration_too(womit, zeit) -> None:
+    """Peter, 2026-12-29, nach einer Stunde in der Mine stand dort "–"."""
+    laeuft = dl.Trip(t(0), None, [dl.Area(t(0), t(90), 34), dl.Area(t(90), None, 79)])
+    daten = dl.DelveData([laeuft], readings=[dl.Reading(t(-500), 900)])
+    if womit == "ablesung":
+        daten.readings.append(dl.Reading(t(600), 700))
+    elif womit == "kills":
+        laeuft.kills.append((t(500), 1))
+    elif womit == "vendor":
+        laeuft.vendor.append((t(400), "Trade accepted"))
+    elif womit == "tod":
+        laeuft.deaths.append(t(300))
+    assert dt.trip_tiles(daten)[0][:2] == (zeit, "in the mine so far · 1 area")
+    daten.trips.insert(0, _trip(-5000, -4000, 34, 76))
+    summe = dt.trip_tiles(daten)[0]
+    assert summe[0] == format_duration(1000 + laeuft.seconds(daten.readings))
+    assert summe[1].startswith("in the mine so far")
+
+
+def test_old_names_lose_the_capital_after_the_apostrophe(tmp_path) -> None:
+    alt = dl.DelveData(readings=[
+        dl.Reading(t(0), None, 99, 79, 358, "Necromancer'S Excavation, Abyssal Depths")])
+    dl.save(tmp_path / "d.json", alt)
+    assert dl.load(tmp_path / "d.json").readings[0].note == \
+        "Necromancer's Excavation, Abyssal Depths"
 
 
 def test_tiles_in_colour_and_only_the_new_ones_are_seen(qapp) -> None:

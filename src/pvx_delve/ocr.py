@@ -250,7 +250,11 @@ def _ganze_woerter(woerter: list[Word]) -> list[Word]:
     """"Depth:" und "Cost:" wiederherstellen. Von der grauen Schrift kam
     einmal nur "D" und "C" an (2026-12-20, 12:12:51), "Level:" und "Sulphite"
     dagegen immer: "Cost" steht ganz links in der Zeile von "Sulphite",
-    "Depth" ganz links in der Zeile über "Level"."""
+    "Depth" ganz links in der Zeile über "Level". Und einmal kam in jeder
+    Größe "BEPTH:" an (2026-12-29, 02:26:39), der Knoten fehlte."""
+    woerter = [w._replace(text="Depth:") if re.fullmatch(r"\wepth:?", w.text, re.IGNORECASE)
+               else w for w in woerter]
+
     def ganz_links(anker: Word, hoch: float) -> Word | None:
         zeile = [w for w in woerter if w.x <= anker.x
                  and abs(w.y - (anker.y - hoch)) < anker.h * 0.6 and anker.x - w.x < anker.h * 14]
@@ -336,6 +340,12 @@ def parse_tooltip(woerter: list[Word]) -> dict[str, int | None]:
             "node_cost": _beschriftet(woerter, "cost")}
 
 
+def capitalized(name: str) -> str:
+    """"NECROMANCER'S EXCAVATION" → "Necromancer's Excavation". ``str.title``
+    machte "Necromancer'S" daraus (Peters Bild, 2026-12-29)."""
+    return re.sub(r"(?<![\w'])\w", lambda m: m[0].upper(), name.lower())
+
+
 def _name_im_tooltip(woerter: list[Word]) -> str:
     """Die zwei Namenszeilen über "Depth:" — "Azurite Cavity, Fungal Caverns"."""
     woerter = _ganze_woerter(woerter)
@@ -357,7 +367,7 @@ def _name_im_tooltip(woerter: list[Word]) -> str:
     texte = [" ".join(w.text for w in sorted(z, key=lambda w: w.x)) for z in zeilen]
     # Erst aussortieren, dann die letzten zwei: Zwischen Biom und "Depth:"
     # kam auch einmal eine einzelne "1" an.
-    texte = [t.title() for t in texte if re.fullmatch(r"[A-Za-z' \-]{4,}", t)]
+    texte = [capitalized(t) for t in texte if re.fullmatch(r"[A-Za-z' \-]{4,}", t)]
     return ", ".join(texte[-2:])
 
 

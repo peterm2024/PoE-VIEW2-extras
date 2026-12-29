@@ -104,7 +104,9 @@ stays until you use it; switch it off under *Settings → Extras*.
 
 **Mini map** at the right edge: your own mine, grown from the ring's pictures,
 with depth and monster level; the greener the ground, the more experience that
-depth promises at your level. Each league's mine is its own file; to start one
+depth promises at your level. Drag to move the view, use the mouse wheel to
+zoom, double-click to return to the node you last clicked; arrows at the top
+show where more paths are out of view. Each league's mine is its own file; to start one
 over, close PoE-VIEW2 and delete `delve-map-<account>-<league>.json` in the
 data folder.
 
@@ -112,7 +114,8 @@ Without the ring, type your Sulphite and depth under **Add reading…**: two
 readings in one trip show how much XP each Sulphite brought.
 
 Right-click the graph or the mini map to **save it as a picture** (PNG, in
-Documents\PoE-VIEW2 unless you pick another folder).
+Documents\PoE-VIEW2 unless you pick another folder); the mini map is always
+saved as a whole.
 
 The numbers in a node's tooltip are read twice: with the text recognition
 built into Windows, and by comparison with small digit shapes. Pictures that

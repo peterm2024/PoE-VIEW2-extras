@@ -95,6 +95,16 @@ class Trip:
     # danach heißt sie nur noch "… (earlier)". Leer = noch nicht bekannt.
     league: str = ""
 
+    def seconds(self, readings: list["Reading"]) -> float:
+        """Die Dauer. Läuft er noch, bis zum Letzten, was von ihm bekannt ist,
+        nicht bis jetzt: Bei geschlossenem Spiel zählte sie sonst weiter.
+        ``readings`` dürfen alle sein, frühere sagen dann nichts Neues."""
+        letzte = self.ended or max(
+            [self.started, *(a.entered for a in self.areas), *self.deaths,
+             *(z for z, _was in self.vendor), *(z for z, _n in self.kills),
+             *(r.at for r in readings)])
+        return (letzte - self.started).total_seconds()
+
     @property
     def delved(self) -> list[Area]:
         """Die Abschnitte ohne die Basis."""
@@ -627,7 +637,9 @@ def load(path: Path) -> DelveData:
         # Bild dazu.
         readings=alle("readings", lambda e: Reading(
             lesen(e[0]), _zahl(e[1]), _zahl(e[2]), int(e[3]) if len(e) > 3 else 0,
-            _zahl(e[4]) if len(e) > 4 else None, str(e[5]) if len(e) > 5 else "")))
+            _zahl(e[4]) if len(e) > 4 else None,
+            # Bis 2026-12-29 so geschrieben (§ocr.capitalized).
+            str(e[5]).replace("'S ", "'s ") if len(e) > 5 else "")))
 
 
 def _zahl(wert) -> int | None:

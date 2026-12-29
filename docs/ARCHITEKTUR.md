@@ -667,6 +667,20 @@ zuerst; versteckt bei nur einer; unbekannte als "Unknown league"). Die
 Mini-Karte zeigt die Mine der gewählten Liga (`MapStore.load(league)`),
 der Ring schreibt weiter in die laufende.
 
+**Mini-Karte: fester Maßstab, verschiebbarer Ausschnitt.** Bis 2026-12-29
+schrumpfte die Karte, bis alles hineinpasste; nach zwei langen Seitenwegen
+(26 Knoten nach links, 12 nach rechts) war die Mine kaum noch zu erkennen.
+Peter: "Wir sollten den Zoom-Level der Minikarte nicht ändern, aber den
+sichtbaren Ausschnitt mit der Maus verschieben können", dann: "Evtl auch ein
+Mausrad-Zoom, aber in maßen." Jetzt gelten `SCALE` = 8 Pixel je Tiefe, bis
+jemand am Rad dreht (4 bis 16, um die Stelle unter der Maus). Ziehen
+verschiebt, höchstens bis zum Ende der Mine; Doppelklick stellt Maßstab und
+Ausschnitt auf den roten Knoten zurück. Von selbst springt der Ausschnitt
+nur, wenn ein neuer Knoten angeklickt oder die Liga gewechselt wurde
+(`_stand`), nicht bei jedem Neuzeichnen des Fensters. Pfeile neben den
+Überschriften zeigen, auf welcher Seite noch Wege liegen, die man nicht
+sieht. Ausschnitt und Maßstab werden nicht gespeichert.
+
 **Mini-Karte: eine Datei je Liga, Leeren nur von Hand.** Bis 2026-12-25
 standen alle Minen eines Kontos in `delve-map-<Konto>.json` (eine Zeile,
 ein Abschnitt je Liga), und der Rechtsklick bot "Clear this map". Peter:
@@ -859,7 +873,9 @@ Images in optimaler Auflösung exportieren"). `QWidget.grab` lieferte die
 Größe des Fensters, die Mini-Karte also 164 Pixel breit. Jetzt zeichnet
 `image_export.render_widget` neu mit `LONG_SIDE` = 4000 Pixeln an der
 langen Seite; der Atlas (`AtlasView.image`) dabei immer ganz, gleich wohin
-gezoomt ist — ein Ausschnitt lässt sich aus 4000 Pixeln schneiden. Größe
+gezoomt ist — ein Ausschnitt lässt sich aus 4000 Pixeln schneiden. Ebenso
+die Mini-Karte: `MineMapView.image` zeichnet eine eigene, so breit, wie die
+Mine es braucht. Größe
 der Dateien: Atlas 1,2 MB, Mini-Karte 85 KB, Graph 31 KB.
 
 Farben gerechnet gegen den Grund #1b1f24: Schrift 13,3:1, erledigte

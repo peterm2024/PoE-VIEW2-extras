@@ -8,10 +8,13 @@ import math
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QPointF, QRectF
-from PySide6.QtGui import QColor, QImage, QPainter, QPen
+from PySide6.QtCore import QPoint, QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QImage, QPainter, QPen, QWheelEvent
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 
 from poe_view import config
+from poe_view.extras.api import LONG_SIDE
 from pvx_delve import mine as dm
 from pvx_delve import minimap as mm
 
@@ -467,7 +470,10 @@ def test_a_broken_old_file_is_put_aside_without_a_crash() -> None:
 
 def _leiste(mine: dm.MineMap, level=86, hoehe=500) -> mm.MineMapView:
     leiste = mm.MineMapView()
-    leiste.resize(mm.WIDTH, hoehe)
+    # Breiter als im Programm: Offscreen sind die Zahlen am Rand so breit, dass
+    # dazwischen nur 28 statt 90 Pixel blieben.
+    leiste.setFixedWidth(mm.WIDTH + 62)
+    leiste.resize(mm.WIDTH + 62, hoehe)
     leiste.set_map(mine, level)
     return leiste
 
@@ -486,15 +492,154 @@ def test_the_strip_is_to_scale_and_shows_the_best_range(qapp) -> None:
     a, b, c = leiste.point(0, 700), leiste.point(20, 700), leiste.point(0, 720)
     assert math.isclose(b.x() - a.x(), c.y() - a.y())
     assert leiste.depth_at(a.y()) == 70
-    assert leiste.point(0, 1130).y() < leiste.height()
     assert leiste.tooltip_at(a.y()).startswith("Depth 70 · monster level 76\n")
 
 
-def test_a_long_side_path_stays_inside_the_strip(qapp) -> None:
-    for richtung in (-1, 1):
-        leiste = _leiste(dm.MineMap({(x * richtung, 600) for x in range(0, 400)}))
-        x = leiste.point(399 * richtung, 600).x()
-        assert 0 <= x <= leiste.width() and 0 <= leiste.point(0, 0).x() <= leiste.width()
+def _ziehen(leiste: mm.MineMapView, dx: int, dy: int) -> None:
+    von = QPoint(113, 250)
+    QTest.mousePress(leiste, Qt.MouseButton.LeftButton, pos=von)
+    QTest.mouseMove(leiste, von + QPoint(dx, dy))
+    QTest.mouseRelease(leiste, Qt.MouseButton.LeftButton, pos=von + QPoint(dx, dy))
+
+
+# Wie Peters Mine am 2026-12-29: 26 Knoten nach links, 12 nach rechts.
+BREIT = dm.MineMap({(0, y) for y in range(0, 1000)} | {(x, 980) for x in range(-261, 124)},
+                   set(), (123, 980))
+
+
+def test_a_long_side_path_does_not_shrink_the_mine(qapp) -> None:
+    """Peter, 2026-12-29: "Wir sollten den Zoom-Level der Minikarte nicht
+    ändern"."""
+    for mine, hoehe in ((BREIT, 500), (BREIT, 1250), (dm.MineMap({(0, 5)}), 500)):
+        leiste = _leiste(mine, hoehe=hoehe)
+        a, b = leiste.point(0, 0), leiste.point(10, 10)
+        assert (b.x() - a.x(), b.y() - a.y()) == (mm.SCALE, mm.SCALE)
+
+
+def _zu_sehen(leiste, x, y) -> bool:
+    return leiste._flaeche().contains(leiste.point(x, y))
+
+
+def test_the_view_starts_at_the_last_node_and_can_be_dragged(qapp) -> None:
+    leiste = _leiste(BREIT)
+    assert _zu_sehen(leiste, 123, 980) and not _zu_sehen(leiste, 0, 980)
+    assert leiste.hidden_sides() == (True, False)
+    vorher = leiste.point(100, 980)
+    _ziehen(leiste, 40, 24)
+    nachher = leiste.point(100, 980)
+    assert (nachher.x() - vorher.x(), nachher.y() - vorher.y()) == (40, 24)
+    assert leiste.hidden_sides() == (True, True)
+    # Dasselbe noch einmal gezeichnet: bleibt, wo es ist.
+    leiste.set_map(BREIT, 86)
+    assert leiste.point(100, 980) == nachher
+    QTest.mouseDClick(leiste, Qt.MouseButton.LeftButton, pos=QPoint(113, 250))
+    assert leiste.point(100, 980) == vorher
+
+
+def _rad(leiste: mm.MineMapView, rasten: float, ort: QPointF) -> None:
+    QApplication.sendEvent(leiste, QWheelEvent(
+        ort, leiste.mapToGlobal(ort), QPoint(), QPoint(0, round(120 * rasten)),
+        Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase,
+        False))
+
+
+def test_the_wheel_zooms_around_the_mouse_within_limits(qapp) -> None:
+    """Peter, 2026-12-29: "Evtl auch ein Mausrad-Zoom, aber in maßen"."""
+    leiste = _leiste(BREIT)
+    _ziehen(leiste, 104, 312)                   # weg vom Rand, sonst schiebt der mit
+    x, y = (n * dm.STEP + 5 for n in leiste.center())
+    ort = leiste.point(x, y)
+    for rasten, je in ((1, 10), (1, 12.5), (9, 16), (-3, 8.192), (-9, 4)):
+        _rad(leiste, rasten, ort)
+        assert leiste.scale() == pytest.approx(je)
+        nun = leiste.point(x, y)
+        # Beim kleinsten Maßstab schiebt der untere Rand der Mine mit.
+        if je > mm.SCALE_MIN:
+            assert (nun.x(), nun.y()) == (pytest.approx(ort.x()), pytest.approx(ort.y()))
+    leiste.set_map(dm.MineMap(BREIT.cells, set(), (-250, 980)), 86)
+    assert leiste.scale() == mm.SCALE_MIN       # ein neuer Knoten zoomt nicht
+    QTest.mouseDClick(leiste, Qt.MouseButton.LeftButton, pos=QPoint(113, 250))
+    assert leiste.scale() == mm.SCALE and _zu_sehen(leiste, -250, 980)
+
+
+def test_zooming_while_dragging_does_not_jump(qapp) -> None:
+    leiste = _leiste(BREIT)
+    _ziehen(leiste, 200, 150)
+    ort = QPoint(70, 250)                       # neben der Mitte, dort bliebe sie stehen
+    QTest.mousePress(leiste, Qt.MouseButton.LeftButton, pos=ort)
+    _rad(leiste, 2, QPointF(ort))
+    vorher = leiste.point(40, 800)
+    QTest.mouseMove(leiste, ort + QPoint(3, 0))
+    assert leiste.point(40, 800).x() - vorher.x() == pytest.approx(3)
+
+
+def test_a_new_node_or_another_league_brings_the_view_back(qapp) -> None:
+    leiste = _leiste(BREIT)
+    _ziehen(leiste, 200, 0)
+    leiste.set_map(dm.MineMap(BREIT.cells, set(), (-250, 980)), 86)
+    assert _zu_sehen(leiste, -250, 980)
+    _ziehen(leiste, -200, 0)
+    assert not _zu_sehen(leiste, -250, 980)
+    leiste.image_league = "Standard"
+    leiste.set_map(dm.MineMap(BREIT.cells, set(), (-250, 980)), 86)
+    assert _zu_sehen(leiste, -250, 980)
+
+
+def test_the_view_ends_where_the_mine_ends(qapp) -> None:
+    leiste = _leiste(BREIT)
+    _ziehen(leiste, 5000, 5000)
+    assert _zu_sehen(leiste, -261, 0) and leiste.hidden_sides() == (False, True)
+    assert leiste.point(0, 0).y() == leiste._flaeche().top()
+    _ziehen(leiste, -10, 0)                 # wirkt sofort, nicht erst nach 5000 zurück
+    assert not _zu_sehen(leiste, -261, 0)
+    _ziehen(leiste, -5000, -5000)
+    assert _zu_sehen(leiste, 123, 1130) and leiste.hidden_sides() == (True, False)
+    # Eine kleine Mine lässt sich nicht aus dem Bild ziehen, der Schacht steht
+    # in der Mitte.
+    klein = _leiste(dm.MineMap({(0, y) for y in range(0, 300)}), hoehe=1300)
+    mitte = klein._flaeche().center().x()
+    for dx in (0, 300, -300):
+        _ziehen(klein, dx, dx)
+        assert klein.point(0, 0) == QPointF(mitte, klein._flaeche().top())
+    assert klein.hidden_sides() == (False, False)
+
+
+def test_arrows_show_where_the_mine_goes_on(qapp) -> None:
+    def pfeile(leiste) -> tuple[bool, bool]:
+        bild, f = leiste.grab().toImage(), leiste._flaeche()
+        y = 3 + leiste.fontMetrics().height() // 2
+        return tuple(bild.pixelColor(round(x), y).name() == mm.PATH
+                     for x in (f.left() + 12, f.right() - 12))
+    leiste = _leiste(BREIT)
+    assert pfeile(leiste) == (True, False)
+    _ziehen(leiste, 60, 0)
+    assert pfeile(leiste) == (True, True)
+    _ziehen(leiste, 5000, 0)
+    assert pfeile(leiste) == (False, True)
+
+
+def test_the_paths_do_not_cover_the_numbers(qapp) -> None:
+    leiste = _leiste(BREIT)
+    _ziehen(leiste, 60, 0)
+    bild, f = leiste.grab().toImage(), leiste._flaeche()
+    y = round(leiste.point(0, 980).y())
+
+    def gelb(x: float) -> int:
+        """Eine dünne Linie kann zwischen zwei Pixelzeilen liegen."""
+        c = [bild.pixelColor(round(x), y + d) for d in (-1, 0, 1)]
+        return max(p.red() - p.blue() for p in c)
+    assert gelb(f.center().x()) > 80
+    assert max(gelb(f.left() - 8), gelb(f.right() + 8)) < 60
+
+
+def test_the_saved_picture_shows_the_whole_mine(qapp) -> None:
+    bild = _leiste(BREIT).image()
+    assert max(bild.width(), bild.height()) == LONG_SIDE
+    f = bild.devicePixelRatio()
+    # Das Quer-Stück auf Tiefe 98 reicht über 38,4 Tiefen.
+    zeilen = (sum(bild.pixelColor(x, y).name() == mm.PATH for x in range(0, bild.width(), 4))
+              for y in range(round(bild.height() * 0.5), bild.height(), 6))
+    assert max(zeilen) * 4 / f > 37 * mm.SCALE
 
 
 def test_paths_and_the_last_node_are_painted(qapp) -> None:
@@ -505,6 +650,9 @@ def test_paths_and_the_last_node_are_painted(qapp) -> None:
         p = leiste.point(x, y)
         return bild.pixelColor(round(p.x()), round(p.y()))
     assert farbe(30, 800).name() == mm.HERE
+    leiste.resize(leiste.width(), 700)
+    _ziehen(leiste, 60, 60)
+    bild = leiste.grab().toImage()
     nah = [bild.pixelColor(round(leiste.point(-40, 700).x()), round(leiste.point(0, 700).y()) + d)
            for d in (-1, 0, 1)]
     assert max(c.red() for c in nah) > 120
@@ -514,7 +662,7 @@ def test_the_ground_turns_from_black_to_green_with_the_xp(qapp) -> None:
     """Peter, 2026-12-20: "nicht so hart markieren sondern einen Farbverlauf
     von Schwarz nach grün"."""
     def gruen(level, *tiefen):
-        leiste = _leiste(dm.MineMap(), level)
+        leiste = _leiste(dm.MineMap(), level, hoehe=1100)
         bild = leiste.grab().toImage()
         return [bild.pixelColor(50, round(leiste.point(0, t * 10).y())).green() for t in tiefen]
     flach, mittel, knapp, beste = gruen(87, 20, 60, 77, 107)
@@ -541,6 +689,6 @@ def test_level_and_depth_have_their_own_colour(qapp) -> None:
 
     def farben(von, bis):
         return {bild.pixelColor(x, y).name() for x in range(von, bis) for y in range(bild.height())}
-    links, rechts = farben(0, 40), farben(mm.WIDTH - 40, mm.WIDTH)
+    links, rechts = farben(0, 40), farben(mm.WIDTH + 22, mm.WIDTH + 62)
     assert mm.LEVEL_TEXT in links and mm.DEPTH_TEXT not in links
     assert mm.DEPTH_TEXT in rechts and mm.LEVEL_TEXT not in rechts

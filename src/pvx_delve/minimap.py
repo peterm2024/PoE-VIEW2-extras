@@ -1,5 +1,10 @@
 """Die Mini-Karte am rechten Rand des Delve-Fensters: der Hauptschacht und
-die gegangenen Wege, maßstabsgetreu von Tiefe 0 an.
+die gegangenen Wege. Der Maßstab ändert sich nie von selbst, nur mit dem
+Mausrad; was nicht hineinpasst, holt man mit der Maus heran (Peter,
+2026-12-29: "Wir sollten den Zoom-Level der Minikarte nicht ändern, aber den
+sichtbaren Ausschnitt mit der Maus verschieben können"). Bis dahin
+schrumpfte sie, bis alles hineinpasste: Zwei Seitenwege, 26 Knoten links und
+12 rechts, drückten die ganze Mine auf 90 Pixel Breite zusammen.
 
 Peter, 2026-12-20: "eine Art Mini-Map von unserer Mine […] mit dem aktuellen
 Hauptstrang und der Tiefe. Reines Eye-Candy, momentan ohne Funktion." Links
@@ -11,11 +16,13 @@ einem hellen Windows: Das Gelb der Wege wäre auf Weiß nicht zu sehen."""
 
 from __future__ import annotations
 
+import math
+
 from PySide6.QtCore import QEvent, QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPen, QPolygonF
+from PySide6.QtGui import QColor, QImage, QLinearGradient, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QMenu, QToolTip, QWidget
 
-from poe_view.extras.api import file_name, save_widget_image
+from poe_view.extras.api import LONG_SIDE, file_name, save_widget_image
 from pvx_delve.depth import best_range, depth_range, monster_level, shares
 from pvx_delve.mine import STEP, MineMap
 
@@ -28,6 +35,12 @@ DEPTH_TEXT, LEVEL_TEXT = "#8db3ae", "#d08a6c"
 SHAFT = "#4a443a"
 HERE = "#ff6a45"
 WIDTH = 164
+# Pixel je Tiefe. So passt quer hinein, was auch die Karte im Spiel zeigt (elf
+# Knoten), und in ein Fenster von 1250 Pixeln Höhe die Mine bis Tiefe 150.
+SCALE = 8.0
+# Mit dem Mausrad halb bis doppelt so groß (Peter: "Evtl auch ein
+# Mausrad-Zoom, aber in maßen"), je Raste ein Viertel mehr.
+SCALE_MIN, SCALE_MAX, _RASTE = SCALE / 2, SCALE * 2, 1.25
 # Das Grün der besten Tiefe, und wie schnell es daneben nachlässt: Auf 70 %
 # der XP wären 70 % davon kaum vom vollen zu unterscheiden, mit der dritten
 # Potenz bleibt ein Drittel. Satt statt hell, sonst litte die Schrift.
@@ -51,6 +64,12 @@ class MineMapView(QWidget):
         self.image_league = ""              # für den Dateinamen beim Speichern
         self._level = 0
         self._links = self._rechts = self._unten = 0
+        # Die Stelle der Mine in der Mitte des Ausschnitts, in Tiefen.
+        self._mitte = (0.0, 0.0)
+        self._je = SCALE
+        self._stand: tuple = ()             # wofür er zuletzt eingestellt wurde
+        self._zug: tuple[QPointF, tuple[float, float]] | None = None
+        self.setCursor(Qt.CursorShape.OpenHandCursor)
 
     def set_map(self, mine: MineMap, character_level: int) -> None:
         """``character_level`` 0 = unbekannt, dann bleibt der Grund schwarz."""
@@ -60,7 +79,44 @@ class MineMapView(QWidget):
         alle = [(0, 0), *mine.cells, *mine.nodes, *([mine.here] if mine.here else [])]
         self._links, self._rechts = min(x for x, _y in alle), max(x for x, _y in alle)
         self._unten = max(y for _x, y in alle)
+        # Nur ein neuer Standort oder eine andere Liga holt den Ausschnitt
+        # zurück: Das Fenster zeichnet sich auch zwischendurch neu.
+        stand = (self.image_league, mine.here)
+        if stand != self._stand:
+            self._stand = stand
+            self.go_home()
         self.update()
+
+    # --- Ausschnitt ------------------------------------------------------- #
+
+    def scale(self) -> float:
+        """Pixel je Tiefe."""
+        return self._je
+
+    def go_home(self) -> None:
+        """Zum zuletzt angeklickten Knoten, ohne ihn zum Schacht ganz unten."""
+        x, y = self._mine.here or (0, self._unten)
+        self._mitte = x / STEP, y / STEP
+        self.update()
+
+    def _halb(self) -> tuple[float, float]:
+        """Halbe Breite und Höhe des Ausschnitts, in Tiefen."""
+        flaeche = self._flaeche()
+        return flaeche.width() / 2 / self._je, flaeche.height() / 2 / self._je
+
+    def center(self) -> tuple[float, float]:
+        """Die Mitte, so begrenzt, dass nie Leere zu sehen ist, solange es noch
+        etwas zu zeigen gibt. Erst beim Lesen: Das Fenster ändert seine Höhe."""
+        (hx, hy), (x, y) = self._halb(), self._mitte
+        links, rechts = self._links / STEP - 1 + hx, self._rechts / STEP + 1 - hx
+        # Passt alles hinein, steht der Schacht in der Mitte, soweit es geht.
+        x = min(max(x, links), rechts) if links <= rechts else min(max(0.0, rechts), links)
+        return x, max(hy, min(y, self.deepest() - hy))
+
+    def hidden_sides(self) -> tuple[bool, bool]:
+        """Ob links oder rechts noch Wege liegen, die man nicht sieht."""
+        x, halb = self.center()[0], self._halb()[0]
+        return self._links / STEP < x - halb, self._rechts / STEP > x + halb
 
     # --- Maßstab ---------------------------------------------------------- #
 
@@ -79,26 +135,17 @@ class MineMapView(QWidget):
         return QRectF(links, oben, max(1, self.width() - links - rechts),
                       max(1, self.height() - oben - 8))
 
-    def scale(self) -> float:
-        """Pixel je Tiefe — so groß, wie Höhe UND Breite es erlauben."""
-        flaeche = self._flaeche()
-        breit = (self._rechts - self._links) / STEP + 2
-        return min(flaeche.height() / self.deepest(), flaeche.width() / breit)
-
-    def _x0(self) -> float:
-        """Der Schacht steht in der Mitte, solange zu beiden Seiten Platz ist."""
-        flaeche, je = self._flaeche(), self.scale()
-        links = flaeche.left() + je - self._links / STEP * je
-        rechts = flaeche.right() - je - self._rechts / STEP * je
-        return min(max(flaeche.center().x(), links), rechts)
+    def _null(self) -> QPointF:
+        """Wo Tiefe 0 auf dem Schacht liegt, oft außerhalb des Ausschnitts."""
+        x, y = self.center()
+        return self._flaeche().center() - QPointF(x, y) * self._je
 
     def point(self, x: float, y: float) -> QPointF:
         """Wo ein Rasterpunkt der Karte auf dem Bildschirm liegt."""
-        je = self.scale() / STEP
-        return QPointF(self._x0() + x * je, self._flaeche().top() + y * je)
+        return self._null() + QPointF(x, y) * (self._je / STEP)
 
     def depth_at(self, y: float) -> int:
-        return max(0, round((y - self._flaeche().top()) / self.scale()))
+        return max(0, round((y - self._null().y()) / self._je))
 
     # --- Malen ------------------------------------------------------------ #
 
@@ -124,17 +171,21 @@ class MineMapView(QWidget):
         maler = QPainter(self)
         maler.setRenderHint(QPainter.RenderHint.Antialiasing)
         maler.fillRect(self.rect(), QColor(GROUND))
-        flaeche, je = self._flaeche(), self.scale()
-        x0, oben = self._x0(), flaeche.top()
+        flaeche, je = self._flaeche(), self._je
+        x0, oben = self._null().x(), self._null().y()
         gruen = self._gruen(oben, je)
         if gruen is not None:
-            maler.fillRect(QRectF(0, oben, self.width(), self.height() - oben), gruen)
+            maler.fillRect(QRectF(0, flaeche.top(), self.width(),
+                                  self.height() - flaeche.top()), gruen)
+        self._skala(maler, flaeche, oben, je)
+        self._pfeile(maler, flaeche)
+        # Die Wege verschwinden am Rand unter den Zahlen und Überschriften.
+        maler.setClipRect(flaeche.adjusted(0, -4, 0, 8))
         # Der Schacht reicht bis zum tiefsten bekannten Knoten auf ihm. Was
         # darüber nie auf einem Bild war, zeigt nur er.
         unten = max((y for x, y in self._mine.cells if abs(x) <= 1), default=0) / STEP * je
         maler.setPen(QPen(QColor(SHAFT), 5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.FlatCap))
         maler.drawLine(QPointF(x0, oben), QPointF(x0, oben + unten))
-        self._skala(maler, flaeche, oben, je)
         punkt = je / STEP
         breit = max(punkt, 1.2)
         maler.setPen(Qt.PenStyle.NoPen)
@@ -153,6 +204,17 @@ class MineMapView(QWidget):
             maler.drawPolygon(QPolygonF([m + QPointF(0, -r), m + QPointF(r, 0),
                                          m + QPointF(0, r), m + QPointF(-r, 0)]))
 
+    def _pfeile(self, maler: QPainter, flaeche: QRectF) -> None:
+        """Am Rand, wo es weitergeht — sonst wüsste niemand vom Ziehen."""
+        maler.setPen(Qt.PenStyle.NoPen)
+        maler.setBrush(QColor(PATH))
+        y = 3 + self.fontMetrics().height() / 2
+        for da, x, nach in zip(self.hidden_sides(), (flaeche.left() + 14, flaeche.right() - 14),
+                               (-6, 6)):
+            if da:
+                maler.drawPolygon(QPolygonF([QPointF(x + nach, y), QPointF(x, y - 5),
+                                             QPointF(x, y + 5)]))
+
     def _skala(self, maler: QPainter, flaeche: QRectF, oben: float, je: float) -> None:
         stufe = next((s for s in _STUFEN if s * je >= 36), _STUFEN[-1])
         hoch = self.fontMetrics().height()
@@ -166,11 +228,48 @@ class MineMapView(QWidget):
             maler.drawText(spalte, seite | mitte, titel)
             for tiefe in range(0, int(self.deepest()) + 1, stufe):
                 y = oben + tiefe * je
+                if not flaeche.top() - 1 <= y <= flaeche.bottom() + 1:
+                    continue
                 maler.drawLine(QPointF(x, y), QPointF(x + 4, y))
                 spalte.moveTop(y - hoch / 2)
                 maler.drawText(spalte, seite | mitte, str(wert(tiefe)))
 
     # --- Maus ------------------------------------------------------------- #
+
+    def mousePressEvent(self, event) -> None:  # noqa: N802 — Qt-Name
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._zug = event.position(), self.center()
+            self.setCursor(Qt.CursorShape.ClosedHandCursor)
+
+    def mouseMoveEvent(self, event) -> None:  # noqa: N802 — Qt-Name
+        if self._zug is not None:
+            von, (x, y) = self._zug
+            weg = (event.position() - von) / self._je
+            self._mitte = x - weg.x(), y - weg.y()
+            self.update()
+
+    def mouseReleaseEvent(self, event) -> None:  # noqa: N802 — Qt-Name
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._zug = None
+            self.setCursor(Qt.CursorShape.OpenHandCursor)
+
+    def mouseDoubleClickEvent(self, event) -> None:  # noqa: N802 — Qt-Name
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._je = SCALE
+            self.go_home()
+
+    def wheelEvent(self, event) -> None:  # noqa: N802 — Qt-Name
+        """Um die Stelle unter der Maus, die bleibt stehen."""
+        event.accept()
+        neu = self._je * _RASTE ** (event.angleDelta().y() / 120)
+        neu = min(max(neu, SCALE_MIN), SCALE_MAX)
+        ab = event.position() - self._flaeche().center()
+        (x, y), mehr = self.center(), 1 / self._je - 1 / neu
+        self._je, self._mitte = neu, (x + ab.x() * mehr, y + ab.y() * mehr)
+        # Mitten im Ziehen gilt ab hier der neue Maßstab.
+        if self._zug is not None:
+            self._zug = event.position(), self.center()
+        self.update()
 
     def event(self, event) -> bool:  # noqa: N802 — Qt-Name
         if event.type() == QEvent.Type.ToolTip:
@@ -192,6 +291,8 @@ class MineMapView(QWidget):
         return text + ("The paths you have walked, to scale, put together from the\n"
                        "pictures of the Subterranean Chart the ring takes. Every click\n"
                        "adds what is visible; zoom the chart out to add more at once.\n"
+                       "Drag to move the view, mouse wheel to zoom, double-click to\n"
+                       "return to the red node.\n"
                        "Red: the node you last clicked.\n"
                        "Green: where the XP is, the greener the better (calculated\n"
                        "from monster XP, level penalty and monster life).\n"
@@ -209,5 +310,21 @@ class MineMapView(QWidget):
             return None
         menue = QMenu(self)
         menue.addAction("🖼 Save as image…").triggered.connect(
-            lambda: save_widget_image(self, file_name("delve-mine", self.image_league)))
+            lambda: save_widget_image(self, file_name("delve-mine", self.image_league),
+                                      render=self.image))
         return menue
+
+    def image(self) -> QImage:
+        """Immer die ganze Mine, gleich welcher Ausschnitt zu sehen ist."""
+        ganz = MineMapView()
+        ganz.setFont(self.font())
+        ganz.set_map(self._mine, self._level)
+        rand = ganz.width() - ganz._flaeche().width()
+        breit = max(WIDTH, math.ceil(rand + ((self._rechts - self._links) / STEP + 2) * SCALE))
+        hoch = math.ceil(ganz._flaeche().top() + 8 + ganz.deepest() * SCALE)
+        ganz.setFixedSize(breit, hoch)
+        faktor = LONG_SIDE / max(breit, hoch)
+        bild = QImage(round(breit * faktor), round(hoch * faktor), QImage.Format.Format_RGB32)
+        bild.setDevicePixelRatio(faktor)
+        ganz.render(bild)
+        return bild

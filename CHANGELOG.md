@@ -110,6 +110,22 @@ Gegenüber v0.35.0 hat sich geändert:
   nur in Bruchstücken an, fehlte der Knoten in der Liste. Steht
   "Sulphite" im Bild, sieht der Ring jetzt noch einmal größer nach.
 
+- **Delve: Mini-Karte mit festem Maßstab** (Peter: "Wir sollten den
+  Zoom-Level der Minikarte nicht ändern, aber den sichtbaren Ausschnitt
+  mit der Maus verschieben können"). Lange Seitenwege drückten die ganze
+  Mine zusammen. Jetzt verschiebt Ziehen den Ausschnitt, das Mausrad
+  zoomt (halb bis doppelt so groß), ein Doppelklick kehrt zum roten Knoten
+  zurück, und Pfeile oben zeigen, auf welcher Seite es weitergeht. Als
+  Bild gespeichert wird weiter die ganze Mine.
+
+- **Delve: Dauer des laufenden Ausflugs** (Peter: "irgendwas stimmt
+  glaub ich nicht"). In der ersten Kachel stand "–", bis man die Mine
+  verließ; jetzt "1:01:02 in the mine so far".
+
+- **Delve-Ring: "node not read" trotz Tooltip.** Las die Texterkennung
+  "BEPTH" statt "DEPTH", fehlte der Knoten. Und "Necromancer's Excavation"
+  heißt nicht mehr "Necromancer'S", auch in älteren Einträgen.
+
 - **Delve-Ring: Erinnerung in der Minen-Basis** (Peter: "Ich hatte das
   schon wieder total übersehen und bin einfach losgelaufen"). Ein kleines
   Fenster über dem Spiel nennt die Taste und die drei Schritte. Es bleibt,

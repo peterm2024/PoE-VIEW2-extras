@@ -645,3 +645,20 @@ def test_a_tooltip_in_pieces_gets_a_larger_look(qapp) -> None:
     assert gross == [1]
     # Ohne Knoten unter der Maus kostet es keine zusätzliche Zeit.
     assert o.read_image(_bild(), leser([])).node_cost is None and gross == [1]
+
+
+def test_a_misread_depth_label_still_finds_the_node() -> None:
+    """2026-12-29, 02:26:39: "BEPTH:" in jeder Größe, in der Liste stand "node
+    not read"."""
+    woerter = _tooltip("NECROMANCER'S EXCAVATION", "ABYSSAL DEPTHS", "BEPTH: 98",
+                       "MONSTER LEVEL: 79", "CONTAINS ITEMS", "COST: 358 SULPHITE")
+    assert o.find_tooltip(woerter) is not None
+    assert o.parse_tooltip(woerter) == {"node_depth": 98, "node_level": 79, "node_cost": 358}
+    assert o._name_im_tooltip(woerter) == "Necromancer's Excavation, Abyssal Depths"
+
+
+@pytest.mark.parametrize(("gross", "name"), [
+    ("NECROMANCER'S EXCAVATION", "Necromancer's Excavation"),
+    ("AZURITE CAVITY", "Azurite Cavity"), ("WAR-CAMP OF OLD", "War-Camp Of Old")])
+def test_names_keep_a_small_letter_after_the_apostrophe(gross, name) -> None:
+    assert o.capitalized(gross) == name
