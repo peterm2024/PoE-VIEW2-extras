@@ -935,7 +935,8 @@ class DelveWindow(QDialog):
                  league_lookup: Callable[[], Callable[[datetime], str]] | None = None,
                  level_lookup: Callable[[], Callable[[datetime], int]] | None = None,
                  maps: MapStore | None = None,
-                 key_free: Callable[[], bool] = lambda: True) -> None:
+                 key_free: Callable[[], bool] = lambda: True,
+                 ring_used: Callable[[], None] = lambda: None) -> None:
         """``grab(ganz)`` nimmt ein Bild auf, die Ecke oder das ganze
         Spielfenster, ``None`` ohne Spiel; ``read(bild, ganz)`` liest es und
         läuft im Hintergrund. Fehlt ``grab``, gibt es weder Knopf noch
@@ -950,7 +951,8 @@ class DelveWindow(QDialog):
         Client.txt. ``maps`` hält die Mini-Karte am rechten Rand, die aus den
         Bildern des Rings wächst (§mine); ohne ``grab`` bliebe sie leer und fehlt.
         ``key_free()`` ist falsch, solange die Taste woanders gebraucht wird
-        (in Kingsmarch für Raulfs Liste, §4.84)."""
+        (in Kingsmarch für Raulfs Liste, §4.84). ``ring_used()`` meldet jeden
+        Druck auf die Ring-Taste (§reminder)."""
         super().__init__(parent)
         self.setWindowTitle("Delve")
         self.setWindowFlags(self.windowFlags() | Qt.WindowType.WindowMaximizeButtonHint
@@ -960,7 +962,7 @@ class DelveWindow(QDialog):
         self.setAttribute(Qt.WidgetAttribute.WA_AlwaysShowToolTips)
         self._load, self._add, self._remove = load, add_reading, remove_reading
         self._grab, self._read, self._save_hotkey = grab, read, save_hotkey
-        self._key_free = key_free
+        self._key_free, self._ring_used = key_free, ring_used
         self._send_kills, self._save_kills_on = send_kills, save_kills_on
         if grab is not None:
             self._in_arbeit = 0
@@ -1169,6 +1171,7 @@ class DelveWindow(QDialog):
         press"). Der Tooltip des Knotens steht schon, gedrückt erscheint
         keiner mehr — die Maus wandert also nicht. Den Vorrat gibt es
         sofort, die Kosten der Strecke nach 0,7–0,9 s, meist vor dem Klick."""
+        self._ring_used()
         self._warnung, self._kosten_offen = "", False
         self._vorrat, self._heimweg = Supplies(), False
         self._druck = _Druck(QCursor.pos())

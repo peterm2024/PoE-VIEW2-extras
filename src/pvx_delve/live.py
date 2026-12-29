@@ -1,6 +1,7 @@
-"""Was Delve auch ohne offenes Fenster mitschreibt: den XP-Zuwachs. Er kommt
-nur von der API und lässt sich nicht nachholen. Alles andere liest das
-Fenster später aus der Client.txt."""
+"""Was Delve auch ohne offenes Fenster tut: den XP-Zuwachs mitschreiben — er
+kommt nur von der API und lässt sich nicht nachholen — und an die Ring-Taste
+erinnern (§reminder). Alles andere liest das Fenster später aus der
+Client.txt."""
 
 from __future__ import annotations
 
@@ -9,14 +10,15 @@ from datetime import datetime
 
 from poe_view.extras.api import DELVE_SERIES, ExtraContext, ExtraListener, XpGain, ZoneChange
 from pvx_delve import trips
+from pvx_delve.reminder import Reminding
 
 # So viel der Kampfzeit muss Delve sein, damit ein Zuwachs dazu zählt.
 _MIN_SHARE = 0.95
 
 
 class DelveListener(ExtraListener):
-    def __init__(self, window: Callable[[], object | None]) -> None:
-        self._window = window
+    def __init__(self, window: Callable[[], object | None], reminding: Reminding) -> None:
+        self._window, self._reminding = window, reminding
 
     def _refresh(self) -> None:
         fenster = self._window()
@@ -24,7 +26,11 @@ class DelveListener(ExtraListener):
             fenster.refresh()
 
     def zone_changed(self, context: ExtraContext, zone: ZoneChange) -> None:
+        self._reminding.zone_changed(context, zone)
         self._refresh()
+
+    def switched(self, context: ExtraContext) -> None:
+        self._reminding.switched()
 
     def level_up(self, context: ExtraContext) -> None:
         self._refresh()

@@ -52,4 +52,8 @@ medium ones a flare and a dynamite, long ones nothing. <b>Going back to the camp
 point at <i>Visit: Mine Encampment</i>, hold the ring key and
 double-click. That click ends or pauses the delve; without it the last
 node has no end. The <b>?</b> next to the key explains it step by step.</p>
+<p>When you enter the mine's camp, a small window on top of the game reminds
+you of the ring key. It stays until you press the key, click it away or leave
+the camp, and comes back next time if you set off without the ring. Switch it
+off under <i>Settings → Extras</i>.</p>
 """

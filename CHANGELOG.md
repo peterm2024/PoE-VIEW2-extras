@@ -110,6 +110,13 @@ Gegenüber v0.35.0 hat sich geändert:
   nur in Bruchstücken an, fehlte der Knoten in der Liste. Steht
   "Sulphite" im Bild, sieht der Ring jetzt noch einmal größer nach.
 
+- **Delve-Ring: Erinnerung in der Minen-Basis** (Peter: "Ich hatte das
+  schon wieder total übersehen und bin einfach losgelaufen"). Ein kleines
+  Fenster über dem Spiel nennt die Taste und die drei Schritte. Es bleibt,
+  bis die Taste gedrückt, das Fenster weggeklickt oder die Basis verlassen
+  ist, und kommt wieder, wenn man ohne Ring losgelaufen ist. Häkchen unter
+  Settings → Extras, ab Werk an.
+
 ## Kingsmarch 1.0 - unveröffentlicht
 
 - **Kingsmarch: Dust-Wert der Uniques** (Peter: "fang mit dem Dust-Wert

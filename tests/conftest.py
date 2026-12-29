@@ -37,9 +37,10 @@ def _delve_fenster_anhalten() -> None:
     from PySide6.QtCore import QTimer
     from PySide6.QtWidgets import QApplication
 
+    from pvx_delve.reminder import RingReminder
     from pvx_delve.ring import CursorRing, Notice
     for fenster in QApplication.topLevelWidgets():
-        if isinstance(fenster, (delve_window.DelveWindow, CursorRing, Notice)):
+        if isinstance(fenster, (delve_window.DelveWindow, CursorRing, Notice, RingReminder)):
             for zeitgeber in fenster.findChildren(QTimer):
                 zeitgeber.stop()
             fenster.hide()
@@ -57,11 +58,12 @@ def _kein_delve_zeitgeber_bleibt_laufen():
 def hauptfenster(qapp, monkeypatch, tmp_path):
     """``bauen(EXTRA, log="…")``: das Hauptfenster von PoE-VIEW2 mit genau
     diesen Modulen, als wären sie aus ihren Dateien geladen."""
-    from poe_view.extras import loader
+    from poe_view.extras import api, loader
     from poe_view.ui import kills_reminder
     from poe_view.ui.main_window import MainWindow
     offen = []
     monkeypatch.setattr(kills_reminder, "play_gong", lambda: None)
+    monkeypatch.setattr(api, "play_gong", lambda: None)
 
     def bauen(*module, log: str | None = "") -> MainWindow:
         monkeypatch.setattr(loader, "loaded", lambda: list(module))

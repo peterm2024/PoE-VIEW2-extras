@@ -99,7 +99,8 @@ dynamite short for the trip the ring turns red and holds the second click back
 node's cost and depth (short: two flares and one dynamite, medium: one of
 each, long: nothing). One key press is one picture, as GGG's rules allow; the
 picture never leaves your computer. So far tried at 2560×1440 with the English
-game client only.
+game client only. A small reminder of the key appears in the mine's camp and
+stays until you use it; switch it off under *Settings → Extras*.
 
 **Mini map** at the right edge: your own mine, grown from the ring's pictures,
 with depth and monster level; the greener the ground, the more experience that

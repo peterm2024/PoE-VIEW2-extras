@@ -13,9 +13,9 @@ from poe_view.extras import api
 from poe_view.extras.api import Extra, ExtraArea, ExtraContext
 from pvx_delve.help_text import HELP
 from pvx_delve.live import DelveListener
+from pvx_delve.reminder import HOTKEY, SWITCH, Reminding
 from pvx_delve.trips import AREA_ID
 
-HOTKEY = "delve/hotkey"
 KILLS = "delve/send_kills"
 
 _window = None
@@ -77,7 +77,8 @@ def _build(context: ExtraContext):
         league=context.current_league, league_lookup=context.league_lookup,
         level_lookup=context.level_lookup,
         maps=MapStore(konto, context.current_league),
-        key_free=lambda: not api.key_wanted())
+        key_free=lambda: not api.key_wanted(),
+        ring_used=REMINDING.ring_used)
 
 
 def _leads_home(bild: QImage) -> bool:
@@ -102,6 +103,14 @@ def current_window():
     return _window if _alive() else None
 
 
+REMINDING = Reminding(current_window, open_window)
+
+
+def _close() -> None:
+    REMINDING.end()
+    close_window()
+
+
 EXTRA = Extra(
     key="delve",
     title="⛏ Delve",
@@ -110,9 +119,10 @@ EXTRA = Extra(
     description="⛏ Delve — your trips into the Azurite Mine node by node, the best depth for "
                 "your level, and a map of your mine",
     open=open_window,
-    close=close_window,
+    close=_close,
     help_html=HELP,
-    listener=DelveListener(current_window),
+    listener=DelveListener(current_window, REMINDING),
+    switches=(SWITCH,),
     area=ExtraArea("the Azurite Mine", AREA_ID),
     window=current_window,
 )

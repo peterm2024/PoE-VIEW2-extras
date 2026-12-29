@@ -699,6 +699,25 @@ per Rechtsklick ein PNG (`ui/image_export.save_widget_image`): Dateiname
 mit Art, Liga und Datum, der Dialog beginnt in Dokumente\PoE-VIEW2 wie
 bei den Prioritätenlisten, danach im zuletzt benutzten Ordner.
 
+### Die Erinnerung an die Ring-Taste (`reminder.py`)
+
+Peter, 2026-12-29: "Beim Betreten der Minenbasis sollten wir ein
+Erinnerungsfenster öffnen bzgl. der Hotkey- und Ring-Mechanik." Seit der Ring
+`/kills` selbst schickt, schweigt dort die Erinnerung von PoE-VIEW2, und
+nichts sagte mehr etwas.
+
+- **Keine Frist.** Am selben Abend lagen zwischen Ankunft (01:38) und erstem
+  Knoten (01:47) neun Minuten; nach 30 s wie bei `/kills` wäre das Fenster
+  längst weg gewesen. Es endet mit der Taste, einem Klick darauf oder dem
+  Verlassen der Basis. Vor anderen Programmen ist es nicht zu sehen.
+- **Wieder da, wenn der Ring nicht benutzt wurde.** Nach Taste oder "Got it"
+  ist Ruhe, bis man woanders gekämpft hat (wie bei PoE-VIEW2 §4.95).
+- **Delve-Fenster zu:** Dann wirkt die Taste nicht. Das Fenster sagt es und
+  hat einen Knopf dafür; geöffnet wird wie von selbst, ohne Fokus.
+- **Nicht ohne Ring:** keine Taste gewählt oder keine Texterkennung.
+- Es fehlt auf Bildschirmfotos (`hide_from_capture`), sonst läge es auf dem
+  Bild der Taste über der Karte.
+
 ## 4.76.1 Client.txt-Viewer (`pvx_client_log`)
 
 Peter, 2026-12-23: "Ich wollte mir gerade die Ereignisse um einen
