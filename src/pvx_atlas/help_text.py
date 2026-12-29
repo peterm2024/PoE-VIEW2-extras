@@ -8,7 +8,11 @@ objective is done, which is what gives the atlas point, yellow entered without
 it, hollow still open — and the count on top. A red ring marks the map you are
 running, also while you are in your hideout. Type part of a name or a tier
 to find maps: the others fade. Several are separated by a comma, like
-<i>shore, 12, 13</i>. Unique maps,
+<i>shore, 12, 13</i>. A small sign at a map shows what is always in it, the same as on the
+atlas in the game: Sulphite veins, a Smuggler's Cache, a chance for a Forbidden Tome or a boss
+whose soul you can capture for the Pantheon with a Divine Vessel. The search finds these too:
+<i>sulphite</i>, <i>cache</i>, <i>tome</i>, <i>pantheon</i> or the name of a god like <i>solaris</i>.
+Unique maps,
 guardians, bosses and league areas are diamonds, filled once entered this
 season. Hover a map for visits, deaths, average time and XP per hour; the
 mouse wheel zooms, dragging moves, a double-click shows the whole atlas,

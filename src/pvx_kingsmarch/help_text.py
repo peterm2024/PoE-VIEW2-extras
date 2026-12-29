@@ -47,6 +47,8 @@ back after 14 h</i> counts hours of work, and up to 24 the frame is green. A new
 sailor or mapper is measured against the last of your six; with fewer than six the
 usual prices decide. A <b>dark green</b> frame (👌) means: this one saves you nothing
 worth waiting for, but is not clearly dearer than your own. Fine if you need one more.
+A <b>red</b> frame (❌) means: in every job you look for, one of yours is clearly
+cheaper. A waste of gold, better roll again.
 All your own workers read this way are listed in the tab <b>Your workers</b>.
 To fill it, untick <i>Show Idle Only</i> in Raulf's window and press the key
 once per page. PoE-VIEW2 compares the number the game shows above the list:

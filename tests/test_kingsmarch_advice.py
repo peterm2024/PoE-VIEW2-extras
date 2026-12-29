@@ -123,9 +123,9 @@ def _offen(kosten: int, lohn: int, *skills: tuple[str, int]) -> Recruit:
     (_offen(1730, 333, ("Farming", 4)), f"OK, best {MINUS}9%", look.FAIR),
     (_offen(1730, 302, ("Farming", 4)), "OK, as good as yours", look.FAIR),
     (_offen(1730, 200, ("Farming", 4)), "saves 102/h, cost back after 17 h", look.GOOD),
-    (_offen(600, 127, ("Mining", 1)), "no better than yours at 91/h", look.PLAIN),
+    (_offen(600, 127, ("Mining", 1)), f"don't hire, best {MINUS}28%", look.SKIP),
     (_offen(6000, 1500, ("Mapping", 4)), "OK, your crew has room", look.FAIR),    # sechs passen
-    (_offen(6000, 3700, ("Mapping", 4)), "first one seen", look.PLAIN),            # aber so nicht
+    (_offen(6000, 3700, ("Mapping", 4)), f"don't hire, best {MINUS}52%", look.SKIP),   # aber so nicht
     (_offen(1200, 200, ("Disenchanting", 1)), "first one seen", look.PLAIN),
 ])
 def test_an_offer_is_measured_against_your_cheapest(panel, angebot, text, stufe) -> None:
@@ -140,10 +140,52 @@ def test_a_new_mapper_is_measured_against_the_last_of_the_team(panel) -> None:
             (_offen(6000, 1500, ("Mapping", 4)), "saves 340/h, cost back after 18 h", look.GOOD),
             (_offen(2490, 800, ("Mapping", 2)), "saves 120/h, but more risk", look.FAIR),
             (_offen(6000, 2322, ("Mapping", 4)), f"OK, best {MINUS}31%", look.FAIR),
-            (_offen(6000, 3300, ("Mapping", 4)), "no better than your crew", look.PLAIN)):
+            (_offen(6000, 3300, ("Mapping", 4)), f"don't hire, best {MINUS}52%", look.SKIP)):
         schild, stufe = panel._schild(angebot)
         assert stufe == ton and schild.endswith(look.note(ton, text))
         assert f"{angebot.wage / angebot.skills[0].rank:,.0f} gold per rank" in schild
+
+
+def test_who_is_far_too_expensive_gets_a_red_frame(panel) -> None:
+    """Peter, 2026-12-29, zu zwei Angeboten bei Raulf: "mit rotem Rand. ... Die
+    beiden wären Geldverschwendung". Segeln könnte die eine, nur viel zu teuer."""
+    panel._eigene = tuple(_w(lohn, ("Shipping", rang)) for lohn, rang in (
+        (284, 4), (254, 3), (288, 3), (388, 4), (417, 4), (366, 3))) + (
+        _w(91, ("Mining", 1)), _w(581, ("Smelting", 3)), _w(1789, ("Mapping", 4)))
+    schild, ton = panel._schild(_offen(3032, 838, ("Shipping", 4), ("Mining", 2), ("Smelting", 1),
+                                       ("Mapping", 1)))
+    assert ton == look.SKIP and schild.startswith("<b>Shipping IV</b>")
+    assert schild.endswith(look.note(look.SKIP, f"don't hire, best {MINUS}66%"))
+    assert panel._schild(_offen(2374, 1023, ("Smelting", 1), ("Mapping", 1)))[1] == look.SKIP
+    panel._read_in, panel.recruits = "Covens", (_offen(2374, 1023, ("Smelting", 1)),)
+    crew.add(KONTO, "Covens", [crew.Seen(_w(581, ("Smelting", 3)).recruit, None, _bildchen())], 1)
+    panel.refresh()
+    zelle = panel.table.item(0, 9)
+    assert zelle.text().startswith("❌ don't hire")
+    assert zelle.foreground().color().name() == rp.tone_color(panel.table, look.BAD)
+
+
+def test_red_only_when_every_job_was_compared(panel) -> None:
+    """Ein Beruf, den noch keiner kann, oder ein unlesbarer spricht gegen Rot,
+    ein nicht gesuchter nicht."""
+    eigene = panel._eigene = (_w(91, ("Mining", 1)), _w(111, ("Farming", 1)))
+    teuer = 300
+    assert panel._schild(_offen(900, teuer, ("Mining", 1), ("Farming", 1)))[1] == look.SKIP
+    neu = _offen(900, teuer, ("Mining", 1), ("Disenchanting", 1))
+    assert panel._schild(neu)[1] != look.SKIP
+    assert panel._schild(_offen(900, teuer, ("Mining", 1), ("", 1)))[1] != look.SKIP
+    box = panel.rank_combos["Disenchanting"]
+    box.setCurrentIndex(box.findText("not needed"))
+    panel._eigene = eigene                      # das Umstellen lädt neu
+    assert panel._schild(neu)[1] == look.SKIP
+
+
+def test_the_job_a_recruit_can_keep_up_in_is_named(panel) -> None:
+    """Beim Mining viel zu teuer, beim Farming fast so billig wie die eigenen."""
+    panel._gesehen = [_offen(1, 900 + i, ("Mining", 1)) for i in range(6)]      # da wirkt er billig
+    schild, ton = panel._schild(_offen(662, 127, ("Farming", 1), ("Mining", 1)))
+    assert schild.startswith("<b>Farming I</b>") and ton == look.FAIR
+    assert schild.endswith(look.note(look.FAIR, f"OK, best {MINUS}13%"))
 
 
 def test_a_job_nobody_of_yours_has_is_measured_against_the_other_offers(panel) -> None:
@@ -156,7 +198,8 @@ def test_a_job_nobody_of_yours_has_is_measured_against_the_other_offers(panel) -
 
 def test_dark_green_is_its_own_frame_and_readable_in_the_table(panel) -> None:
     """Peter, 2026-12-29: "einen dunkelgrünen Rahmen für die Worker, die OK sind"."""
-    assert len(set(look.NOTE_BORDERS.values())) == len(look.NOTE_BORDERS) == 5
+    rahmen = {t: f for t, f in look.NOTE_BORDERS.items() if t != look.SKIP}     # rot wie BAD
+    assert len(set(rahmen.values())) == len(rahmen) == 5
     panel._read_in = "Covens"
     crew.add(KONTO, "Covens", [crew.Seen(_w(111, ("Farming", 1)).recruit, None, _bildchen())], 1)
     panel.recruits = (_offen(504, 111, ("Farming", 1)),)
@@ -280,7 +323,7 @@ def test_the_note_on_a_ship_says_what_to_do_instead(panel) -> None:
     panel._station = ""
     panel._eigene = tuple(SEELEUTE)
     for lohn, text, ton in ((300, "saves 188/h, cost back after 14 h", look.GOOD),
-                            (600, "no better than your crew", look.PLAIN)):
+                            (600, f"don't hire, best {MINUS}53%", look.SKIP)):
         schild = panel._schild(_offen(2500, lohn, ("Shipping", 4)))
         assert schild[1] == ton and schild[0].endswith(look.note(ton, text))
     assert "75 gold per rank" in panel._schild(_offen(2500, 300, ("Shipping", 4)))[0]

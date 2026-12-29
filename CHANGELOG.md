@@ -7,8 +7,19 @@ Fenster auf Wunsch von selbst, wenn man ihr Gebiet betritt (Peter:
 "automatisch öffnen, falls gewünscht"); das Häkchen steht unter Settings →
 Extras, ab Werk aus.
 
+## Atlas - unveröffentlicht
+
+- **Was in der Karte ist** (Peter: "analog zum Ingame Atlas machen, da kann ich
+  auch nach „Sulphite“ oder ähnlichem suchen"): kleine Zeichen für Sulphite,
+  Smuggler's Cache, Forbidden Tome und Pantheon-Boss. Die Suche findet sie, auch
+  über den Namen des Gottes ("solaris"), der Tooltip nennt sie.
+
 ## Kingsmarch - unveröffentlicht
 
+- **Roter Rahmen bei Raulf** (Peter: "mit rotem Rand. ... Die beiden wären
+  Geldverschwendung. Lieber noch weitere Male neu rollen"): ❌ für jeden, der in
+  allen gesuchten Berufen viel teurer ist als die eigenen. Wer nur in einem
+  anderen Beruf mithält, wird jetzt mit diesem genannt.
 - Hilfe zum Reiter "Shipping" freundlicher (Peter: "Baue deinen eigenen
   Spickzettel, indem du die einzelnen Häfen abfährst").
 

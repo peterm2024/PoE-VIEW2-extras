@@ -17,8 +17,8 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdi
                                QToolTip, QVBoxLayout, QWidget)
 
 from pvx_atlas import labels, model
-from pvx_atlas.layouts import (KIND_LABELS, LAYOUTS, MAP, SLOT, UNIQUE, ENCOUNTER,
-                                           LEAGUE, Layout)
+from pvx_atlas.layouts import (CACHE, ENCOUNTER, KIND_LABELS, LAYOUTS, LEAGUE, MAP, PANTHEON, SLOT,
+                               SULPHITE, TOME, UNIQUE, Layout)
 from poe_view.extras.api import (LONG_SIDE, file_name, format_duration, load_seasons,
                                  remember_window, save_widget_image, show_in_taskbar, xp_per_hour_text)
 
@@ -37,9 +37,25 @@ SONDER = QColor("#d8dde3")
 # Bonusziel (Peter, 2026-12-29: "mit einem goldenen Rand"). Zum Grün darin
 # ΔE 33. Der rote Ring steht frei um die laufende Karte, 5,1 : 1 zum Grund.
 BONUS, LAUFEND, TREFFER = QColor("#f5b800"), QColor("#ff4d4d"), QColor("#ffffff")
+# Was in der Karte ist, als kleines Zeichen rechts oben am Knoten: Farbe wie im
+# Spiel, dazu je eine eigene Form.
+INHALT_FARBE = {SULPHITE: QColor("#ffe14d"), CACHE: QColor("#ff6a5c"), TOME: QColor("#ead6ae"),
+                PANTHEON: QColor("#5fd3dc")}
+INHALT_FORM = {SULPHITE: "⬢", CACHE: "▲", TOME: "■", PANTHEON: "✚"}
+_R_INHALT = 6
 _BLASS = 0.18                   # so deutlich bleibt, was die Suche nicht meint
 _R_KARTE, _R_SONDER, _R_SLOT = 11, 6, 4
 _RING_TREFFER, _RING_LAUFEND = 4, 7      # Abstand der Ringe vom Knoten
+
+
+_K = 0.38                       # halbe Breite der Balken im Kreuz
+_ECKEN = {
+    SULPHITE: ((0, -1.05), (0.95, -0.52), (0.95, 0.52), (0, 1.05), (-0.95, 0.52), (-0.95, -0.52)),
+    CACHE: ((0, -1.1), (1.1, 0.85), (-1.1, 0.85)),
+    TOME: ((-0.9, -0.9), (0.9, -0.9), (0.9, 0.9), (-0.9, 0.9)),
+    PANTHEON: ((-_K, -1.1), (_K, -1.1), (_K, -_K), (1.1, -_K), (1.1, _K), (_K, _K), (_K, 1.1),
+               (-_K, 1.1), (-_K, _K), (-1.1, _K), (-1.1, -_K), (-_K, -_K)),
+}
 
 
 def _schrift(art: str, fett: bool = False) -> QFont:
@@ -99,7 +115,8 @@ class AtlasView(QWidget):
     def set_search(self, text: str) -> int | None:
         """Wie viele Knoten passen, ``None`` ohne Suche."""
         self._gesucht = model.find(text, {s.node.name: s.tier for s in self._states
-                                          if s.node.kind != SLOT})
+                                          if s.node.kind != SLOT},
+                                   self._layout.contents if self._layout else {})
         self.update()
         return None if self._gesucht is None else len(self._gesucht)
 
@@ -116,6 +133,11 @@ class AtlasView(QWidget):
         knoten = [labels.Mark(s.node.x * _SKALA, s.node.y * _SKALA, _radius(s.node.kind),
                               "" if s.node.kind == SLOT else s.node.name, s.node.kind)
                   for s in self._states]
+        # Die Zeichen sind nur im Weg. Hinten, denn ``marks`` zählt die Knoten.
+        for s in self._states:
+            if s.content is not None:
+                c = self._zeichen(s)
+                knoten.append(labels.Mark(c.x(), c.y(), _R_INHALT, "", s.node.kind))
         self._namen = labels.place(
             knoten, [((a.x(), a.y()), (b.x(), b.y())) for a, b, _f in self._kanten],
             lambda text, art: (masse[art].horizontalAdvance(text), masse[art].height()))
@@ -225,6 +247,10 @@ class AtlasView(QWidget):
         for s in self._states:
             if s.node.name == self._laufend:
                 self._ring(p, s, LAUFEND, _RING_LAUFEND, 3)
+        for s in self._states:
+            if s.content is not None:
+                p.setOpacity(1.0 if self._passt(s) else _BLASS)
+                self._inhalt(p, s)
 
     def _ring(self, p: QPainter, s: model.NodeState, farbe: QColor, abstand: float, breite: float) -> None:
         r = _radius(s.node.kind) + abstand
@@ -302,6 +328,17 @@ class AtlasView(QWidget):
         p.setBrush(farbe if s.status == model.ENTERED else GRUND)
         p.drawPolygon(raute)
 
+    def _zeichen(self, s: model.NodeState) -> QPointF:
+        """Mitte des Zeichens für den Inhalt."""
+        weit = _radius(s.node.kind) * 0.72 + 2
+        return self._punkt(s) + QPointF(weit, -weit)
+
+    def _inhalt(self, p: QPainter, s: model.NodeState) -> None:
+        c, r = self._zeichen(s), _R_INHALT
+        p.setPen(QPen(GRUND, 1.5))
+        p.setBrush(INHALT_FARBE[s.content.kind])
+        p.drawPolygon(QPolygonF([c + QPointF(x * r, y * r) for x, y in _ECKEN[s.content.kind]]))
+
     # --- Maus ------------------------------------------------------------ #
 
     def state_at(self, pos: QPointF) -> model.NodeState | None:
@@ -356,6 +393,8 @@ def tooltip(s: model.NodeState, character_level: int = 0) -> str:
     zeilen = [kopf]
     if s.node.kind == SLOT:
         return kopf
+    if s.content is not None:
+        zeilen.append(f"{INHALT_FORM[s.content.kind]} {s.content.text}")
     if s.status == model.DONE:
         zeilen.append(f"✓ Done: bonus objective and atlas point on {_zeit(s.point_at)}")
     elif s.status == model.ENTERED:
@@ -412,8 +451,10 @@ class AtlasWindow(QDialog):
         zeichen.setBold(True)
         self.count_label.setFont(zeichen)
         self.search = QLineEdit()
-        self.search.setPlaceholderText("🔍 Name or tier…")
-        self.search.setToolTip("Part of a name, or a tier: 12. Several: separate them with a comma or |")
+        self.search.setPlaceholderText("🔍 Name, tier or Sulphite…")
+        self.search.setToolTip("Part of a name, a tier like 12, or what is in the map:\n"
+                               "Sulphite, Cache, Tome, Pantheon, Solaris.\n"
+                               "Several: separate them with a comma or |")
         self.search.setClearButtonEnabled(True)
         self.search.setFixedWidth(200)
         self.search.textChanged.connect(lambda _t: self._suchen())
@@ -501,4 +542,9 @@ def legend_html() -> str:
         f"<span style='color:{OFFEN.name()}'>○</span> open",
         raute(ART_FARBE[UNIQUE], "unique"), raute(SONDER, "special"),
         raute(ART_FARBE[ENCOUNTER], "boss"), raute(ART_FARBE[LEAGUE], "league area"),
-        "(filled: entered)", f"<span style='color:{LAUFEND.name()}'>◯</span> current map"])
+        "(filled: entered)", f"<span style='color:{LAUFEND.name()}'>◯</span> current map"]) + (
+        "<br>In the map: &nbsp;" + " &nbsp; ".join(
+            f"<span style='color:{INHALT_FARBE[art].name()}'>{INHALT_FORM[art]}</span> {text}"
+            for art, text in ((SULPHITE, "Sulphite"), (CACHE, "Smuggler's Cache"),
+                              (TOME, "maybe a Forbidden Tome"),
+                              (PANTHEON, "boss for the Pantheon (Divine Vessel)"))))

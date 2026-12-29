@@ -863,6 +863,22 @@ später neu, weil der Punkt erst nach der Zone im Log steht. Ringe schieben den
 Namen ihres Knotens ein Stück weg. Die Legende steht unter dem Bild, neben
 Suche und Stand wäre die Kopfzeile breiter als das Fenster.
 
+**Was in der Karte ist** (`content_coven.py`, `Layout.contents`; Peter,
+2026-12-29: "analog zum Ingame Atlas machen, da kann ich auch nach „Sulphite“
+oder ähnlichem suchen"). Seit 3.30 enthalten bestimmte Karten IMMER Sulphite,
+einen Smuggler's Cache oder vielleicht einen Forbidden Tome; dazu die Bosse fürs
+Pantheon. Das Spiel zeigt es als Symbol am Knoten, die API kennt es nicht. Weil
+es fest zur Karte gehört (Peter: "Die Symbole sind afaik fest"), steht es als
+Liste je Season im Modul, ein Bild vom Bildschirm braucht es nicht. Abgelesen
+aus Peters Bild vom 2026-12-29, Lage mal 2,56 traf alle 73 erkannten Goldringe
+auf 2 Pixel; 34 Karten stimmen mit poewiki.net überein. Sanctuary und Fortress
+lagen außerhalb des Bildes und stehen nur im Wiki.
+
+Je Art eine Farbe wie im Spiel und eine eigene Form, dunkel umrandet, rechts
+oben am Knoten; die Namen weichen ihnen aus. Die Suche kennt dafür eigene
+Wörter ("sulphite", "heist", "solaris"), nicht den Tooltip-Text: "for" fände
+sonst jeden Boss.
+
 **Von selbst öffnen** (Peter, 2026-12-29: "beim Mappen automatisch öffnen
 lassen"): bei der ersten Karte (`MapWorlds…`), ab Werk aus. Nicht im Hideout,
 dort ist man auch zum Handeln. Selbst geschlossen bleibt es zu, bis man
@@ -1186,6 +1202,16 @@ arbeiten: Der billigste eigene liegt nicht um die eingestellte Schwelle
 darunter, bei Seeleuten und Kartenläufern nicht um die fürs Entlassen. Kann es
 noch keiner der eigenen, zählt, ob er billiger ist als die Hälfte der bisher
 gelesenen Angebote. Rahmen #1f7a2e: 3,3 : 1 zum Schild, ΔE 20 zum hellen Grün.
+
+**Rot ❌: nicht anheuern** (`overpriced`; Peter, 2026-12-29: "mit rotem Rand. ...
+Die beiden wären Geldverschwendung. Lieber noch weitere Male neu rollen"). Bis
+dahin waren sie nur grau. Rot wird, wer im genannten Beruf nicht taugt und in
+JEDEM gesuchten Beruf mindestens um die eingestellte Schwelle teurer ist als der
+billigste eigene. Kann einen der Berufe noch kein eigener oder war einer nicht
+zu lesen, bleibt es grau. Hält er in einem anderen Beruf mit, wird dieser
+genannt; "Platz in der Mannschaft" reicht dafür nicht, sonst wäre der Seemann
+für 838/h als Kartenläufer mit Rang I "OK". An Peters 57 gelesenen Angeboten:
+9 grün, 32 dunkelgrün, 16 rot.
 
 **Auch ohne Erz wird verglichen** (Peter, 2026-12-27: "Emelie Hutt ist doch viel
 zu teuer, oder?", "Unser Tool zeigt mir aber einen grünen Rahmen an"). Bis

@@ -10,7 +10,8 @@ Einmal je Season, von Hand:
 Schreibt ``src/pvx_atlas/layout_<season>.py``. Danach in
 ``src/pvx_atlas/layouts.py`` eintragen — die alten Seasons bleiben
 dort stehen, damit frühere Ligen ihren eigenen Atlas behalten. Und
-``services/atlas.TIERS`` von derselben Seite nachziehen.
+``services/atlas.TIERS`` von derselben Seite nachziehen. Was in den Karten zu
+finden ist (``content_<season>.py``), aus dem Atlas im Spiel ablesen.
 
 Die Seite zeichnet den Atlas als SVG: je Knoten ein ``<text x= y=>`` mit
 dem Namen und einer Klasse, je Verbindung ein ``<line>`` (doppelt, einmal

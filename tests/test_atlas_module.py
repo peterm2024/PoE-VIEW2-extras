@@ -14,9 +14,10 @@ from PySide6.QtWidgets import QWidget
 
 from poe_view import extras
 import pvx_atlas as atlas_extra
-from pvx_atlas import model
-from pvx_atlas.layouts import LAYOUTS, MAP, SLOT, UNIQUE, Layout, Node
-from pvx_atlas.window import AtlasView, AtlasWindow, tooltip
+from pvx_atlas import content_coven, model
+from pvx_atlas.layouts import (CACHE, LAYOUTS, MAP, PANTHEON, SLOT, SULPHITE, TOME, UNIQUE, Content,
+                               Layout, Node)
+from pvx_atlas.window import INHALT_FARBE, AtlasView, AtlasWindow, tooltip
 from poe_view.services import atlas
 from poe_view.services.atlas import AtlasPoint
 from poe_view.services.league_log import UNKNOWN
@@ -302,6 +303,73 @@ def test_maps_with_the_bonus_have_a_golden_rim(qapp) -> None:
     ansicht = _klein([_p("Cage")])
     assert _farbe(ansicht, "Cage", 11) == "#f5b800" and _farbe(ansicht, "Cage", 8.5) == "#86d67a"
     assert _farbe(ansicht, "Grotto", 11) != "#f5b800"
+
+
+# --- Was in der Karte ist (Peter, 2026-12-29: "analog zum Ingame Atlas") ------ #
+
+def test_every_content_belongs_to_a_node_of_the_layout() -> None:
+    lage = LAYOUTS["Coven"]
+    arten = {n.name: n.kind for n in lage.nodes}
+    assert all(arten[name] in (MAP, "special") for name in lage.contents)
+    je_art = {art: sum(c.kind == art for c in lage.contents.values())
+              for art in (SULPHITE, CACHE, TOME, PANTHEON)}
+    assert je_art == {SULPHITE: 5, CACHE: 4, TOME: 7, PANTHEON: 20}
+    c = content_coven
+    namen = [*c.SULPHITE, *c.CACHES, *c.TOMES, *c.SOULS]
+    assert len(namen) == len(set(namen)) == len(lage.contents)     # keine Karte in zwei Listen
+    assert all(bool(c.soul) == (c.kind == PANTHEON) for c in lage.contents.values())
+
+
+@pytest.mark.parametrize(("text", "gefunden"), [
+    ("Sulphite", {"Crystal Ore", "Excavation", "Geode", "Grotto", "Sulphur Vents"}),
+    ("heist", {"Cage", "Fortress", "Pen", "Silo", "Planned Heist"}),
+    ("smugglers cache", {"Cage", "Fortress", "Pen", "Silo"}),
+    ("solaris", {"Caldera", "Temple", "Volcano"}),
+    ("solaris, sulphite, cage", {"Caldera", "Temple", "Volcano", "Crystal Ore", "Excavation", "Geode",
+                                 "Grotto", "Sulphur Vents", "Cage"}),
+])
+def test_the_search_finds_what_is_in_the_map(text, gefunden) -> None:
+    lage = LAYOUTS["Coven"]
+    assert model.find(text, {n.name: None for n in lage.nodes}, lage.contents) == gefunden
+
+
+def test_searching_a_name_finds_no_map_by_its_content() -> None:
+    lage = LAYOUTS["Coven"]
+    alle = {n.name: None for n in lage.nodes if n.kind != SLOT}
+    for name in alle:
+        assert model.find(name, alle, lage.contents) == model.find(name, alle), name
+
+
+def test_the_content_is_drawn_named_and_searched_in_the_window(qapp) -> None:
+    lage = KLEIN._replace(contents={"Grotto": Content(SULPHITE), "Shore": Content(PANTHEON, "the Brine King")})
+    ansicht = AtlasView()
+    ansicht.resize(900, 600)
+    ansicht.set_states(lage, model.states(lage, "Covens", [], [], SEASONS))
+    zustand = {s.node.name: s for s in ansicht._states}
+
+    def farbe(name: str) -> str:
+        ort = ansicht.transform().map(ansicht._zeichen(zustand[name]))
+        return ansicht.grab().toImage().pixelColor(ort.toPoint()).name()
+    assert farbe("Grotto") == INHALT_FARBE[SULPHITE].name()
+    assert farbe("Shore") == INHALT_FARBE[PANTHEON].name() != farbe("Cage")
+    assert ansicht.set_search("sulphite") == 1
+    assert farbe("Grotto") == INHALT_FARBE[SULPHITE].name() and farbe("Shore") != INHALT_FARBE[PANTHEON].name()
+    assert "\n⬢ Contains Sulphite veins\n" in tooltip(zustand["Grotto"])
+    assert "for Soul of the Brine King\n" in tooltip(zustand["Shore"])
+
+
+def test_no_name_lies_under_a_sign(qapp) -> None:
+    lage = LAYOUTS["Coven"]
+    ansicht = AtlasView()
+    ansicht.set_states(lage, model.states(lage, "Covens", [], [], SEASONS))
+    for s in ansicht._states:
+        if s.content is None:
+            continue
+        c = ansicht._zeichen(s)
+        for name in ansicht._namen:
+            links, oben, rechts, unten = name.box
+            assert not (links < c.x() + 6 and rechts > c.x() - 6 and oben < c.y() + 6 and unten > c.y() - 6), \
+                (s.node.name, name.lines)
 
 
 @pytest.mark.parametrize(("zonen", "karte"), [

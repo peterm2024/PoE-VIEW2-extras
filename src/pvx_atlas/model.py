@@ -18,10 +18,12 @@ Seasons hinweg, und eine Zone der Vorsaison ist im neuen Atlas eine andere.
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from datetime import datetime
+from types import MappingProxyType
 from typing import NamedTuple
 
-from pvx_atlas.layouts import LAYOUTS, MAP, SLOT, Layout, Node
+from pvx_atlas.layouts import LAYOUTS, MAP, SLOT, Content, Layout, Node
 from poe_view.extras.api import (MAP_CATEGORY, UNKNOWN_LEAGUE, AtlasPoint, LeagueStats, Season,
                                  ZoneRecord, atlas_tier, season_at)
 
@@ -34,6 +36,7 @@ class NodeState(NamedTuple):
     tier: int | None
     stats: LeagueStats | None       # die Zahlen der Liga, ``None`` = nie betreten
     point_at: datetime | None       # wann der Atlas-Punkt kam
+    content: Content | None = None  # was dort immer zu finden ist
 
 
 class Choice(NamedTuple):
@@ -99,24 +102,30 @@ def states(layout: Layout, league: str, points: list[AtlasPoint],
             stand = ENTERED if betreten else OPEN
         ergebnis.append(NodeState(node, stand,
                                   atlas_tier(node.name, league) if node.kind == MAP else None,
-                                  werte if betreten else None, punkte.get(node.name)))
+                                  werte if betreten else None, punkte.get(node.name),
+                                  layout.contents.get(node.name)))
     return ergebnis
 
 
 _STUFE = re.compile(r"(?:t|tier)?\s*(\d+)")
 
 
-def find(text: str, tiers: dict[str, int | None]) -> set[str] | None:
+def find(text: str, tiers: Mapping[str, int | None],
+         contents: Mapping[str, Content] = MappingProxyType({})) -> set[str] | None:
     """Die Namen aus ``tiers`` (Name → Stufe), in denen einer der gesuchten
     Teile vorkommt; mehrere trennt man mit Komma oder |. Eine Zahl, auch "T12",
-    meint die Stufe, und zwar genau: "1" nicht auch 10 bis 16. ``None``: Es
-    wird nichts gesucht."""
+    meint die Stufe, und zwar genau: "1" nicht auch 10 bis 16. Auch was in der
+    Karte ist, zählt: "sulphite" (Peter, 2026-12-29: "analog zum Ingame Atlas").
+    ``None``: Es wird nichts gesucht."""
     teile = [t.strip().casefold() for t in text.replace("|", ",").split(",") if t.strip()]
     if not teile:
         return None
     stufen = {int(m[1]) for t in teile if (m := _STUFE.fullmatch(t))}
+    def text_zu(name: str) -> str:
+        inhalt = contents.get(name)
+        return name.casefold() + (f"\n{inhalt.words.casefold()}" if inhalt else "")
     return {n for n, stufe in tiers.items()
-            if stufe in stufen or any(t in n.casefold() for t in teile)}
+            if stufe in stufen or any(t in text_zu(n) for t in teile)}
 
 
 _KNOTEN = frozenset(n.name for lage in LAYOUTS.values() for n in lage.nodes if n.kind != SLOT)

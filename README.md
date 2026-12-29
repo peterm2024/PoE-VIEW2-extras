@@ -42,12 +42,14 @@ zone tracking to be switched on in PoE-VIEW2 (*Settings → Zone Refresh*).
   entered without it, hollow ones are open. Diamonds are unique maps, guardians, bosses and league
   areas.
 - A red ring marks the map you are running.
-- Search by name or tier, the other maps fade.
+- Small signs show maps with Sulphite, a Smuggler's Cache, a possible Forbidden Tome or a Pantheon boss.
+- Search by name, tier or content ("Sulphite"), the other maps fade.
 - Hover a map for visits, deaths, average time and XP per hour.
 - Right-click saves the whole atlas as a picture.
 - Earlier leagues are kept.
 
-Map positions come from [poedb.tw](https://poedb.tw/us/Atlas_of_Worlds).
+Map positions come from [poedb.tw](https://poedb.tw/us/Atlas_of_Worlds), Pantheon souls from
+[poewiki.net](https://www.poewiki.net/wiki/The_Pantheon).
 
 ## 📜 Client log
 

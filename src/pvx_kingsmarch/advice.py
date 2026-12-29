@@ -88,6 +88,13 @@ def fair(recruit: Recruit, skill: Skill, workers: Iterable[Worker], idle_from: i
     return f"OK, best \N{MINUS SIGN}{prozent}%" if prozent else "OK, as good as yours"
 
 
+def overpriced(recruit: Recruit, skill: Skill, workers: Iterable[Worker], idle_from: int) -> int | None:
+    """Um so viel Prozent ist der billigste eigene billiger, wenn es mindestens
+    ``idle_from`` sind; sonst ``None``, auch wenn das noch kein eigener kann."""
+    prozent = _percent(place(recruit, skill, workers).cheaper)
+    return prozent if prozent >= idle_from else None
+
+
 def riskier(skill: Skill, bester: Worker) -> bool:
     """Ob der eigene in einem gefährlichen Beruf den höheren Rang hat."""
     return skill.job in TEAM and any(s.job == skill.job and s.rank > skill.rank

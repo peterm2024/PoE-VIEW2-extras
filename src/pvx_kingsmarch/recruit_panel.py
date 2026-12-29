@@ -173,6 +173,7 @@ class RecruitPanel(QWidget):
             "is open, and what a port wants, when the mouse is on it. "
             f"The notes in the game:  {look.TONE_SYMBOLS[look.GOOD]} hire, or let work  ·  "
             f"{look.TONE_SYMBOLS[look.FAIR]} fine if you need one more  ·  "
+            f"{look.TONE_SYMBOLS[look.SKIP]} don't hire, better roll again  ·  "
             f"{look.TONE_SYMBOLS[look.WARN]} leave idle  ·  {look.TONE_SYMBOLS[look.BAD]} too expensive, "
             "release")
         kurz.setWordWrap(True)
@@ -200,7 +201,8 @@ class RecruitPanel(QWidget):
             "dearer than your cheapest is better left idle. A new worker is measured against your "
             "cheapest too: green means the cost of hiring is back within "
             f"{advice.PAYBACK_HOURS} hours of work. Dark green means they save nothing worth waiting "
-            "for, but are not clearly dearer than yours: fine if you need one more.\n"
+            "for, but are not clearly dearer than yours: fine if you need one more. Red means yours are "
+            "clearly cheaper in every job you look for: a waste of gold, better roll again.\n"
             "Release: for every job of theirs another of your own is clearly cheaper; for Shipping and "
             f"Mapping it takes {advice.CREW_SIZE}, a full crew. It cannot be undone, so the note only appears once as "
             "many of your workers are read as Kingsmarch says you have. The notes stay in place when you "
@@ -578,6 +580,16 @@ class RecruitPanel(QWidget):
             return (einzeln, f"saves {_gold(gold)}/h, cost back after {_gold(math.ceil(stunden))} h",
                     look.GOOD if stunden <= advice.PAYBACK_HOURS else look.FAIR)
         spart, ok = advice.saving(r, urteil.skill, self._eigene), taugt(urteil.skill)
+        if not ok and (spart is None or spart[0] < 0.5):
+            # Hier taugt er nicht. Vielleicht in einem anderen Beruf, dort aber nur,
+            # wenn er wirklich mithält: "Platz in der Mannschaft" reicht nicht.
+            zu_teuer = {s: advice.overpriced(r, s, self._eigene, self.idle_spin.value())
+                        for s in r.skills if s.job in gesucht and s.rank >= gesucht[s.job]}
+            for s, prozent in zu_teuer.items():
+                if prozent is None and (text := taugt(s)):
+                    return recruit_log.judge(r, self._gesehen, {s.job: 1}), text, look.FAIR
+            if r.complete and None not in zu_teuer.values():
+                return (urteil, f"don't hire, best \N{MINUS SIGN}{zu_teuer[urteil.skill]}%", look.SKIP)
         if spart is None:
             if urteil.good:
                 return urteil, compared(urteil), look.GOOD
@@ -594,8 +606,8 @@ class RecruitPanel(QWidget):
 
     def _schild(self, r: Recruit) -> tuple[str, str]:
         """Text und Stufe (§look): grün bei Raulf für einen, der Gold spart,
-        dunkelgrün für einen, der taugt, falls man noch jemanden braucht; grün bei
-        den eigenen für einen, der arbeiten soll; rot für einen, der gehen
+        dunkelgrün für einen, der taugt, falls man noch jemanden braucht, rot für
+        einen, der in jedem Beruf viel teurer ist als die eigenen; grün bei den eigenen für einen, der arbeiten soll; rot für einen, der gehen
         kann. Entlassen wird bei Raulf (Tür-Knopf in der rechten Liste), an der
         Station steht es deshalb nur als Zusatz. Der gelesene Lohn steht
         immer da, daran sieht man, ob richtig gelesen wurde (Peter, 2026-12-27)."""
@@ -686,7 +698,7 @@ class RecruitPanel(QWidget):
         zelle = QTableWidgetItem(text)
         if ton:
             zelle.setForeground(QBrush(QColor(tone_color(
-                tabelle, look.GOOD if ton == look.FAIR else ton))))
+                tabelle, look.table_tone(ton)))))
         zelle.setTextAlignment((Qt.AlignmentFlag.AlignRight if rechts else Qt.AlignmentFlag.AlignLeft)
                                | Qt.AlignmentFlag.AlignVCenter)
         if fett:
