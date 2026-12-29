@@ -31,21 +31,22 @@ difference set under <i>Leave idle if another is</i> on, the note says
 <i>leave idle</i>. If they are needed in another of their jobs, that job is
 named instead. The key also works for the crew list in the <b>harbour</b>. On a ship and on a map the ranks of everyone who goes add up,
 so sailors and mappers are compared by <i>gold per rank</i>: the six cheapest belong there, and
-whoever costs twice as much per rank as your cheapest is <i>too costly</i>,
+whoever is <i>too costly</i> (your cheapest takes a third less per rank) does not,
 whatever their rank. You need not take all six: add sailors in the order of the
 notes until the game's risk bar suits you. Everyone aboard costs their wage for
 the whole voyage, and the game says that risk does not change the chance of
 losing crew. Workers with <i>no rank in Shipping</i> can go too: they lower the
 risk less than a sailor, but an empty ship is worse. <b>🚪 Release: too costly</b> means that for <i>every</i> job
-of theirs another of your own is that much cheaper; for Shipping and Mapping it
-takes a full crew of six, one of them with at least their rank. Releasing cannot be undone, so the note only appears once
+of theirs another of your own is that much cheaper; in Shipping and Mapping, that
+they are <i>too costly</i> or that six of at least their rank are cheaper. Releasing cannot be undone, so the note only appears once
 as many workers are read as Kingsmarch says you have. The notes stay
 in place when you scroll: check that the wage in the note is the one next to it.
 In Raulf's window there is less room: <i>best −8%</i> means
 your cheapest costs 8% less. A new worker is measured against your cheapest: <i>saves 38/h, cost
 back after 14 h</i> counts hours of work, and up to 24 the frame is green. A new
-sailor or mapper is measured against the last of your six; with fewer than six the
-usual prices decide. A <b>dark green</b> frame (👌) means: this one saves you nothing
+sailor or mapper is measured against the last of your six; with fewer than six
+<i>crew has room</i>, unless your cheapest costs a third less per rank.
+A <b>dark green</b> frame (👌) means: this one saves you nothing
 worth waiting for, but is not clearly dearer than your own. Fine if you need one more.
 A <b>red</b> frame (❌) means: in every job you look for, one of yours is clearly
 cheaper. A waste of gold, better roll again.

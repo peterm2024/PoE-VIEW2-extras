@@ -22,11 +22,11 @@ from pvx_kingsmarch.look import GOOD, PLAIN, WARN
 from pvx_kingsmarch.recruits import TEAM, WORK, Recruit, Skill, work_price
 
 # Eine Mannschaft braucht mehrere, da ist auch der Drittbilligste nicht
-# überflüssig. Wer je Rang doppelt so viel kostet wie der billigste (der ist dann
-# 50 % billiger), gehört trotzdem nicht dazu (Peter, 2026-12-27: "auch wenn er der einzige 5er ist
-# sollten wir ihn nicht benutzen sondern eher nach neuen Arbeitern Ausschau
-# halten").
-CREW_SIZE, _TOO_COSTLY = 6, 50
+# überflüssig. Ist der billigste aber je Rang um ein Drittel billiger, gehört
+# jemand nicht dazu (Peter, 2026-12-27: "auch wenn er der einzige 5er ist sollten
+# wir ihn nicht benutzen sondern eher nach neuen Arbeitern Ausschau halten";
+# 2026-12-29: "überall ein Drittel", für die eigenen wie für Raulfs Angebote).
+CREW_SIZE, _TOO_COSTLY = 6, 33
 IDLE_FROM = 15          # Prozent: so viel billiger muss ein anderer sein
 PAYBACK_HOURS = 24      # so schnell sollen die Kosten fürs Anheuern wieder drin sein
 
@@ -80,11 +80,11 @@ def fair(recruit: Recruit, skill: Skill, workers: Iterable[Worker], idle_from: i
     if not _able(skill, workers):
         return None
     platz = place(recruit, skill, workers)
-    if _percent(platz.cheaper) >= (_TOO_COSTLY if skill.job in TEAM else idle_from):
+    prozent = _percent(platz.cheaper)
+    if prozent >= (_TOO_COSTLY if skill.job in TEAM else idle_from):
         return None
     if skill.job in TEAM and saving(recruit, skill, workers) is None:
-        return "OK, your crew has room"
-    prozent = _percent(platz.cheaper)
+        return "OK, crew has room" + (f", best \N{MINUS SIGN}{prozent}%" if prozent else "")
     return f"OK, best \N{MINUS SIGN}{prozent}%" if prozent else "OK, as good as yours"
 
 
@@ -114,14 +114,16 @@ def _percent(billiger: float) -> int:
 def dispensable(recruit: Recruit, workers: Iterable[Worker], idle_from: int) -> bool:
     """Ob ihn niemand mehr braucht (Peter, 2026-12-27: "Infos zum Releasen der
     Worker (Warnung: zu teuer)"): In JEDEM seiner Berufe ist ein anderer
-    eigener um mindestens ``idle_from`` Prozent billiger, beim Segeln und
-    Kartenlaufen eine ganze Mannschaft, einer davon mit mindestens seinem
-    Rang: Entlassen ist endgültig, und für eine wertvolle Ladung zählt der
-    Rang. Wer für einen Beruf der Billigste ist, bleibt also immer
+    eigener um mindestens ``idle_from`` Prozent billiger. Beim Segeln und
+    Kartenlaufen ist er zu teuer für die Mannschaft, auch wenn sie dann nicht
+    voll ist (Peter, 2026-12-29: "Wenn die zu teuer sind, werden die
+    entlassen"), oder sechs mit mindestens seinem Rang sind billiger. Wer für einen Beruf der Billigste ist, bleibt also immer
     übrig, auch wenn man allen Hinweisen auf einmal folgt."""
     workers = tuple(workers)
     def ersetzbar(s: Skill) -> bool:
         preis = work_price(recruit.wage, s)
+        if s.job in TEAM and _too_costly(place(recruit, s, workers).cheaper):
+            return True
         billiger = sum(_percent(1 - p / preis) >= idle_from
                        for p, w in _able(s, workers) if p < preis
                        and (s.job not in TEAM or any(a.job == s.job and a.rank >= s.rank for a in w.skills)))

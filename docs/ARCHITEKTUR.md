@@ -1000,12 +1000,17 @@ beträgt jetzt 0,02. Nur im hellsten Farbkanal zu messen, brachte nichts.
 Das "V" steht je Beruf an einer anderen Stelle, und der Schiffsrumpf daneben
 sah aus wie das "I". Der goldene Ring um das Symbol trennt sauber: Von 21
 Punkten darauf sind bei Rang V mindestens 12 golden, sonst höchstens 7.
-Gemessen ist das erst an zwei Symbolen (Spitzhacke, Schiff), deshalb hebt das
+Gemessen ist das erst an drei Symbolen (Spitzhacke, Schiff, seit dem
+2026-12-29 Mapping), deshalb hebt das
 Programm Bilder von Angeboten mit Rang V auf wie die, auf denen etwas fehlte
 (`delve-unread`, Vorsilbe `recruits`).
 
-**Zahlen brauchen zwei gleiche Ablesungen.** Jede wird mit zwei
+**Zahlen dürfen sich nicht widersprechen.** Jede wird mit drei
 Helligkeitsschwellen gelesen; widersprechen sie sich, bleibt das Feld leer.
+Liest keine alle Ziffern, ergänzen sie sich Stelle für Stelle (Peter,
+2026-12-29, bei 3.807/h: "The Wage could not be read"; der strengen war die 3
+zu dünn, der weichen die 0 zu dick). An 21 Bildern in je fünf Auflösungen
+kamen 24 Zahlen dazu, alle richtig, keine ging verloren.
 Umgerechnet auf 1080 Zeilen wurde sonst aus 319 eine 119. Und hängt die
 letzte Ziffer am Schrägstrich, gilt die Zahl nicht (aus 581 wurde 58).
 
@@ -1186,10 +1191,9 @@ Rang, und der einzige Rang V war mit 957 je Stunde immer "use first". Das Risiko
 hängt aber von der Summe der Ränge aller ab, die zusammen losziehen
 (poewiki.net, Kingsmarch): Rang V für
 957 sind 191 je Rang, Rang IV für 284 sind 71. Grün sind die sechs billigsten
-je Rang, eine volle Mannschaft; ab dem Doppelten des billigsten heißt es "too
-costly", auch wenn an Bord Platz wäre. Ein Angebot bei Raulf misst sich am
-Letzten der sechs. Beim Entlassen muss einer der sechs mindestens seinen Rang haben:
-Das ist endgültig, und für eine wertvolle Ladung zählt der Rang.
+je Rang, eine volle Mannschaft; ist der billigste um ein Drittel billiger, heißt es "too
+costly", auch wenn an Bord Platz wäre (`_TOO_COSTLY`, bis zum 2026-12-29 die Hälfte).
+Ein Angebot bei Raulf misst sich am Letzten der sechs.
 
 **Zu lange Hinweise** bekommen eine kleinere Schrift, bis sie passen; auf Peters
 Foto stand "254/h is 12% cheape".
@@ -1206,7 +1210,11 @@ entscheiden die üblichen Preise (§4.84).
 2026-12-29: "einen dunkelgrünen Rahmen für die Worker benutzen, die OK sind").
 Er spart nichts, worauf man warten möchte, nach dem Einstellen dürfte er aber
 arbeiten: Der billigste eigene liegt nicht um die eingestellte Schwelle
-darunter, bei Seeleuten und Kartenläufern nicht um die fürs Entlassen. Kann es
+darunter, bei Seeleuten und Kartenläufern nicht um ein Drittel
+(`_TOO_COSTLY`). Bis zum 2026-12-29 galt dort die Hälfte;
+Peter zu Mapping V für 3.807/h, 761 je Rang gegen eigene 447: "eher viel zu teuer im
+Vergleich zum günstigsten". Die 22 bis dahin notierten Kartenläufer verlangten
+447 bis 1.094 je Rang, die Mitte lag bei 718. Wer Gold spart, bleibt grün. Kann es
 noch keiner der eigenen, zählt, ob er billiger ist als die Hälfte der bisher
 gelesenen Angebote. Rahmen #1f7a2e: 3,3 : 1 zum Schild, ΔE 20 zum hellen Grün.
 
@@ -1234,12 +1242,18 @@ günstig, wird auch keiner empfohlen.
 
 **Entlassen** (`dispensable`; Peter, 2026-12-27: "Infos zum Releasen der Worker
 (Warnung: zu teuer)"). Rot wird nur, wer in JEDEM seiner Berufe ersetzbar ist:
-Ein anderer eigener ist um die eingestellte Schwelle billiger, beim Segeln
-und Kartenlaufen sechs, eine volle Mannschaft. Der Billigste je Beruf ist es also nie, und man
+Ein anderer eigener ist um die eingestellte Schwelle billiger. Beim Segeln und
+Kartenlaufen genügt "too costly" (Peter, 2026-12-29, zu Mapping I für 842/h:
+"Berücksichtige meine bestehenden auch. Wenn die zu teuer sind, werden die
+entlassen"), sonst müssen sechs mit mindestens seinem Rang billiger sein. Bis
+dahin galt nur das zweite, und bei fünf Kartenläufern war keiner zu teuer. Der Billigste je Beruf ist es also nie, und man
 kann allen Hinweisen auf einmal folgen. Entlassen ist endgültig, deshalb
 schweigt das Programm, bis so viele Arbeiter gelesen sind, wie das Spiel nennt:
 Sonst wäre der "billigere andere" womöglich schon auf See geblieben. Von Peters
-18 Arbeitern trifft es keinen. Untätige
+28 Arbeitern trifft es drei: 842/h und 868/h mit Mapping I (dort 47 und 48 %)
+und 957/h mit Shipping V. Bei 40 oder 45 % wären es dieselben. Mit einem Drittel ist
+auch der Seemann für 111/h auf dem Schiff zu teuer (Peter: "eigentlich schon
+teuer"), bleibt aber als billigster Farmer. Untätige
 kosten nichts; gewonnen ist also Platz und Übersicht, kein Gold. Ob das Spiel
 beim Entlassen etwas verlangt oder erstattet, steht in keiner Quelle.
 

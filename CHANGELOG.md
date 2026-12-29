@@ -28,6 +28,16 @@ Extras, ab Werk aus.
   Geldverschwendung. Lieber noch weitere Male neu rollen"): ❌ für jeden, der in
   allen gesuchten Berufen viel teurer ist als die eigenen. Wer nur in einem
   anderen Beruf mithält, wird jetzt mit diesem genannt.
+- **Kartenläufer und Seeleute strenger beurteilt** (Peter: "eher viel zu teuer im
+  Vergleich zum günstigsten"): ❌ schon, wenn der billigste eigene je Rang ein
+  Drittel weniger kostet, bisher die Hälfte. Bei einem freien Platz steht der
+  Abstand jetzt dabei: "crew has room, best −30%".
+- **Auch die eigenen Kartenläufer und Seeleute** (Peter: "Wenn die zu teuer sind,
+  werden die entlassen", "überall ein Drittel"): dieselbe Grenze für "too
+  costly", und 🚪 release auch dann, wenn die Mannschaft danach nicht voll ist.
+- **Zahlen öfter gelesen** (Peter: "The Wage could not be read"): Ein Lohn wie
+  3.807/h blieb leer, weil die Erkennung mal die 3, mal die 0 nicht las. Jetzt
+  ergänzen sich ihre Durchgänge.
 - Hilfe zum Reiter "Shipping" freundlicher (Peter: "Baue deinen eigenen
   Spickzettel, indem du die einzelnen Häfen abfährst").
 

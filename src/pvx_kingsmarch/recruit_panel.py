@@ -203,8 +203,8 @@ class RecruitPanel(QWidget):
             f"{advice.PAYBACK_HOURS} hours of work. Dark green means they save nothing worth waiting "
             "for, but are not clearly dearer than yours: fine if you need one more. Red means yours are "
             "clearly cheaper in every job you look for: a waste of gold, better roll again.\n"
-            "Release: for every job of theirs another of your own is clearly cheaper; for Shipping and "
-            f"Mapping it takes {advice.CREW_SIZE}, a full crew. It cannot be undone, so the note only appears once as "
+            "Release: for every job of theirs another of your own is clearly cheaper, for Shipping and "
+            "Mapping by a third per rank. It cannot be undone, so the note only appears once as "
             "many of your workers are read as Kingsmarch says you have. The notes stay in place when you "
             "scroll: check that the wage in the note is the one next to it.")
         self.help.setWordWrap(True)

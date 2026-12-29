@@ -51,7 +51,7 @@ _EIGENE = 756                   # so weit rechts daneben stehen die eigenen
 _SYMBOL_X, _SYMBOL = 16, 37.3   # erstes Symbol, Abstand
 _MAX_SYMBOLE = 6
 _TINTE = 75                     # dunkler: Symbole
-_SCHWELLEN = (75, 95)           # für die Zahlen: streng, weich
+_SCHWELLEN = (75, 85, 95)       # für die Zahlen: streng bis weich
 _EINS_HOECHSTENS = 12           # Zeilen; eine höhere "1" ist eine blasse 3 (13 Zeilen)
 _GOLD_AB = 62                   # im Feld der Kosten beginnt hier das Gold-Symbol
 # Der Kasten eines Symbols, in N x N Felder zu je 3 Pixeln, und die Ecke
@@ -189,13 +189,30 @@ def _zahl(g: _Grau, x: int, y: int, breite: int, hoehe: int, lohn: bool) -> int 
     """Die Zahl in einem Feld, sonst nichts. Bei anderen Auflösungen als 1440
     Zeilen ist die Schrift umgerechnet und weicher, deshalb mehrere Schwellen.
     Widersprechen sie sich, gilt keine: Aus einer blassen 3 wurde sonst eine 1.
-    """
-    zahlen = {_zahl_bei(g, QRect(x, y, breite, hoehe), s, lohn) for s in _SCHWELLEN} - {None}
-    return zahlen.pop() if len(zahlen) == 1 else None
+
+    Liest keine Schwelle alle Ziffern, ergänzen sie sich, Stelle für Stelle:
+    Bei 3.807 war die 3 der strengen zu dünn und die 0 der weichen zu dick
+    (Peter, 2026-12-29)."""
+    lesungen = [z for s in _SCHWELLEN
+                if (z := _ziffern(g, QRect(x, y, breite, hoehe), s, lohn)) is not None]
+    ganze = {"".join(z for _, z in ziffern) for ziffern in lesungen
+             if all(z for _, z in ziffern)}
+    if ganze or not lesungen:
+        return int(ganze.pop()) if len(ganze) == 1 else None
+    if len({len(ziffern) for ziffern in lesungen}) > 1:
+        return None
+    text = ""
+    for stelle in zip(*lesungen, strict=True):
+        orte, zeichen = [ort for ort, _ in stelle], {z for _, z in stelle if z}
+        if len(zeichen) != 1 or max(orte) - min(orte) > 2:
+            return None
+        text += zeichen.pop()
+    return int(text)
 
 
-def _zahl_bei(g: _Grau, feld: QRect, schwelle: int, lohn: bool) -> int | None:
-    """Der Tausenderpunkt ist niedriger als eine Ziffer und fällt heraus.
+def _ziffern(g: _Grau, feld: QRect, schwelle: int, lohn: bool) -> list[tuple[int, str]] | None:
+    """Je Ziffer (linker Rand, Zeichen), "" für eine unlesbare; ``None``, wenn
+    dort keine Zahl steht oder Ziffern zusammenhängen. Der Tausenderpunkt ist niedriger als eine Ziffer und fällt heraus.
     Alles andere muss passen, sonst gilt die Zahl nicht: Ein Lohn endet mit
     "/", Kosten enden dicht vor dem Gold. Ohne das wurde aus 3.842, dessen
     letzte Ziffern sich berührten, eine 3. Und der Strich ist schmal: Breiter
@@ -210,24 +227,25 @@ def _zahl_bei(g: _Grau, feld: QRect, schwelle: int, lohn: bool) -> int | None:
             teile.append((min(xs), max(xs), min(ys), max(ys), fleck))
         elif hoch >= 5 and min(xs) < _GOLD_AB - 10:
             reste.append(min(xs))       # Bruchstück einer Ziffer, oder schon Gold
-    text, ende, strich = "", 0, False
+    ziffern, ende, strich = [], 0, False
     for x0, x1, y0, y1, fleck in sorted(teile, key=lambda t: t[0]):
-        if text and lohn and y1 - y0 + 1 > 16 and x1 - x0 + 1 <= 7:
+        if ziffern and lohn and y1 - y0 + 1 > 16 and x1 - x0 + 1 <= 7:
             strich = all(x > x0 for x in reste)
             break
         if not lohn and x0 >= _GOLD_AB:
             break
-        if y1 - y0 + 1 > 16 or x1 - x0 + 1 > 15 or x0 == 0 or (text and x0 - ende > 9):
+        if y1 - y0 + 1 > 16 or x1 - x0 + 1 > 15 or x0 == 0 or (ziffern and x0 - ende > 9):
             return None
         zeichen = [[0] * (x1 - x0 + 1) for _ in range(y1 - y0 + 1)]
         for px, py in fleck:
             zeichen[py - y0][px - x0] = 1
         ziffer = digit(zeichen)
         if ziffer is None or (ziffer == "1" and y1 - y0 + 1 > _EINS_HOECHSTENS):
-            return None
-        text, ende = text + ziffer, x1
+            ziffer = ""
+        ziffern.append((x0, ziffer))
+        ende = x1
     fertig = strich if lohn else ende >= _GOLD_AB - 14 and not reste
-    return int(text) if text and fertig else None
+    return ziffern if ziffern and fertig else None
 
 
 def job_vector(g: _Grau, x: int, y: int) -> list[float]:

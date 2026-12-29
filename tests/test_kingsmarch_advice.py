@@ -44,8 +44,9 @@ def test_mappers_are_compared_by_wage_per_rank_too() -> None:
     alle = [teuer, vier, eins]
     assert _rat(vier, alle) == ("use first", look.GOOD)
     assert _rat(teuer, alle) == ("use 2nd, best \N{MINUS SIGN}23%", look.GOOD)
-    assert _rat(eins, alle) == ("use 3rd, best \N{MINUS SIGN}48%", look.GOOD)
-    assert _rat(_w(907, ("Mapping", 1)), alle) == ("too costly, best \N{MINUS SIGN}51%", look.WARN)
+    assert _rat(eins, alle) == ("too costly, best \N{MINUS SIGN}48%", look.WARN)
+    assert _rat(_w(660, ("Mapping", 1)), alle) == ("use 3rd, best \N{MINUS SIGN}32%", look.GOOD)
+    assert _rat(_w(668, ("Mapping", 1)), alle) == ("too costly, best \N{MINUS SIGN}33%", look.WARN)
     sechs = [_w(400 + i, ("Mapping", 1)) for i in range(6)]
     assert _rat(_w(450, ("Mapping", 1)), sechs) == ("only for a second map", look.PLAIN)
 
@@ -58,9 +59,10 @@ def test_a_ship_needs_a_crew_so_nobody_is_sent_away() -> None:
     assert _rat(sieben[6], sieben) == ("only for a second ship", look.PLAIN)
 
 
-# Peters Seeleute vom Foto, 2026-12-27, (Lohn, Rang), nach Lohn je Rang.
+# Peters Seeleute vom Foto, 2026-12-27, (Lohn, Rang), nach Lohn je Rang. Der
+# fünfte und sechste nahmen 111 und 366, seit 2026-12-29 wären sie damit zu teuer.
 SEELEUTE = [_w(lohn, ("Shipping", rang)) for lohn, rang in
-            ((284, 4), (254, 3), (288, 3), (417, 4), (111, 1), (366, 3), (957, 5), (840, 2))]
+            ((284, 4), (254, 3), (288, 3), (417, 4), (104, 1), (315, 3), (957, 5), (840, 2))]
 
 
 def test_a_high_rank_does_not_excuse_any_wage() -> None:
@@ -72,15 +74,29 @@ def test_a_high_rank_does_not_excuse_any_wage() -> None:
     assert urteile[7][1] == look.WARN
     # Auch wenn an Bord noch Platz wäre.
     assert _rat(SEELEUTE[6], [SEELEUTE[0], SEELEUTE[6]])[1] == look.WARN
-    # Entlassen soll man ihn deshalb nicht: Rang V hat sonst keiner.
-    assert not ad.dispensable(SEELEUTE[6].recruit, SEELEUTE, 15)
+    # Dann kann er auch gehen, obwohl Rang V sonst keiner hat.
+    assert [ad.dispensable(w.recruit, SEELEUTE, 15) for w in SEELEUTE] == [False] * 6 + [True] * 2
+
+
+def test_your_own_who_are_too_costly_can_go(panel) -> None:
+    """Peter, 2026-12-29, zu Mapping I für 842/h bei fünf Kartenläufern: "Wenn
+    die zu teuer sind, werden die entlassen"."""
+    teuer = _w(842, ("Shipping", 1), ("Mapping", 1))
+    laeufer = [_w(1789, ("Mapping", 4)), _w(1836, ("Mapping", 3)), _w(627, ("Mapping", 1)), teuer]
+    alle = [*laeufer, SEELEUTE[0]]
+    assert [ad.dispensable(w.recruit, alle, 15) for w in alle] == [False, False, False, True, False]
+    # Der einzige Seemann bleibt, wie teuer er als Kartenläufer auch ist.
+    assert not ad.dispensable(teuer.recruit, laeufer, 15)
+    panel._eigene, panel._alle_da = tuple(alle), True
+    schild, ton = panel._schild(teuer.recruit)
+    assert "release: too costly" in schild and ton == look.BAD
 
 
 def test_a_new_sailor_is_measured_against_the_last_of_the_crew() -> None:
     def spart(lohn: int, rang: int, eigene=SEELEUTE):
         return ad.saving(_offen(2500, lohn, ("Shipping", rang)), Skill("Shipping", rang), eigene)
-    assert spart(300, 4) == (pytest.approx(188), SEELEUTE[5])       # 122 je Rang mal vier
-    assert spart(400, 5)[0] == pytest.approx(210)
+    assert spart(300, 4) == (pytest.approx(120), SEELEUTE[5])       # 105 je Rang mal vier
+    assert spart(400, 5)[0] == pytest.approx(125)
     assert spart(957, 5)[0] < 0                     # nicht gegen Emelie, die fährt ja nicht mit
     assert spart(300, 4, [*SEELEUTE[:5], SEELEUTE[6]]) is None      # an Bord ist noch Platz
 
@@ -124,7 +140,10 @@ def _offen(kosten: int, lohn: int, *skills: tuple[str, int]) -> Recruit:
     (_offen(1730, 302, ("Farming", 4)), "OK, as good as yours", look.FAIR),
     (_offen(1730, 200, ("Farming", 4)), "saves 102/h, cost back after 17 h", look.GOOD),
     (_offen(600, 127, ("Mining", 1)), f"don't hire, best {MINUS}28%", look.SKIP),
-    (_offen(6000, 1500, ("Mapping", 4)), "OK, your crew has room", look.FAIR),    # sechs passen
+    (_offen(6000, 1500, ("Mapping", 4)), "OK, crew has room", look.FAIR),         # sechs passen
+    (_offen(6000, 2567, ("Mapping", 4)), f"OK, crew has room, best {MINUS}30%", look.FAIR),
+    # Peters Fall: durchschnittlich für Raulf, aber weit über dem eigenen.
+    (_offen(6247, 3807, ("Mapping", 5)), f"don't hire, best {MINUS}41%", look.SKIP),
     (_offen(6000, 3700, ("Mapping", 4)), f"don't hire, best {MINUS}52%", look.SKIP),   # aber so nicht
     (_offen(1200, 200, ("Disenchanting", 1)), "first one seen", look.PLAIN),
 ])
@@ -279,12 +298,12 @@ def test_only_who_is_replaceable_in_every_job_can_go() -> None:
     assert not ad.dispensable(teuer.recruit, [teuer, billig], 15)           # der einzige Farmer
     assert not ad.dispensable(teuer.recruit, [teuer, billig, farmer], 24)   # nur 23 % billiger
     assert not ad.dispensable(billig.recruit, [teuer, billig, farmer], 15)
-    # Ein Kartenläufer wird erst durch eine volle Gruppe ersetzbar.
+    # Ist ein Kartenläufer nicht zu teuer, ersetzt ihn erst eine volle Gruppe.
     esile, vier = _w(2322, ("Mapping", 4), ("Farming", 3)), _w(1789, ("Mapping", 4))
     assert not ad.dispensable(esile.recruit, [esile, vier, farmer], 15)
     gruppe = [_w(1700 + i, ("Mapping", 4)) for i in range(6)]
     assert ad.dispensable(esile.recruit, [esile, *gruppe, farmer], 15)
-    assert not ad.dispensable(esile.recruit, [esile, *(_w(100 + i, ("Mapping", 1)) for i in range(6)),
+    assert not ad.dispensable(esile.recruit, [esile, *(_w(400 + i, ("Mapping", 1)) for i in range(6)),
                                               farmer], 15)
 
 
@@ -322,7 +341,7 @@ def test_the_note_on_a_ship_says_what_to_do_instead(panel) -> None:
     assert panel._schild(emelie.recruit)[0].endswith("91/h is 74% cheaper</span>")
     panel._station = ""
     panel._eigene = tuple(SEELEUTE)
-    for lohn, text, ton in ((300, "saves 188/h, cost back after 14 h", look.GOOD),
+    for lohn, text, ton in ((300, "saves 120/h, cost back after 21 h", look.GOOD),
                             (600, f"don't hire, best {MINUS}53%", look.SKIP)):
         schild = panel._schild(_offen(2500, lohn, ("Shipping", 4)))
         assert schild[1] == ton and schild[0].endswith(look.note(ton, text))
@@ -343,14 +362,15 @@ def test_a_note_never_loses_its_end(qapp) -> None:
 
 
 def test_a_ship_needs_a_full_crew() -> None:
-    teuer = _w(900, ("Shipping", 3))
-    assert not ad.dispensable(teuer.recruit, [teuer, *_segler(1, 2, 3, 4, 5)], 15)
-    assert not ad.dispensable(teuer.recruit, [teuer, *_segler(1, 2, 3, 4, 5), *_segler(6, rang=2)], 15)
-    assert ad.dispensable(teuer.recruit, [teuer, *_segler(1, 2, 3, 4, 5, 6)], 15)
+    """Für jeden, der nicht ohnehin zu teuer ist: hier sind es 22 bis 25 %."""
+    teurer, fuenf = _w(900, ("Shipping", 3)), _segler(700, 701, 702, 703, 704)
+    assert not ad.dispensable(teurer.recruit, [teurer, *fuenf], 15)
+    assert not ad.dispensable(teurer.recruit, [teurer, *fuenf, *_segler(450, rang=2)], 15)
+    assert ad.dispensable(teurer.recruit, [teurer, *fuenf, *_segler(705)], 15)
 
 
 def test_following_every_note_leaves_someone_for_each_job() -> None:
-    alle = [_w(100 + 37 * i, (("Mining", "Farming", "Disenchanting")[i % 3], 1 + i % 5),
+    alle = [_w(100 + 37 * i, (("Mining", "Shipping", "Mapping")[i % 3], 1 + i % 5),
                ("Smelting", 1 + i % 4)) for i in range(24)]
     bleibt = [w for w in alle if not ad.dispensable(w.recruit, alle, 1)]
     assert 0 < len(bleibt) < len(alle)

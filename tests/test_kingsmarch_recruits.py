@@ -8,6 +8,8 @@ der Weg vom Bild zum Ergebnis, nicht, ob die Vorlagen dem Spiel gleichen
 
 from __future__ import annotations
 
+import base64
+import zlib
 from datetime import datetime
 
 import pytest
@@ -181,6 +183,52 @@ def test_a_digit_touching_the_slash_or_a_pale_one_spoils_the_wage() -> None:
             if bild.pixelColor(x, yy) == _grau(TINTE) and x < _erste_luecke(bild, y + 52):
                 bild.setPixelColor(x, yy, _grau(85))
     assert [w.wage for w in r.read_recruits(bild).recruits] == [None, None]
+
+
+# Peters Bild vom 2026-12-29, nur das Feld "3.807/h" in Graustufen (66 x 28).
+_LOHN_3807 = (
+    'c-l2o`&-%u6#XaeZ_MudX6I_FZP#wLQ`%{3yGoU!f}*@aLU@HF5+Dx}!YdGh-T%CEV|TxZ;+J#ox#vEjC|ZSKxZnta#b'
+    'O!E=d(FtGWJKF?@z|#@pLj7d#>XS5suYI7~Q)&T~#%;)9FOf_xsgyu?)jtHk}2`5(Kl^bmDuiHyZgM7=vKsxkKBrZQHV'
+    'Xy`BL)9=*-6T1TrWT1KlCXJ0@~FrQ74)gQTDj34{{$oIUF8!IqPquYgoI24X$7zAOs1kVZ&7ZKwb7z+R#;kmBou>`Z<2'
+    'fW)g3_OOe>uM)905yc+YQ0`Vz?_XhOvXP1_&z9^#6bz>V9-YygFb)uSd9iGvak6UJPlyOav7UCjq$M!;A0X{fP-0n@bt'
+    'JEo#FTY-bd`lDg=DV4A2oXz{JUP3j8#-)*U*|(6WvX3#<W#pbQ-Z-@k((VjEab$P`=&%3$<7HU`yrzBhD+L!o57q4)pS'
+    'plezT4}&!$L)MRWg!x^f<U<?5GJBvK$KAB)u%DrKv6o##*VOj?dJO?#*h-~R$_n)d%SDUM=d-N?pvSf2;}oipFZ20)E;'
+    'n@SJe@Fu5l2^3l{Vv}=)V1E|MvOMwFQPT2>u}m|NJ}BrZ@gRphxwIyg`VcAR$d9Fnr=Fj2<*7ttjGAShZg-S7kb84MA{'
+    '9$?5b>+V}I6_x&`zgbVrn^={I#?4!pf7}B2-l*po$no<u}C}Fu^|4MWgPsd`uL&>j6%;BF;F%9FFRCPzbU!)Qmxx3dh&'
+    'gj+avm@G4VM8-Je*kgvop-Yt<|zo~(`U3*@?DocqJ!=i$_+iw+ka(RW<T-iPD{~yMb)?HPE|YA%w#fS;i!M>*|#6vpQK'
+    ';z(?((F&<E^-n*)R6R49W<x}|eXO;JiwI!_5Bt(0#78qd%z!~q@pybhy_$3yp&Hk=_HVF2t4x`c&?o4nSa6Uh6OKH_tm'
+    'uvV=?k{540eHdZd;4N~!KRyiI;SrrU^c=e|_yPlLD{*4<`n|U=a1y@KL8qf^Q>)o*Tp#kNdj6D8!RS}wvR(JZM`+K|+2'
+    'A>qOw-)kwM^?IVRgH`-qxYU4EsvEy-m$VU6%5|IF9R~PmWF7ww+A5?q81`$JyQ-^iS!PX`a!wX<APX;=@2^nyQ}C+eW?'
+    'dgc`CeiB(9jEtA*Pd`st+O|Kot-c9T#b_#>O@tJ<v+00-SGj!YQ-RWt<MbJ*^jU-9Gkt9lzP{F<qdWMn9yx-i-_4)&rJ'
+    's1=+1tVTwJ)Pz0GoHQRo1`V5s(cz-l}e?IpGs8{D|nrkEc@>0(%|D~81dT1iwnUj?=P5={5SmHgL}=UTr8K0#bT)>h(e'
+    'jKO;^_#jZIY_FdF~WQTUFwnk|LDb`%9r`cSV)wHo9Lm5Lyg@f4uYxYN`-JqAKxs{<Ckpq+<wa=oE+I_*}gS(7Bn$Wo~S'
+    '`^0Kh6sxGCn8)Ss>U{W>7|EzsTjAX36#^M+^+vPNXvm@{?a5;0=B5;TfIulX*O*K$m;sGu3;mI6H5u>MYc)~A7vvGDqJ'
+    ';cnSpbJvy1FS8Zy)07DwoY6Ya5D{cC#)cC90J1cCB8++ma}Xf*?S1U8o5BrBbcsZwrOn{MFUXEsoAr_TmyKF1Oi`B^Df'
+    'mN)@&VbyfudT`Lz0<zf;4sgw{mxD?ly7nj*wE_ZpJ`S$HU1pE44')
+
+
+def test_thresholds_complete_each_other_digit_by_digit() -> None:
+    """Peter: "The Wage could not be read". Die 3 war der strengen Schwelle zu
+    dünn, die 0 der weichen zu dick; keine las alle vier Ziffern."""
+    roh = zlib.decompress(base64.b85decode(_LOHN_3807))
+    g = r._Grau(QImage(roh, 66, 28, 66, QImage.Format.Format_Grayscale8).copy())
+    einzeln = [r._ziffern(g, QRect(0, 0, 66, 28), s, True) for s in r._SCHWELLEN]
+    assert all(z is None or "" in [t for _, t in z] for z in einzeln)
+    assert r._zahl(g, 0, 0, 66, 28, True) == 3807
+
+
+@pytest.mark.parametrize(("lesungen", "zahl"), [
+    ([[(8, "3"), (20, "")], [(9, ""), (20, "7")], None], 37),
+    ([[(8, "3"), (20, "")], [(9, "1"), (20, "7")], None], 17),          # eine ganze gilt
+    ([[(8, "3"), (20, "")], [(8, "5"), (20, "")], [(8, ""), (20, "7")]], None),     # Widerspruch
+    ([[(8, "3"), (20, "")], [(8, ""), (20, "")], None], None),          # keine liest die zweite
+    ([[(8, "3"), (20, "")], [(12, ""), (20, "7")], None], None),        # nicht dieselbe Stelle
+    ([[(8, "3"), (20, "")], [(8, ""), (20, "7"), (30, "1")], None], None),
+    ([[(8, "3")], [(8, "8")], None], None), ([None, None, None], None)])
+def test_only_what_does_not_contradict_itself_is_put_together(monkeypatch, lesungen, zahl) -> None:
+    folge = iter(lesungen)
+    monkeypatch.setattr(r, "_ziffern", lambda *_: next(folge))
+    assert r._zahl(None, 0, 0, 66, 28, True) == zahl
 
 
 def test_a_one_as_tall_as_a_three_is_none() -> None:
@@ -582,7 +630,8 @@ def test_at_a_station_green_marks_who_belongs_there(panel, welt) -> None:
     panel.read_now()
     assert "6 workers read for Smelting" in panel.status.text()
     emelie, stefaan, adam, barnaby, sebire, arjan = panel.overlay.labels
-    assert "better used for Shipping V" in emelie.text() and DASH_OK not in emelie.styleSheet()
+    # 191 gegen 122 je Rang: Auch an Bord ist er zu teuer, also kein Rat dorthin.
+    assert "better used" not in emelie.text() and DASH_OK not in emelie.styleSheet()
     assert "<b>Smelting IV</b> · 957/h<br>612 Bismuth/h" in emelie.text()     # was er HIER schafft
     assert "💤 idle, 581/h is 19% cheaper" in emelie.text()
     for passt, rat in ((arjan, "use first"), (stefaan, "use 2nd, 581/h is 2% cheaper"),
