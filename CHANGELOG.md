@@ -7,7 +7,7 @@ Fenster auf Wunsch von selbst, wenn man ihr Gebiet betritt (Peter:
 "automatisch öffnen, falls gewünscht"); das Häkchen steht unter Settings →
 Extras, ab Werk aus.
 
-## Atlas 1.0 - unveröffentlicht
+## Atlas 1.0 - 2026-12-29
 
 - **Atlas als Bild** (Peter, 2026-12-23: "danach als neues Modul den
   Atlas in einem eigenen Release"; zum Entwurf: "Entwurf passt"). Unter
@@ -31,11 +31,11 @@ Extras, ab Werk aus.
   bleibt im Hideout stehen und wandert von selbst mit. Karten mit
   freigespieltem Bonus haben einen goldenen Rand.
 
-## Client log 1.0 - unveröffentlicht
+## Client log 1.0 - 2026-12-29
 
 - Unverändert aus PoE-VIEW2 v0.35.0, wo er noch eingebaut war.
 
-## Delve 1.0 - unveröffentlicht
+## Delve 1.0 - 2026-12-29
 
 - Bis PoE-VIEW2 v0.35.0 war es dort eingebaut. Gesammelte Ausflüge,
   Mini-Karten und Einstellungen gelten weiter. Der XP-Zuwachs in der Mine
@@ -139,7 +139,7 @@ Gegenüber v0.35.0 hat sich geändert:
   ist, und kommt wieder, wenn man ohne Ring losgelaufen ist. Häkchen unter
   Settings → Extras, ab Werk an.
 
-## Kingsmarch 1.0 - unveröffentlicht
+## Kingsmarch 1.0 - 2026-12-29
 
 - **Kingsmarch: Dust-Wert der Uniques** (Peter: "fang mit dem Dust-Wert
   an. Lass uns Kingsmarch gemeinsam erforschen"). Unter Extras → ⚓
@@ -229,7 +229,7 @@ Gegenüber v0.35.0 hat sich geändert:
   in Ordnung, falls man noch jemanden braucht, Gelb 💤 stehen
   lassen, Rot 🚪 entlassen, im Fenster wie auf den Schildern.
 
-## Lab 1.0 - unveröffentlicht
+## Lab 1.0 - 2026-12-29
 
 - Aus PoE-VIEW2 v0.35.0, wo es noch eingebaut war. Die eigenen
   Bestzeiten gelten weiter. Die drei Häkchen (Bestenliste, Kammer-Zeiten,

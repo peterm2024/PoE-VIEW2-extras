@@ -30,8 +30,8 @@ delete it while PoE-VIEW2 is closed; what it recorded stays.
 An extra is a program and can do anything on your PC that you can. Only load
 files from a source you trust.
 
-If you like, Delve, Kingsmarch and Lab open their window when you enter their
-area (*Settings → Extras*, off by default). This and most of what they do needs
+If you like, Atlas, Delve, Kingsmarch and Lab open their window when you enter
+their area, Atlas at your first map (*Settings → Extras*, off by default). This and most of what they do needs
 zone tracking to be switched on in PoE-VIEW2 (*Settings → Zone Refresh*).
 
 ## 🧭 Atlas
