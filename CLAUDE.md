@@ -48,5 +48,8 @@ Eine andere PoE-VIEW2-Fassung: Umgebungsvariable `POEVIEW2` setzen.
 5. Ein Release je Datum (Tag `2026-12-27`) mit ALLEN `.pvx`, auch den
    unveränderten: So stehen auf der neuesten Seite immer alle aktuellen
    Dateien. Text auf Englisch.
+6. Den Tag auf den Commit mit den neuen Versionen setzen: PoE-VIEW2 liest am
+   Tag des neuesten Releases `src/pvx_<key>/extra.json` und zeigt danach den
+   Update-Hinweis (dort ARCHITEKTUR §4.57). Darum bleibt auch der Ort.
 
 Warum etwas so gebaut ist: [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md).

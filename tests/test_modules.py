@@ -18,6 +18,7 @@ from _pfade import POE_VIEW2, SRC
 
 from poe_view import config
 from poe_view.extras import Extra, api, contract
+from poe_view.services import extra_updates
 
 # Beim Sammeln, bevor die Fixture den Datenordner umbiegt (wie in PoE-VIEW2,
 # tests/test_isolation.py).
@@ -69,6 +70,15 @@ def test_the_manifest_says_the_same_as_the_module(key) -> None:
     name = extra.title.split(" ", 1)[1]
     changelog = (SRC.parent / "CHANGELOG.md").read_text(encoding="utf-8")
     assert re.search(rf"^## {name} {re.escape(angaben['version'])} - ", changelog, re.M)
+
+
+@pytest.mark.parametrize("key", build.keys())
+def test_poe_view2_finds_the_version_for_its_update_notice(key) -> None:
+    """Es liest die Datei am Tag des neuesten Releases von GitHub."""
+    angaben = json.loads((SRC.parent / extra_updates.MANIFEST_PATH.format(key=key))
+                         .read_text(encoding="utf-8"))
+    assert angaben["page"] == extra_updates.PAGE
+    assert re.fullmatch(r"\d+(\.\d+){1,2}", angaben["version"])
 
 
 def test_no_module_holds_a_path_into_the_real_data_folder() -> None:
