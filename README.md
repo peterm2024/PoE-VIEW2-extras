@@ -69,7 +69,8 @@ Map positions come from [poedb.tw](https://poedb.tw/us/Atlas_of_Worlds).
 - Right-click saves graph and map as a picture.
 
 **The ring** (experimental) reads what the game writes down nowhere else. Hold
-a key over the next node and double-click it. One key press takes one picture,
+the hotkey (the key left of 1, unless you choose another) over the next node and
+double-click it. One press takes one picture,
 from which PoE-VIEW2 reads the node, your Sulphite, Azurite, flares and
 dynamite. If your supplies are short for the trip, the ring turns red and holds
 the click back.
@@ -83,8 +84,8 @@ first.
 
 ![Uniques with dust and price](docs/screenshots/kingsmarch-dust.png)
 
-**Workers.** Press a key in Raulf's Recruitment window, at a station or in the
-harbour. Notes appear beside the workers: what each is best at, what the same
+**Workers.** Press the hotkey (the key left of 1, unless you choose another) in
+Raulf's Recruitment window, at a station or in the harbour. Notes appear beside the workers: what each is best at, what the same
 work costs with them, who should stay idle, who is too expensive to keep.
 
 ![Your workers with wage and output](docs/screenshots/kingsmarch-workers.png)
@@ -94,7 +95,7 @@ your goods. It gives you orders, you send the ships, and a map fills in with
 what you find.
 
 1. Pick an order and load the ship as it says.
-2. Press the key once the ship is at sea. You are told when it is back.
+2. Press the hotkey once the ship is at sea. You are told when it is back.
 3. Press *Rewards taken*, take everything into your inventory and leave
    Kingsmarch (`/hideout`, then `/kingsmarch`).
 4. PoE-VIEW2 shows what is new in your inventory. Confirm what came from the
@@ -121,7 +122,7 @@ Dust values come from [poedb.tw](https://poedb.tw/us/Kingsmarch).
 
 ## Reading the screen
 
-The Delve ring and the key in Kingsmarch take one picture of the game per key
+The hotkeys in Delve and Kingsmarch take one picture of the game per key
 press, as GGG's rules allow, and read it on your computer. It is never sent
 anywhere. Pictures that could not be read completely are kept in PoE-VIEW2's
 log folder, the last 20 of them.
