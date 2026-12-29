@@ -42,6 +42,9 @@ Extras, ab Werk aus.
   mir?"): nur noch Raulfs Angebote, das Urteil vorn, das beste oben, daneben
   ein Balken von billig bis teuer mit ▼ beim eigenen Billigsten. Darunter je Beruf und Rang der günstigste Lohn bisher.
   "Looking for" und "Leave idle if another is" sind weg.
+- **Hinweise wandern beim Scrollen mit** (Peter: "während des
+  Mausrad-Scrollens die Infos mitwandern lassen"): in der eigenen Liste bei Raulf,
+  für jede Zeile, die seit dem letzten Klick gelesen wurde.
 - **Derselbe Balken im Reiter "Your workers"** (Peter: "auch bei den eigenen
   Arbeitern"); die Prozentzahlen stehen dort im Tooltip.
 - Hilfe zum Reiter "Shipping" freundlicher (Peter: "Baue deinen eigenen

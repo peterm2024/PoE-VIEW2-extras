@@ -28,7 +28,7 @@ from collections.abc import Callable
 from datetime import datetime
 
 from PySide6.QtCore import QRect, Qt, QTimer
-from PySide6.QtGui import QBrush, QColor, QImage, QTextDocumentFragment
+from PySide6.QtGui import QBrush, QColor, QCursor, QImage, QTextDocumentFragment
 from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QHBoxLayout, QLabel,
                                QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout,
                                QWidget)
@@ -37,6 +37,7 @@ from poe_view.extras import api
 from poe_view.extras.api import LEFT_OF_ONE, GlobalHotkey, KeyDialog, key_label, tone_color
 from pvx_kingsmarch import (advice, crew, look, maps, output, ports, recruit_log,
                             ships, shipping, shipping_log, stock)
+from pvx_kingsmarch.follow import OwnList, Wheel
 from pvx_kingsmarch.price_bar import BAR_ROLE, PriceBar
 from pvx_kingsmarch.recruits import (JOBS, RANKS, TEAM, Recruit, Sheet, Skill, read_recruits,
                                      work_price)
@@ -84,6 +85,7 @@ class RecruitOverlay(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.labels: list[QLabel] = []
+        self.on_hide: Callable[[], None] = lambda: None
         self._ende = QTimer(self)
         self._ende.setSingleShot(True)
         self._ende.timeout.connect(self.hide)
@@ -91,18 +93,20 @@ class RecruitOverlay(QWidget):
         self._klick.setInterval(40)
         self._klick.timeout.connect(self._geklickt)
 
-    def pop(self, schilder: list[tuple[QRect, str, str]], zeilen: int = 3, bleibt: int = 0) -> None:
+    def pop(self, schilder: list[tuple[QRect, str, str]], zeilen: int = 3, bleibt: int = 0,
+            bereich: QRect | None = None) -> None:
         """``(Platz auf dem Bildschirm, Text, Stufe nach §look)`` je Schild;
         ``zeilen``: so viele Textzeilen müssen hineinpassen; ``bleibt``: so
-        lange steht es da, auch wenn jemand klickt (§clock)."""
+        lange steht es da, auch wenn jemand klickt (§clock); ``bereich``: so groß
+        ist die Fläche mindestens, auch ohne ein Schild (§follow)."""
         for label in self.labels:
             label.hide()                    # gelöscht wird erst später
             label.deleteLater()
         self.labels = []
-        if not schilder:
+        if not schilder and bereich is None:
             self.hide()
             return
-        ganz = QRect(schilder[0][0])
+        ganz = QRect(bereich or schilder[0][0])
         for platz, _text, _ton in schilder:
             ganz = ganz.united(platz)
         self.setGeometry(ganz)
@@ -134,6 +138,7 @@ class RecruitOverlay(QWidget):
     def hideEvent(self, event) -> None:  # noqa: N802 — Qt-Name
         self._ende.stop()
         self._klick.stop()
+        self.on_hide()
         super().hideEvent(event)
 
 
@@ -167,6 +172,10 @@ class RecruitPanel(QWidget):
         self._station = ""                  # Beruf der gelesenen Station
         self._ores: dict[Recruit, int] = {} # und woran dort jeder arbeitet
         self.overlay = RecruitOverlay()
+        self._sheet: Sheet | None = None    # zu dem die Schilder gehören
+        self._own_list = OwnList()
+        self.wheel = Wheel(self._gedreht)
+        self.overlay.on_hide = self.wheel.stop
         self._hotkey = GlobalHotkey(self.read_now, _HOTKEY_ID)
         self._wache = QTimer(self)
         self._wache.setInterval(300)
@@ -210,8 +219,8 @@ class RecruitPanel(QWidget):
             "clearly cheaper in every job they have: a waste of gold, better roll again.\n"
             "Release: for every job of theirs another of your own is clearly cheaper, for Shipping and "
             "Mapping by a third per rank. It cannot be undone, so the note only appears once as "
-            "many of your workers are read as Kingsmarch says you have. The notes stay in place when you "
-            "scroll: check that the wage in the note is the one next to it.")
+            "many of your workers are read as Kingsmarch says you have. The notes follow the mouse wheel, "
+            "for every row read since your last click: check that the wage in the note is the one next to it.")
         self.help.setWordWrap(True)
         aufbau = QVBoxLayout(self)
         aufbau.addLayout(kopf)
@@ -322,6 +331,10 @@ class RecruitPanel(QWidget):
 
     def read_now(self) -> None:
         """Ein Tastendruck, ein Bild."""
+        # Wer klickt, kann die Liste ändern, und dann sind die Schilder weg:
+        # Die Reihenfolge von vorher gilt nur, solange sie dastehen.
+        if self.overlay.isHidden():
+            self._own_list.clear()
         self.overlay.hide()
         bild = self._grab()
         # Das Workers-Fenster zuerst: Es steht fest in der Mitte und ist
@@ -372,9 +385,41 @@ class RecruitPanel(QWidget):
                             + (f". {fahrten}" if fahrten else ""))
         self._on_read()                     # zeigt die gespielte Liga, auch hier
         self._zeigen()
+        if isinstance(blatt, Sheet):
+            erwartet = self._own_list.at
+            self._own_list.read(blatt.scroll, (r for r in self.recruits if r.own))
+            if erwartet and blatt.scroll and erwartet != blatt.scroll:
+                log.info("Kingsmarch: Liste steht bei %s, erwartet war %s", blatt.scroll, erwartet)
+            if blatt.scroll is not None:
+                self.status.setText(f"{self.status.text()}. The notes follow the mouse wheel, "
+                                    f"{len(self._own_list.known)} of {blatt.scroll.rows} rows read")
+                self._sheet = blatt
+                self._mitwandern()
+                self.wheel.start()
+                return
+        self._own_list.clear()
         self.overlay.pop([(api.game_to_screen(blatt.label_rect(r)),
                            *self._schild(r)) for r in self.recruits],
                          zeilen=4 if isinstance(blatt, Workers) else 3)
+
+    def _mitwandern(self) -> None:
+        """Raulfs Schilder wie gelesen, die eigenen dort, wo die Liste jetzt steht.
+        Wer noch nicht gelesen wurde, hat keins."""
+        blatt = self._sheet
+        zeilen = [r for r in self.recruits if not r.own] + self._own_list.visible()
+        ganz = blatt.own_rect()
+        for r in zeilen:
+            ganz = ganz.united(blatt.label_rect(r))
+        self.overlay.pop([(api.game_to_screen(blatt.label_rect(r)), *self._schild(r)) for r in zeilen],
+                         bereich=api.game_to_screen(ganz))
+
+    def _gedreht(self, zeilen: int) -> None:
+        """Das Mausrad über der eigenen Liste, solange die Schilder dastehen."""
+        if (self.overlay.isHidden() or self._sheet is None or not api.game_is_foreground()
+                or not api.game_to_screen(self._sheet.own_rect()).contains(QCursor.pos())):
+            return
+        if self._own_list.turn(zeilen):
+            self._mitwandern()
 
     def _eintragen(self, schiffe: ships.Found | None) -> tuple[str, bool]:
         """Was unterwegs ist, ins Logbuch: (Meldung, gespeichert)."""

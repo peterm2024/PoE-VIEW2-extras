@@ -1120,6 +1120,24 @@ Schilder nativ gemessen).
 Sekunden: Neu würfeln und anheuern ändern die Liste, und nachsehen darf das
 Programm nicht von selbst.
 
+**Raulfs rechte Liste darf man scrollen** (`follow.py`; Peter, 2026-12-29:
+"während des Mausrad-Scrollens die Infos mitwandern lassen"). Ein weiteres Bild
+gibt es dafür nicht. Der Scrollbalken auf dem gelesenen Bild sagt, wie lang die
+Liste ist (der Griff hat 4.401 Pixel geteilt durch die Zeilen: 157 bei 28, 276 bei
+16) und welche Zeile oben steht; sie rastet immer auf ganzen Zeilen ein, unten
+bleibt eine leer. Danach zählt nur das Mausrad über der Liste, eine Zeile je
+Rasten (Peter), an beiden Enden ist Schluss. Mit jeder gelesenen Seite kennt das
+Programm mehr Zeilen; ungelesene haben kein Schild. Nach einem Klick kann die
+Liste anders sein, dann fängt die Reihenfolge neu an, ebenso wenn Länge oder
+Arbeiter nicht zusammenpassen. Ist der Balken nicht eindeutig, bleiben die
+Schilder stehen wie früher. Über 40 Zeilen macht ein Pixel eine Zeile aus,
+dort braucht es die gelesene Gesamtzahl ("28/90").
+
+Das Mausrad kommt über Raw Input (`RIDEV_INPUTSINK`), nur solange Schilder
+dastehen: Windows schreibt mit, das Spiel merkt nichts davon. Ein Haken
+(`WH_MOUSE_LL`) hielte bei jeder Bewegung die Maus auf, wenn PoE-VIEW2 gerade
+beschäftigt ist.
+
 **Eine Taste für zwei Fenster.** Delve-Ring und Arbeiterliste haben beide
 "^" voreingestellt. In Kingsmarch (Gebietskennung
 `KalguuranSettlersLeague`) gehört sie der Liste, solange deren Fenster offen

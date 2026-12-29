@@ -38,8 +38,9 @@ losing crew. Workers with <i>no rank in Shipping</i> can go too: they lower the
 risk less than a sailor, but an empty ship is worse. <b>🚪 Release: too costly</b> means that for <i>every</i> job
 of theirs another of your own is that much cheaper; in Shipping and Mapping, that
 they are <i>too costly</i> or that six of at least their rank are cheaper. Releasing cannot be undone, so the note only appears once
-as many workers are read as Kingsmarch says you have. The notes stay
-in place when you scroll: check that the wage in the note is the one next to it.
+as many workers are read as Kingsmarch says you have. Scroll your list at Raulf's with the
+mouse wheel and the notes move along, for every row read since your last click.
+Check that the wage in the note is the one next to it; pressing the key again puts them right.
 In Raulf's window there is less room: <i>best −8%</i> means
 your cheapest costs 8% less. A new worker is measured against your cheapest: <i>saves 38/h, cost
 back after 14 h</i> counts hours of work, and up to 24 the frame is green. A new
