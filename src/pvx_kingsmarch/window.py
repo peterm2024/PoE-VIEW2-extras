@@ -290,7 +290,7 @@ class DustWindow(QDialog):
         self.recruits = RecruitPanel(self.shown_league, area, on_read=self._gelesen,
                                      order_note=lambda frei: self.shipping.order_note(frei),
                                      account=account, playing=league)
-        self.crew = CrewPanel(self.shown_league, self.recruits.idle_spin.value, account)
+        self.crew = CrewPanel(self.shown_league, account)
         visit = visit or Visit()
         self.shipping = ShippingPanel(self.shown_league, account, visit)
         self.shipping.start(area(), time.monotonic())

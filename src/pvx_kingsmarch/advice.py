@@ -52,6 +52,11 @@ def place(recruit: Recruit, skill: Skill, workers: Iterable[Worker]) -> Place:
     return Place(1 + len(billiger), 1 - billiger[0][0] / preis, billiger[0][1])
 
 
+def cheapest(skill: Skill, workers: Iterable[Worker]) -> float | None:
+    """Was dieselbe Arbeit beim billigsten eigenen kostet, ``None`` = kann keiner."""
+    return next((preis for preis, _w in _able(skill, workers)), None)
+
+
 def saving(recruit: Recruit, skill: Skill, workers: Iterable[Worker]) -> tuple[float, Worker] | None:
     """So viel Gold spart jede Stunde, die der Neue statt des billigsten eigenen
     arbeitet, für dieselbe Menge. Beim Segeln und Kartenlaufen statt des
@@ -72,7 +77,12 @@ def _too_costly(billiger: float) -> bool:
     return _percent(billiger) >= _TOO_COSTLY
 
 
-def fair(recruit: Recruit, skill: Skill, workers: Iterable[Worker], idle_from: int) -> str | None:
+def limit(skill: Skill) -> int:
+    """Ab so viel Prozent, die der billigste eigene billiger ist, taugt einer nicht."""
+    return _TOO_COSTLY if skill.job in TEAM else IDLE_FROM
+
+
+def fair(recruit: Recruit, skill: Skill, workers: Iterable[Worker]) -> str | None:
     """Ob einer von Raulf taugt, falls man noch jemanden braucht: Eingestellt
     dürfte er arbeiten, die eigenen sind nicht deutlich billiger (§advise).
     Sein Text, sonst ``None``; auch, wenn das noch kein eigener kann."""
@@ -81,18 +91,18 @@ def fair(recruit: Recruit, skill: Skill, workers: Iterable[Worker], idle_from: i
         return None
     platz = place(recruit, skill, workers)
     prozent = _percent(platz.cheaper)
-    if prozent >= (_TOO_COSTLY if skill.job in TEAM else idle_from):
+    if prozent >= limit(skill):
         return None
     if skill.job in TEAM and saving(recruit, skill, workers) is None:
         return "OK, crew has room" + (f", best \N{MINUS SIGN}{prozent}%" if prozent else "")
     return f"OK, best \N{MINUS SIGN}{prozent}%" if prozent else "OK, as good as yours"
 
 
-def overpriced(recruit: Recruit, skill: Skill, workers: Iterable[Worker], idle_from: int) -> int | None:
+def overpriced(recruit: Recruit, skill: Skill, workers: Iterable[Worker]) -> int | None:
     """Um so viel Prozent ist der billigste eigene billiger, wenn es mindestens
-    ``idle_from`` sind; sonst ``None``, auch wenn das noch kein eigener kann."""
+    ``IDLE_FROM`` sind; sonst ``None``, auch wenn das noch kein eigener kann."""
     prozent = _percent(place(recruit, skill, workers).cheaper)
-    return prozent if prozent >= idle_from else None
+    return prozent if prozent >= IDLE_FROM else None
 
 
 def riskier(skill: Skill, bester: Worker) -> bool:
@@ -111,10 +121,10 @@ def _percent(billiger: float) -> int:
     return round(billiger * 100)
 
 
-def dispensable(recruit: Recruit, workers: Iterable[Worker], idle_from: int) -> bool:
+def dispensable(recruit: Recruit, workers: Iterable[Worker]) -> bool:
     """Ob ihn niemand mehr braucht (Peter, 2026-12-27: "Infos zum Releasen der
     Worker (Warnung: zu teuer)"): In JEDEM seiner Berufe ist ein anderer
-    eigener um mindestens ``idle_from`` Prozent billiger. Beim Segeln und
+    eigener um mindestens ``IDLE_FROM`` Prozent billiger. Beim Segeln und
     Kartenlaufen ist er zu teuer für die Mannschaft, auch wenn sie dann nicht
     voll ist (Peter, 2026-12-29: "Wenn die zu teuer sind, werden die
     entlassen"), oder sechs mit mindestens seinem Rang sind billiger. Wer für einen Beruf der Billigste ist, bleibt also immer
@@ -124,14 +134,14 @@ def dispensable(recruit: Recruit, workers: Iterable[Worker], idle_from: int) -> 
         preis = work_price(recruit.wage, s)
         if s.job in TEAM and _too_costly(place(recruit, s, workers).cheaper):
             return True
-        billiger = sum(_percent(1 - p / preis) >= idle_from
+        billiger = sum(_percent(1 - p / preis) >= IDLE_FROM
                        for p, w in _able(s, workers) if p < preis
                        and (s.job not in TEAM or any(a.job == s.job and a.rank >= s.rank for a in w.skills)))
         return billiger >= (CREW_SIZE if s.job in TEAM else 1)
     return bool(recruit.skills) and recruit.complete and all(map(ersetzbar, recruit.skills))
 
 
-def advise(skill: Skill, platz: Place, idle_from: int, kurz: bool = False) -> tuple[str, str]:
+def advise(skill: Skill, platz: Place, kurz: bool = False) -> tuple[str, str]:
     """Text und Farbe (§look): grün arbeiten lassen, gelb stehen lassen. Statt des Namens steht der Lohn des
     Billigeren da, Namen liest das Programm nicht. ``kurz`` für die schmalen
     Schilder über der eigenen Liste bei Raulf."""
@@ -145,21 +155,18 @@ def advise(skill: Skill, platz: Place, idle_from: int, kurz: bool = False) -> tu
     if platz.best is None:
         return "use first", GOOD
     prozent = _percent(platz.cheaper)
-    ton = GOOD if prozent < idle_from else WARN
+    ton = GOOD if prozent < IDLE_FROM else WARN
     was = "leave idle" if ton == WARN else f"use {_ordinal(platz.position)}"
     return (f"{was}, best \N{MINUS SIGN}{prozent}%" if kurz else
             f"{was}, {platz.best.wage:,}/h is {prozent}% cheaper"), ton
 
 
-def needed_for(recruit: Recruit, usual: Skill, workers: Iterable[Worker], idle_from: int,
-               jobs: Iterable[str]) -> Skill:
+def needed_for(recruit: Recruit, usual: Skill, workers: Iterable[Worker]) -> Skill:
     """Der Beruf, den man bei einem eigenen nennen soll: ``usual``, solange er
-    dort arbeiten soll, sonst einer der ``jobs``, in dem er gebraucht wird
-    (Peter, 2026-12-27)."""
+    dort arbeiten soll, sonst einer, in dem er gebraucht wird (Peter, 2026-12-27)."""
     workers = tuple(workers)
     plaetze = {s: place(recruit, s, workers) for s in recruit.skills if s.job and s.rank}
-    if advise(usual, plaetze[usual], idle_from)[1] == GOOD:
+    if advise(usual, plaetze[usual])[1] == GOOD:
         return usual
-    gebraucht = [s for s, p in plaetze.items()
-                 if s.job in jobs and advise(s, p, idle_from)[1] == GOOD]
+    gebraucht = [s for s, p in plaetze.items() if advise(s, p)[1] == GOOD]
     return min(gebraucht, key=lambda s: (plaetze[s].cheaper, -s.rank), default=usual)

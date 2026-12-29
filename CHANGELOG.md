@@ -38,6 +38,10 @@ Extras, ab Werk aus.
 - **Zahlen öfter gelesen** (Peter: "The Wage could not be read"): Ein Lohn wie
   3.807/h blieb leer, weil die Erkennung mal die 3, mal die 0 nicht las. Jetzt
   ergänzen sich ihre Durchgänge.
+- **Reiter "Recruits" aufgeräumt** (Peter: "was seh ich da und was hilft es
+  mir?"): nur noch Raulfs Angebote, das Urteil vorn, das beste oben, daneben
+  ein Balken von billig bis teuer und der eigene Billigste. Darunter je Beruf und Rang der günstigste Lohn bisher.
+  "Looking for" und "Leave idle if another is" sind weg.
 - Hilfe zum Reiter "Shipping" freundlicher (Peter: "Baue deinen eigenen
   Spickzettel, indem du die einzelnen Häfen abfährst").
 

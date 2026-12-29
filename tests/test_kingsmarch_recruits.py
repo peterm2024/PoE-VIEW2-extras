@@ -482,7 +482,6 @@ def _miner(lohn: int, rang: int = 1, kosten: int = 300) -> Recruit:
     return Recruit(0, (Skill("Mining", rang),), kosten, lohn)
 
 
-ALLE = dict.fromkeys(r.JOBS, 1)
 
 
 def test_each_worker_is_remembered_once_and_per_league() -> None:
@@ -501,35 +500,35 @@ def test_each_worker_is_remembered_once_and_per_league() -> None:
 def test_a_higher_rank_is_compared_by_its_work() -> None:
     """Rang IV für 272 kostet so viel wie Rang I für 100."""
     seen = [_miner(lohn) for lohn in (90, 101, 110, 120, 130)]
-    urteil = rl.judge(_miner(272, 4), seen, ALLE)
+    urteil = rl.judge(_miner(272, 4), seen)
     assert urteil.price == pytest.approx(100) and (urteil.cheaper_than, urteil.seen) == (4, 5)
     assert urteil.good
-    assert not rl.judge(_miner(110), [*seen, _miner(95)], ALLE).good
+    assert not rl.judge(_miner(110), [*seen, _miner(95)]).good
 
 
 def test_few_workers_give_a_number_but_no_verdict() -> None:
-    urteil = rl.judge(_miner(1), [_miner(100)] * 4, ALLE)
+    urteil = rl.judge(_miner(1), [_miner(100)] * 4)
     assert urteil.share is None and not urteil.good
     assert "only 4 others" in rp.compared(urteil)
 
 
 def test_a_worker_is_not_compared_with_itself() -> None:
-    assert rl.judge(_miner(100)._replace(row=3), [_miner(100), _miner(200)], ALLE).seen == 1
+    assert rl.judge(_miner(100)._replace(row=3), [_miner(100), _miner(200)]).seen == 1
 
 
 def test_an_own_worker_is_neither_remembered_nor_compared_with_itself() -> None:
     eigen = _miner(100)._replace(cost=None, own=True)       # seine Kosten stehen nicht mehr da
     assert rl.add("Covens", [eigen]) == 0
-    assert rl.judge(eigen, [_miner(100), _miner(200)], ALLE).seen == 1
+    assert rl.judge(eigen, [_miner(100), _miner(200)]).seen == 1
 
 
-def test_the_best_wanted_job_counts() -> None:
+def test_the_best_job_counts() -> None:
     seen = [_miner(500) for _ in range(5)]
     beide = Recruit(0, (Skill("Shipping", 3), Skill("Mining", 1)), 300, 100)
-    assert rl.judge(beide, seen, ALLE).skill == Skill("Mining", 1)
-    assert rl.judge(beide, seen, {"Shipping": 3}).skill == Skill("Shipping", 3)
-    assert rl.judge(beide, seen, {"Shipping": 4}) is None
-    assert rl.judge(beide._replace(wage=None), seen, ALLE) is None
+    assert rl.judge(beide, seen).skill == Skill("Mining", 1)
+    assert rl.judge(beide, seen, ("Shipping",)).skill == Skill("Shipping", 3)
+    assert rl.judge(beide, seen, ("Farming",)) is None
+    assert rl.judge(beide._replace(wage=None), seen) is None
 
 
 def test_with_few_seen_the_wage_tells_the_job() -> None:
@@ -539,7 +538,7 @@ def test_with_few_seen_the_wage_tells_the_job() -> None:
         return Recruit(0, (Skill(job, 1),), 300, lohn)
     seen = [einer("Shipping", 384), einer("Farming", 73), einer("Mapping", 663)]
     willem = Recruit(0, tuple(Skill(j, 1) for j in ("Shipping", "Farming", "Mapping")), 2412, 907)
-    assert rl.judge(willem, seen, ALLE).skill.job == "Mapping"
+    assert rl.judge(willem, seen).skill.job == "Mapping"
 
 
 # --- Reiter und Anzeige ------------------------------------------------------- #
@@ -598,7 +597,6 @@ def test_one_press_reads_remembers_and_labels_the_rows(panel) -> None:
     assert ("<b>Mining V</b> · 840/h<br>472 Verisium/h, 1,778 gold/1k<br>"
             "only 1 other seen so far"
             == panel.overlay.labels[0].text())
-    assert [panel.table.item(0, col).text() for col in (4, 5, 6)] == ["472 Verisium", "1,778", "12"]
     # Das Schild liegt rechts neben den Symbolen und vor den Kosten.
     schild = panel.overlay.labels[1].geometry().translated(panel.overlay.geometry().topLeft())
     assert LINKS + 130 < schild.left() and schild.right() < LINKS + 423
@@ -607,22 +605,24 @@ def test_one_press_reads_remembers_and_labels_the_rows(panel) -> None:
     assert len(rl.load()) == 3
 
 
-def test_own_workers_get_labels_whatever_rank_is_wanted(panel, welt) -> None:
+def test_own_workers_get_labels_but_are_no_offers(panel, welt) -> None:
     welt["bild"] = _bild(ZEILEN, eigene=EIGENE)
-    box = panel.rank_combos["Farming"]
-    box.setCurrentIndex(box.findText("rank V"))             # gilt nur fürs Anheuern
     panel.read_now()
     assert "5 workers read, 2 of them yours" in panel.status.text()
-    assert len(rl.load()) == 3 and panel.table.item(4, 1).text() == "yours"
+    assert len(rl.load()) == 3 and panel.table.rowCount() == 3
     farmer = panel.overlay.labels[4]
     assert farmer.text() == "<b>Farming I</b> · 117/h<br>1,300 gold/1k crops<br>" + look.note(look.GOOD, "use first")
     assert DASH_OK in farmer.styleSheet()
     # Es endet vor dem "Idling" der rechten Liste.
     schild = panel.overlay.labels[4].geometry().translated(panel.overlay.geometry().topLeft())
     assert LINKS + 756 + 130 < schild.left() and schild.right() < LINKS + 756 + 355
-    box.setCurrentIndex(box.findText("not needed"))
+    # Danach an einer Station: Raulfs Angebote bleiben stehen.
+    welt["bild"] = _fenster("Smelting", FREI, HIER)
     panel.read_now()
-    assert "none of the jobs you need" in panel.overlay.labels[4].text()
+    assert len(panel.recruits) == len(FREI + HIER) and panel.table.rowCount() == 3
+    welt["bild"] = _bild((), eigene=EIGENE)                  # Raulf hat niemanden mehr
+    panel.read_now()
+    assert panel.table.rowCount() == 0
 
 
 def test_at_a_station_green_marks_who_belongs_there(panel, welt) -> None:
@@ -656,11 +656,6 @@ def test_who_costs_more_than_they_bring_should_idle(panel, welt) -> None:
     lang, gut = panel.overlay.labels
     assert "💤 idle, 319/h is 42% cheaper" in lang.text() and DASH_OK not in lang.styleSheet()
     assert "use first" in gut.text() and DASH_OK in gut.styleSheet()
-    panel.idle_spin.setValue(43)
-    assert panel.overlay.isHidden()                     # die Schilder galten der alten Grenze
-    panel.read_now()
-    assert "use 2nd, 319/h is 42% cheaper" in panel.overlay.labels[0].text()
-    assert rp.RecruitPanel(lambda: "Covens", lambda: "", lambda: None).idle_spin.value() == 43
 
 
 def test_without_ore_it_still_says_who_is_too_expensive(panel, welt) -> None:
@@ -743,20 +738,6 @@ def test_no_list_says_so_and_keeps_the_last_one(panel, welt) -> None:
         panel.read_now()
         assert "No list of workers found" in panel.status.text() and panel.overlay.isHidden()
         assert panel.table.rowCount() == 3
-
-
-def test_what_is_not_needed_is_said_and_remembered(panel, welt) -> None:
-    panel.read_now()
-    for job in ("Mining", "Smelting"):
-        box = panel.rank_combos[job]
-        box.setCurrentIndex(box.findText("not needed"))
-    assert panel.overlay.isHidden()                     # die Schilder galten der alten Auswahl
-    panel.read_now()
-    assert "not what you are looking for" in panel.overlay.labels[0].text()
-    box = panel.rank_combos["Shipping"]
-    box.setCurrentIndex(box.findText("rank V"))
-    zweites = rp.RecruitPanel(lambda: "Covens", lambda: "", lambda: None)
-    assert zweites.wanted() == {"Shipping": 5, "Farming": 1, "Disenchanting": 1, "Mapping": 1}
 
 
 def test_a_row_says_what_could_not_be_read(panel) -> None:

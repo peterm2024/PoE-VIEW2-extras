@@ -29,15 +29,17 @@ from datetime import datetime
 
 from PySide6.QtCore import QRect, Qt, QTimer
 from PySide6.QtGui import QBrush, QColor, QImage, QTextDocumentFragment
-from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QGridLayout, QHBoxLayout, QLabel,
-                               QSpinBox, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout,
+from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QHBoxLayout, QLabel,
+                               QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout,
                                QWidget)
 
 from poe_view.extras import api
 from poe_view.extras.api import LEFT_OF_ONE, GlobalHotkey, KeyDialog, key_label, tone_color
 from pvx_kingsmarch import (advice, crew, look, maps, output, ports, recruit_log,
                             ships, shipping, shipping_log, stock)
-from pvx_kingsmarch.recruits import (JOBS, RANKS, TEAM, Recruit, Sheet, Skill, read_recruits)
+from pvx_kingsmarch.price_bar import BAR_ROLE, PriceBar
+from pvx_kingsmarch.recruits import (JOBS, RANKS, TEAM, Recruit, Sheet, Skill, read_recruits,
+                                     work_price)
 from pvx_kingsmarch.workers import Workers, read_workers
 
 log = logging.getLogger(__name__)
@@ -47,11 +49,12 @@ SHOW_MS = 30_000
 _HOTKEY_ID = 0xD32
 _WAEHLEN = "choose"
 _KEY = "extras/kingsmarch/recruit_key"
-_RANK_KEY = "extras/kingsmarch/min_rank/"
-_IDLE_KEY = "extras/kingsmarch/idle_from"
-_NICHT = 9                                  # gespeicherter Mindestrang für "nicht gesucht"
-_SPALTEN = ("Jobs", "Cost", "Wage/h", "Best used for", "Makes/h", "Gold per 1,000",
-            "Value/gold", "Gold per work-hour or rank", "All seen so far", "Your own workers")
+# Das Urteil zuerst, daneben nur, woran es hängt (Peter, 2026-12-29: "Ich komme
+# mit dem Recruits-Tab nicht so richtig klar, was seh ich da").
+COLUMNS = ("Verdict", "Cheap … dear", "Jobs", "Hire cost", "Wage/h", "Best used for", "Price",
+           "Your cheapest", "")
+BAR_COL = 1
+_BESTE_ZUERST = (look.GOOD, look.FAIR, look.PLAIN, look.SKIP)
 
 
 def _name(skill: Skill) -> str:
@@ -158,7 +161,9 @@ class RecruitPanel(QWidget):
         self._account = account
         self._order_note = order_note
         self._on_read = on_read             # die eigenen können sich geändert haben
-        self.recruits: tuple[Recruit, ...] = ()
+        self.recruits: tuple[Recruit, ...] = ()     # die zuletzt gelesene Liste
+        self.offers: tuple[Recruit, ...] = ()       # Raulfs Angebote, auch wenn danach
+        self._offers_in = ""                         # eine Station gelesen wurde
         self._station = ""                  # Beruf der gelesenen Station
         self._ores: dict[Recruit, int] = {} # und woran dort jeder arbeitet
         self.overlay = RecruitOverlay()
@@ -202,7 +207,7 @@ class RecruitPanel(QWidget):
             "cheapest too: green means the cost of hiring is back within "
             f"{advice.PAYBACK_HOURS} hours of work. Dark green means they save nothing worth waiting "
             "for, but are not clearly dearer than yours: fine if you need one more. Red means yours are "
-            "clearly cheaper in every job you look for: a waste of gold, better roll again.\n"
+            "clearly cheaper in every job they have: a waste of gold, better roll again.\n"
             "Release: for every job of theirs another of your own is clearly cheaper, for Shipping and "
             "Mapping by a third per rank. It cannot be undone, so the note only appears once as "
             "many of your workers are read as Kingsmarch says you have. The notes stay in place when you "
@@ -214,23 +219,29 @@ class RecruitPanel(QWidget):
         self.help.hide()
         self.help_button.toggled.connect(self.help.setVisible)
         aufbau.addLayout(self._tasten_zeile())
-        aufbau.addLayout(self._gesucht())
 
-        self.table = QTableWidget(0, len(_SPALTEN))
-        self.table.setHorizontalHeaderLabels(_SPALTEN)
-        self.seen_table = QTableWidget(len(JOBS), 5)
-        self.seen_table.setHorizontalHeaderLabels(
-            ("Job", "Workers seen", "Cheapest work-hour or rank", "Middle", ""))
-        for tabelle in (self.table, self.seen_table):
+        self.table = QTableWidget(0, len(COLUMNS))
+        self.table.setHorizontalHeaderLabels(COLUMNS)
+        self.table.setItemDelegateForColumn(BAR_COL, PriceBar(self.table))
+        for col, text in ((BAR_COL, "The line is this offer. Left: cheaper than your own cheapest, right: four\n"
+                                    "times as dear or more. From the red part on, better roll again."),
+                          (6, "What the same amount of work costs, so that ranks can be compared:\n"
+                              "gold for one hour of rank I work, for Shipping and Mapping gold per rank."),
+                          (7, "The same for your own cheapest worker in this job.")):
+            self.table.horizontalHeaderItem(col).setToolTip(text)
+        self.price_table = QTableWidget(len(JOBS), len(RANKS) + 2)
+        self.price_table.setHorizontalHeaderLabels(("Job", *(f"Rank {r}" for r in RANKS), ""))
+        for tabelle in (self.table, self.price_table):
             tabelle.verticalHeader().setVisible(False)
             tabelle.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
             tabelle.setAlternatingRowColors(True)
             tabelle.setWordWrap(False)
             tabelle.horizontalHeader().setStretchLastSection(True)
-        aufbau.addWidget(QLabel("📜 Last list"))
-        aufbau.addWidget(self.table, 3)
-        aufbau.addWidget(QLabel("💰 What such workers cost, from the lists you have read"))
-        aufbau.addWidget(self.seen_table, 3)
+        aufbau.addWidget(QLabel("📜 Raulf's last offers, best first"))
+        aufbau.addWidget(self.table, 1)
+        aufbau.addWidget(QLabel("💰 Cheapest wage per hour Raulf has asked for so far. "
+                                "Green: the rank that gives you most for your gold"))
+        aufbau.addWidget(self.price_table)
         self._zeigen()
 
     # --- Einstellungen ---------------------------------------------------- #
@@ -257,54 +268,6 @@ class RecruitPanel(QWidget):
         zeile.addWidget(self.key_combo)
         zeile.addWidget(self.status, 1)
         return zeile
-
-    def _gesucht(self) -> QGridLayout:
-        """Je Beruf der Mindestrang. Die Plätze sind begrenzt (12 Miner, 6 je
-        Schiff), deshalb zählt nicht nur der Preis."""
-        raster = QGridLayout()
-        raster.addWidget(QLabel("Looking for:"), 0, 0)
-        self.rank_combos: dict[str, QComboBox] = {}
-        for i, job in enumerate(JOBS):
-            box = QComboBox()
-            box.addItem("any rank", 1)
-            for rang in range(2, 6):
-                box.addItem(f"rank {RANKS[rang - 1]}" + (" or higher" if rang < 5 else ""), rang)
-            box.addItem("not needed", _NICHT)
-            wert = api.settings().value(_RANK_KEY + job, 1)
-            box.setCurrentIndex(max(0, box.findData(int(wert) if str(wert).isdigit() else 1)))
-            box.currentIndexChanged.connect(lambda _i, job=job: self._gesucht_geaendert(job))
-            self.rank_combos[job] = box
-            raster.addWidget(QLabel(look.with_symbol(job)), 0, i + 1)
-            raster.addWidget(box, 1, i + 1)
-        self.idle_spin = QSpinBox()
-        self.idle_spin.setRange(1, 99)
-        self.idle_spin.setSuffix("% cheaper")
-        wert = str(api.settings().value(_IDLE_KEY, advice.IDLE_FROM))
-        self.idle_spin.setValue(int(wert) if wert.isdigit() else advice.IDLE_FROM)
-        self.idle_spin.setToolTip(
-            "Your own workers: from this difference on, the note says to leave a worker idle\n"
-            "and let the cheaper one do the work. A lower number saves more gold, a higher\n"
-            "one gets the work done sooner.")
-        self.idle_spin.valueChanged.connect(self._schwelle_geaendert)
-        raster.addWidget(QLabel("Leave idle if another is"), 0, len(JOBS) + 1)
-        raster.addWidget(self.idle_spin, 1, len(JOBS) + 1)
-        raster.setColumnStretch(len(JOBS) + 2, 1)
-        return raster
-
-    def wanted(self) -> dict[str, int]:
-        return {job: box.currentData() for job, box in self.rank_combos.items()
-                if box.currentData() != _NICHT}
-
-    def _gesucht_geaendert(self, job: str) -> None:
-        api.settings().setValue(_RANK_KEY + job, self.rank_combos[job].currentData())
-        self.overlay.hide()                 # beschreibt noch die alte Auswahl
-        self._zeigen()
-
-    def _schwelle_geaendert(self) -> None:
-        api.settings().setValue(_IDLE_KEY, self.idle_spin.value())
-        self.overlay.hide()
-        self._zeigen()
-        self._on_read()
 
     # --- Taste -------------------------------------------------------------- #
 
@@ -385,6 +348,9 @@ class RecruitPanel(QWidget):
             self._station, self._ores = blatt.job, dict(zip(blatt.recruits, blatt.ores))
         self.recruits, self._read_in = blatt.recruits, self._playing()
         recruit_log.add(self._read_in, self.recruits)
+        if not isinstance(blatt, Workers):
+            self.offers = tuple(r for r in self.recruits if not r.own)
+            self._offers_in = self._read_in
         if any(r.own for r in self.recruits):
             crew.add(self._account(), self._read_in, crew.from_picture(bild, blatt), blatt.total)
         if self._station == "Mapping":
@@ -514,15 +480,11 @@ class RecruitPanel(QWidget):
                            fehlt, prefix="recruits")
 
     def _urteil(self, r: Recruit) -> recruit_log.Verdict | None:
-        """Der Mindestrang gilt fürs Anheuern. Wer schon da ist, soll etwas tun."""
-        gesucht = self.wanted()
-        if not r.own:
-            return recruit_log.judge(r, self._gesehen, gesucht)
-        urteil = recruit_log.judge(r, self._gesehen, dict.fromkeys(gesucht, 1))
-        if urteil is None:
-            return None
-        beruf = advice.needed_for(r, urteil.skill, self._eigene, self.idle_spin.value(), gesucht)
-        return recruit_log.judge(r, self._gesehen, {beruf.job: 1})
+        urteil = recruit_log.judge(r, self._gesehen)
+        if urteil is None or not r.own:
+            return urteil
+        beruf = advice.needed_for(r, urteil.skill, self._eigene)
+        return recruit_log.judge(r, self._gesehen, (beruf.job,))
 
     def _ertrag(self, r: Recruit, skill: Skill) -> output.Output | None:
         """An der Station mit dem Erz, an dem der Arbeiter dort arbeitet, sonst
@@ -547,15 +509,14 @@ class RecruitPanel(QWidget):
         return f"{_gold(ertrag.per_hour)} {ertrag.what}/h, {gold}"
 
     def _entbehrlich(self, r: Recruit) -> bool:
-        return self._alle_da and advice.dispensable(r, self._eigene, self.idle_spin.value())
+        return self._alle_da and advice.dispensable(r, self._eigene)
 
     def _einsatz(self, r: Recruit, skill: Skill, kurz: bool = False) -> tuple[str, str]:
         """Für einen eigenen: arbeiten lassen oder nicht, verglichen mit den
         anderen eigenen (Peter, 2026-12-27: "lieber weniger Gold ausgeben und
         dafür länger im Hintergrund arbeiten lassen"). Auch ohne Erz: Wer
         zugeteilt bleibt, arbeitet wieder, sobald welches kommt."""
-        return advice.advise(skill, advice.place(r, skill, self._eigene), self.idle_spin.value(),
-                             kurz)
+        return advice.advise(skill, advice.place(r, skill, self._eigene), kurz)
 
     def _angebot(self, r: Recruit) -> tuple[recruit_log.Verdict, str, str] | None:
         """Für einen von Raulf: Beruf, Vergleich mit dem billigsten eigenen und ob
@@ -564,11 +525,10 @@ class RecruitPanel(QWidget):
         urteil = self._urteil(r)
         if urteil is None:
             return None
-        gesucht = self.wanted()
-        taugt = lambda s: advice.fair(r, s, self._eigene, self.idle_spin.value())  # noqa: E731
+        taugt = lambda s: advice.fair(r, s, self._eigene)  # noqa: E731
         schnellste = None
         for s in r.skills:
-            einzeln = recruit_log.judge(r, self._gesehen, {s.job: gesucht.get(s.job, _NICHT)})
+            einzeln = recruit_log.judge(r, self._gesehen, (s.job,))
             spart = einzeln and advice.saving(r, s, self._eigene)
             if (spart and spart[0] >= 0.5 and r.cost is not None
                     and not advice.riskier(s, spart[1])):
@@ -583,11 +543,11 @@ class RecruitPanel(QWidget):
         if not ok and (spart is None or spart[0] < 0.5):
             # Hier taugt er nicht. Vielleicht in einem anderen Beruf, dort aber nur,
             # wenn er wirklich mithält: "Platz in der Mannschaft" reicht nicht.
-            zu_teuer = {s: advice.overpriced(r, s, self._eigene, self.idle_spin.value())
-                        for s in r.skills if s.job in gesucht and s.rank >= gesucht[s.job]}
+            zu_teuer = {s: advice.overpriced(r, s, self._eigene)
+                        for s in r.skills if s.job and s.rank}
             for s, prozent in zu_teuer.items():
                 if prozent is None and (text := taugt(s)):
-                    return recruit_log.judge(r, self._gesehen, {s.job: 1}), text, look.FAIR
+                    return recruit_log.judge(r, self._gesehen, (s.job,)), text, look.FAIR
             if r.complete and None not in zu_teuer.values():
                 return (urteil, f"don't hire, best \N{MINUS SIGN}{zu_teuer[urteil.skill]}%", look.SKIP)
         if spart is None:
@@ -615,7 +575,7 @@ class RecruitPanel(QWidget):
             return "the wage could not be read", look.PLAIN
         lohn = f"{_gold(r.wage)}/h"
         urteil = self._urteil(r)
-        hier = (recruit_log.judge(r, self._gesehen, {self._station: 1})
+        hier = (recruit_log.judge(r, self._gesehen, (self._station,))
                 if self._station else None)
         if self._station and hier is None and r.complete:
             return (f"{lohn}<br>no rank in {self._station}"
@@ -644,10 +604,7 @@ class RecruitPanel(QWidget):
             gemeint, text, ton = angebot
             return (f"<b>{_name(gemeint.skill)}</b> · {lohn}<br>"
                     f"{self._menge(r, gemeint.skill, gemeint.price)}<br>{look.note(ton, text)}", ton)
-        if not r.complete:
-            return f"{lohn}<br>a job symbol could not be read", look.PLAIN
-        return (f"{lohn}<br>" + ("none of the jobs you need" if r.own
-                                 else "not what you are looking for"), look.PLAIN)
+        return f"{lohn}<br>a job symbol could not be read", look.PLAIN
 
     # --- Anzeige ---------------------------------------------------------------- #
 
@@ -658,39 +615,61 @@ class RecruitPanel(QWidget):
         self._eigene, self._alle_da = stand.workers, stand.complete
         # Eine Liste aus Covens mit den Arbeitern aus Standard zu vergleichen,
         # wäre falsch: Sie steht nur bei ihrer Liga.
-        liste = self.recruits if liga == self._read_in else ()
-        self.table.setRowCount(len(liste))
-        for i, r in enumerate(liste):
-            angebot = None if r.own else self._angebot(r)
-            urteil = angebot[0] if angebot else self._urteil(r)
-            ertrag = self._ertrag(r, urteil.skill) if urteil else None
-            neben = angebot[1:] if angebot else self._einsatz(r, urteil.skill) if urteil else ("", look.PLAIN)
-            if r.own and self._entbehrlich(r):
-                neben = "too expensive, release", look.BAD
-            texte = ("  ".join(look.with_symbol(s.job, _name(s).rpartition(" ")[2]) for s in r.skills), "yours" if r.own else _gold(r.cost),
-                     _gold(r.wage),
-                     look.with_symbol(urteil.skill.job, _name(urteil.skill)) if urteil else "",
-                     f"{_gold(ertrag.per_hour)} {ertrag.what}" if ertrag and ertrag.what else "",
-                     _gold(ertrag.per_thousand(r.wage)) if ertrag and ertrag.what else "",
-                     f"{ertrag.per_gold(r.wage):.0f}" if ertrag else "",
-                     _gold(urteil.price) if urteil else "",
-                     compared(urteil) if urteil else self._schild(r)[0].split("<br>")[-1],
-                     look.verdict(neben[1], neben[0]))
+        zeilen = sorted(map(self._zeile, self.offers if liga == self._offers_in else ()),
+                        key=lambda z: z[0])
+        self.table.setRowCount(len(zeilen))
+        for i, (_platz, ton, texte, balken) in enumerate(zeilen):
             for col, text in enumerate(texte):
-                self._zelle(self.table, i, col, text, rechts=col in (1, 2, 4, 5, 6, 7),
-                            fett=neben[1] == look.GOOD, ton=neben[1] if col == len(texte) - 1 else "")
-            self.table.item(i, 0).setToolTip("\n".join(map(_name, r.skills)))
+                self._zelle(self.table, i, col, text, rechts=col in (3, 4, 6, 7),
+                            fett=ton == look.GOOD, ton="" if col else ton)
+            self.table.item(i, BAR_COL).setData(BAR_ROLE, balken)
         for i, job in enumerate(JOBS):
-            preise = recruit_log.prices(self._gesehen, job)
-            texte = (look.with_symbol(job), str(len(preise)), _gold(preise[0]) if preise else "",
-                     _gold(statistics.median(preise)) if preise else "")
-            for col, text in enumerate(texte):
-                self._zelle(self.seen_table, i, col, text, rechts=col > 0)
+            self._zelle(self.price_table, i, 0, look.with_symbol(job), rechts=False)
+            je_rang = recruit_log.wages(self._gesehen, job)
+            bester = min(je_rang, key=lambda rang: work_price(je_rang[rang][0], Skill(job, rang)),
+                         default=0)
+            for rang in range(1, len(RANKS) + 1):
+                loehne = je_rang.get(rang)
+                self._zelle(self.price_table, i, rang, f"{loehne[0]:,}" if loehne else "–",
+                            rechts=True, fett=rang == bester,
+                            ton=look.GOOD if rang == bester else look.PLAIN)
+                self.price_table.item(i, rang).setToolTip(self._preis_tipp(job, rang, loehne))
 
-        for tabelle in (self.table, self.seen_table):
+        for tabelle in (self.table, self.price_table):
             tabelle.resizeColumnsToContents()
             for col in range(tabelle.columnCount() - 1):    # samt Fettschrift und Innenabstand
-                tabelle.setColumnWidth(col, tabelle.columnWidth(col) + 20)
+                tabelle.setColumnWidth(col, max(70, tabelle.columnWidth(col) + 20))
+        hoehe = self.price_table.horizontalHeader().sizeHint().height() + 2 * self.price_table.frameWidth()
+        self.price_table.setFixedHeight(hoehe + sum(map(self.price_table.rowHeight, range(len(JOBS)))))
+
+    def _zeile(self, r: Recruit) -> tuple[tuple, str, tuple[str, ...], tuple[float, float] | None]:
+        """Ein Angebot: Platz in der Liste, Farbe, Texte und der Balken (§price_bar)."""
+        berufe = "  ".join(look.with_symbol(s.job, _name(s).rpartition(" ")[2]) for s in r.skills)
+        angebot = self._angebot(r)
+        if angebot is None:
+            return ((len(_BESTE_ZUERST),), look.PLAIN,
+                    (self._schild(r)[0].split("<br>")[-1], "", berufe, _gold(r.cost), _gold(r.wage),
+                     "", "", "", ""), None)
+        urteil, text, ton = angebot
+        eigen = advice.cheapest(urteil.skill, self._eigene)
+        einheit = " per rank" if urteil.skill.job in TEAM else ""
+        return ((_BESTE_ZUERST.index(ton), advice.place(r, urteil.skill, self._eigene).cheaper), ton,
+                # Der Abstand steht im Balken; auf den Schildern im Spiel bleibt die Zahl.
+                (look.verdict(ton, text.partition(", best ")[0]), "", berufe, _gold(r.cost), _gold(r.wage),
+                 look.with_symbol(urteil.skill.job, _name(urteil.skill)),
+                 _gold(urteil.price) + einheit,
+                 "nobody yet" if eigen is None else _gold(eigen) + einheit, ""),
+                None if eigen is None else (urteil.price / eigen,
+                                            100 / (100 - advice.limit(urteil.skill))))
+
+    def _preis_tipp(self, job: str, rang: int, loehne: list[int] | None) -> str:
+        eigene = [w.wage for w in self._eigene for s in w.skills if s == Skill(job, rang)]
+        zeilen = [f"{job} {RANKS[rang - 1]}: {len(loehne or ())} seen"]
+        if loehne and len(loehne) > 1:
+            zeilen.append(f"half of them asked for more than {_gold(statistics.median(loehne))}/h")
+        if eigene:
+            zeilen.append(f"your cheapest: {min(eigene):,}/h")
+        return "\n".join(zeilen)
 
     @staticmethod
     def _zelle(tabelle: QTableWidget, zeile: int, col: int, text: str, rechts: bool,

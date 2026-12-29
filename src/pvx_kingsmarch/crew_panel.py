@@ -64,10 +64,10 @@ def tiles(stand: crew.Crew, zu_viele: int | None) -> list[Tile]:
 
 
 class CrewPanel(QWidget):
-    def __init__(self, league: Callable[[], str], idle_from: Callable[[], int],
+    def __init__(self, league: Callable[[], str],
                  account: Callable[[], str] = lambda: "", parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self._league, self._idle_from, self._account = league, idle_from, account
+        self._league, self._account = league, account
         self.tiles = TileRow()
         self.hint = QLabel()
         self.hint.setWordWrap(True)
@@ -103,7 +103,7 @@ class CrewPanel(QWidget):
         stand = crew.load(self._account(), liga)
         gelesen = [w for name, w in recruit_log.load() if name == liga]
         weg = {w for w in stand.workers if stand.complete
-               and advice.dispensable(w.recruit, stand.workers, self._idle_from())}
+               and advice.dispensable(w.recruit, stand.workers)}
         self._texte(stand, len(weg) if stand.complete else None)
         self.table.setSortingEnabled(False)         # sonst wandern Zeilen beim Füllen
         self.table.setRowCount(len(stand.workers))
@@ -131,15 +131,14 @@ class CrewPanel(QWidget):
 
     def _zeile(self, zeile: int, w: crew.Worker, gelesen: list,
                alle: tuple[crew.Worker, ...], weg: bool) -> None:
-        urteil = recruit_log.judge(w.recruit, gelesen, dict.fromkeys(
-            (s.job for s in w.skills), 1))
+        urteil = recruit_log.judge(w.recruit, gelesen)
         assert urteil is not None               # gespeichert wird nur vollständig Gelesenes
-        best = advice.needed_for(w.recruit, urteil.skill, alle, self._idle_from(), JOBS)
+        best = advice.needed_for(w.recruit, urteil.skill, alle)
         ertrag = output.output(best.job, best.rank)
         je_gold = round(ertrag.per_gold(w.wage)) if ertrag else None
         je_tausend = ertrag.per_thousand(w.wage) if ertrag else None
         platz = {s: advice.place(w.recruit, s, alle) for s in w.skills}
-        toene = {s: advice.advise(s, p, self._idle_from()) for s, p in platz.items()}
+        toene = {s: advice.advise(s, p) for s, p in platz.items()}
         rat = {s: toene[s][0]
                + (f" (now {p.best.works})" if p.best and p.best.works not in ("", crew.IDLE, s.job)
                   else "") for s, p in platz.items()}

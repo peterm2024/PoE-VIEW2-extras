@@ -1017,9 +1017,7 @@ letzte Ziffer am Schrägstrich, gilt die Zahl nicht (aus 581 wurde 58).
 **Die eigenen Arbeiter** stehen rechts im selben Fenster, 756 Pixel weiter,
 mit denselben Zeilenmaßen; statt der Kosten zeigt das Spiel, was sie gerade
 tun. Gesucht wird der kürzere Strich vor dem Lohn, auch wenn Raulf niemanden
-mehr anbietet. Sie bekommen dasselbe Schild, nur schmaler. Der Mindestrang
-gilt für sie nicht, er ist fürs Anheuern da; ein Beruf auf "not needed" zählt
-auch hier nicht. Gemerkt werden sie nicht, sie standen ja schon in Raulfs
+mehr anbietet. Sie bekommen dasselbe Schild, nur schmaler. Gemerkt werden sie nicht, sie standen ja schon in Raulfs
 Liste, und verglichen wird ohne die Kosten, sonst träfe jeder auf sich selbst.
 
 **Das Workers-Fenster einer Station** (`workers.py`; Peter, 2026-12-27: "Im
@@ -1091,8 +1089,24 @@ Disenchanter belegt; beim Schmelzen passt Rang IV), bei Shipping und Mapping
 durch den Rang selbst (§4.86). Unter fünf anderen gibt es
 kein Urteil, grün ist das billigste Viertel, solange man selbst noch niemanden
 mit dem Beruf hat (sonst gilt §4.86). Jeder Arbeiter tut immer nur
-eins, also zählt sein bester gesuchter Beruf. Bei Shipping und Mapping senkt
-der Rang das Risiko, dafür gibt es den Mindestrang je Beruf.
+eins, also zählt sein bester Beruf.
+
+**Der Reiter zeigt nur, was beim Anheuern hilft** (Peter, 2026-12-29: "Ich komme
+mit dem Recruits-Tab nicht so richtig klar, was seh ich da und was hilft es
+mir?"): Raulfs letzte Angebote, das Urteil vorn, das beste oben, daneben der
+eigene Billigste. Die eigenen haben den Reiter "Your workers"; wird eine Station
+gelesen, bleiben die Angebote stehen. Mindestrang je Beruf und "Leave idle if
+another is" sind weg ("benötigen wir eigentlich nicht, oder? Wir wollen ja so
+hoch und günstig wie möglich"): Verglichen wird ohnehin der Preis je Rang, und
+die 15 % stehen fest (`IDLE_FROM`). Statt "best −13%" steht dort ein
+Balken (`price_bar.py`; Peter: "mit links billig und rechts teuer"): von halb bis
+viermal so teuer wie der eigene Billigste, logarithmisch, der Farbwechsel an der
+Grenze des Urteils (`advice.limit`). Die Schilder im Spiel behalten die
+Zahl. Darunter je Beruf und Rang der günstigste
+verlangte Lohn, fett der Rang mit dem meisten fürs Gold. Die Mitte steht nur
+im Tooltip: Bei 63 gelesenen Angeboten sind es je Feld höchstens 13, oft eins
+bis drei, und die meisten können mehrere Berufe. Willems 907/h sind der Preis
+fürs Mapping, nicht für Farming I.
 
 **Eine Farbe heißt überall dasselbe** (`look.py`; Peter, 2026-12-27: "Bring auch
 noch ein bisschen Farbe und Symbole in den Kingsmarch-Bereich"): grün mit ✅

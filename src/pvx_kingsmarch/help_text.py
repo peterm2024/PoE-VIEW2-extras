@@ -16,7 +16,7 @@ Kingsmarch and press the key (<b>^</b> unless you choose another one).
 PoE-VIEW2 takes one picture and writes next to each worker, on offer or
 already yours, what they are best
 used for and what a <i>work-hour</i> costs with them — the work a rank I
-worker does in one hour. Choose a minimum rank per job above the table. From
+worker does in one hour. From
 the sixth worker with the same job on it also says how many were more
 expensive; as long as you have nobody for that job yourself, the cheapest
 quarter gets a green frame. Your own list shows seven at a time: scroll and press the key again.
@@ -26,9 +26,8 @@ Every note repeats the wage as PoE-VIEW2 read it. For miners, smelters and
 farmers it adds what they make per hour and what 1,000 bars, ore or crops
 cost in wages (<i>gold/1k</i>). A higher rank only gets the same work done
 sooner, and idle workers cost nothing. So your own are put in order: <i>use
-first</i> is whoever does the same work for the least gold, and from the
-difference set under <i>Leave idle if another is</i> on, the note says
-<i>leave idle</i>. If they are needed in another of their jobs, that job is
+first</i> is whoever does the same work for the least gold, and when another
+does it 15% cheaper, the note says <i>leave idle</i>. If they are needed in another of their jobs, that job is
 named instead. The key also works for the crew list in the <b>harbour</b>. On a ship and on a map the ranks of everyone who goes add up,
 so sailors and mappers are compared by <i>gold per rank</i>: the six cheapest belong there, and
 whoever is <i>too costly</i> (your cheapest takes a third less per rank) does not,
@@ -48,8 +47,11 @@ sailor or mapper is measured against the last of your six; with fewer than six
 <i>crew has room</i>, unless your cheapest costs a third less per rank.
 A <b>dark green</b> frame (👌) means: this one saves you nothing
 worth waiting for, but is not clearly dearer than your own. Fine if you need one more.
-A <b>red</b> frame (❌) means: in every job you look for, one of yours is clearly
+A <b>red</b> frame (❌) means: in every job they have, one of yours is clearly
 cheaper. A waste of gold, better roll again.
+The tab lists Raulf's last offers with the same verdicts, best first. The bar next to each
+goes from cheap to dear, the line is the offer; from the red part on, better roll again. The table below shows the lowest wage he has asked for
+per job and rank; the rank that gives you most for your gold is green.
 All your own workers read this way are listed in the tab <b>Your workers</b>.
 To fill it, untick <i>Show Idle Only</i> in Raulf's window and press the key
 once per page. PoE-VIEW2 compares the number the game shows above the list:

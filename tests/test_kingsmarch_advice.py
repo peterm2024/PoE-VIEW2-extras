@@ -10,6 +10,7 @@ from pvx_kingsmarch import advice as ad
 from pvx_kingsmarch import crew, look
 from pvx_kingsmarch import recruit_log as rl
 from pvx_kingsmarch import recruit_panel as rp
+from pvx_kingsmarch.price_bar import BAR_ROLE, position
 from pvx_kingsmarch.recruits import Recruit, Skill
 
 
@@ -18,8 +19,8 @@ def _w(lohn: int, *skills: tuple[str, int], works: str = "", number: int = 0) ->
                        datetime(2026, 12, 27, 5, 0), "", number=number)
 
 
-def _rat(w: crew.Worker, alle: list[crew.Worker], ab: int = 15, kurz: bool = False):
-    return ad.advise(w.skills[0], ad.place(w.recruit, w.skills[0], alle), ab, kurz)
+def _rat(w: crew.Worker, alle: list[crew.Worker], kurz: bool = False):
+    return ad.advise(w.skills[0], ad.place(w.recruit, w.skills[0], alle), kurz)
 
 
 KONTO = "TestAccount#1234"
@@ -28,14 +29,16 @@ SEBIRE, EMELIE = _w(840, ("Smelting", 4)), _w(957, ("Smelting", 4))
 SCHMELZER = [EMELIE, SEBIRE, ARJAN, STEFAAN]
 
 
-def test_the_cheapest_for_the_same_work_comes_first() -> None:
+def test_the_cheapest_for_the_same_work_comes_first(monkeypatch) -> None:
     """Rang IV kostet 840, schafft aber auch mehr als III für 581."""
     assert [_rat(w, SCHMELZER) for w in (ARJAN, STEFAAN, SEBIRE, EMELIE)] == [
         ("use first", look.GOOD), ("use 2nd, 581/h is 2% cheaper", look.GOOD),
         ("use 3rd, 581/h is 8% cheaper", look.GOOD), ("leave idle, 581/h is 19% cheaper", look.WARN)]
-    assert _rat(EMELIE, SCHMELZER, 20) == ("use 4th, 581/h is 19% cheaper", look.GOOD)
-    assert _rat(EMELIE, SCHMELZER, 19)[1] == look.WARN              # gemessen wird, was dasteht
     assert _rat(EMELIE, SCHMELZER, kurz=True) == ("leave idle, best \N{MINUS SIGN}19%", look.WARN)
+    monkeypatch.setattr(ad, "IDLE_FROM", 19)                        # gemessen wird, was dasteht
+    assert _rat(EMELIE, SCHMELZER)[1] == look.WARN
+    monkeypatch.setattr(ad, "IDLE_FROM", 20)
+    assert _rat(EMELIE, SCHMELZER) == ("use 4th, 581/h is 19% cheaper", look.GOOD)
 
 
 def test_mappers_are_compared_by_wage_per_rank_too() -> None:
@@ -75,7 +78,7 @@ def test_a_high_rank_does_not_excuse_any_wage() -> None:
     # Auch wenn an Bord noch Platz wäre.
     assert _rat(SEELEUTE[6], [SEELEUTE[0], SEELEUTE[6]])[1] == look.WARN
     # Dann kann er auch gehen, obwohl Rang V sonst keiner hat.
-    assert [ad.dispensable(w.recruit, SEELEUTE, 15) for w in SEELEUTE] == [False] * 6 + [True] * 2
+    assert [ad.dispensable(w.recruit, SEELEUTE) for w in SEELEUTE] == [False] * 6 + [True] * 2
 
 
 def test_your_own_who_are_too_costly_can_go(panel) -> None:
@@ -84,9 +87,9 @@ def test_your_own_who_are_too_costly_can_go(panel) -> None:
     teuer = _w(842, ("Shipping", 1), ("Mapping", 1))
     laeufer = [_w(1789, ("Mapping", 4)), _w(1836, ("Mapping", 3)), _w(627, ("Mapping", 1)), teuer]
     alle = [*laeufer, SEELEUTE[0]]
-    assert [ad.dispensable(w.recruit, alle, 15) for w in alle] == [False, False, False, True, False]
+    assert [ad.dispensable(w.recruit, alle) for w in alle] == [False, False, False, True, False]
     # Der einzige Seemann bleibt, wie teuer er als Kartenläufer auch ist.
-    assert not ad.dispensable(teuer.recruit, laeufer, 15)
+    assert not ad.dispensable(teuer.recruit, laeufer)
     panel._eigene, panel._alle_da = tuple(alle), True
     schild, ton = panel._schild(teuer.recruit)
     assert "release: too costly" in schild and ton == look.BAD
@@ -176,27 +179,22 @@ def test_who_is_far_too_expensive_gets_a_red_frame(panel) -> None:
     assert ton == look.SKIP and schild.startswith("<b>Shipping IV</b>")
     assert schild.endswith(look.note(look.SKIP, f"don't hire, best {MINUS}66%"))
     assert panel._schild(_offen(2374, 1023, ("Smelting", 1), ("Mapping", 1)))[1] == look.SKIP
-    panel._read_in, panel.recruits = "Covens", (_offen(2374, 1023, ("Smelting", 1)),)
+    panel._offers_in, panel.offers = "Covens", (_offen(2374, 1023, ("Smelting", 1)),)
     crew.add(KONTO, "Covens", [crew.Seen(_w(581, ("Smelting", 3)).recruit, None, _bildchen())], 1)
     panel.refresh()
-    zelle = panel.table.item(0, 9)
-    assert zelle.text().startswith("❌ don't hire")
+    zelle = panel.table.item(0, 0)
+    assert zelle.text() == "❌ don't hire"          # der Abstand steht im Balken
     assert zelle.foreground().color().name() == rp.tone_color(panel.table, look.BAD)
 
 
 def test_red_only_when_every_job_was_compared(panel) -> None:
-    """Ein Beruf, den noch keiner kann, oder ein unlesbarer spricht gegen Rot,
-    ein nicht gesuchter nicht."""
-    eigene = panel._eigene = (_w(91, ("Mining", 1)), _w(111, ("Farming", 1)))
+    """Ein Beruf, den noch keiner kann, oder ein unlesbarer spricht gegen Rot."""
+    panel._eigene = (_w(91, ("Mining", 1)), _w(111, ("Farming", 1)))
     teuer = 300
     assert panel._schild(_offen(900, teuer, ("Mining", 1), ("Farming", 1)))[1] == look.SKIP
     neu = _offen(900, teuer, ("Mining", 1), ("Disenchanting", 1))
     assert panel._schild(neu)[1] != look.SKIP
     assert panel._schild(_offen(900, teuer, ("Mining", 1), ("", 1)))[1] != look.SKIP
-    box = panel.rank_combos["Disenchanting"]
-    box.setCurrentIndex(box.findText("not needed"))
-    panel._eigene = eigene                      # das Umstellen lädt neu
-    assert panel._schild(neu)[1] == look.SKIP
 
 
 def test_the_job_a_recruit_can_keep_up_in_is_named(panel) -> None:
@@ -219,11 +217,11 @@ def test_dark_green_is_its_own_frame_and_readable_in_the_table(panel) -> None:
     """Peter, 2026-12-29: "einen dunkelgrünen Rahmen für die Worker, die OK sind"."""
     rahmen = {t: f for t, f in look.NOTE_BORDERS.items() if t != look.SKIP}     # rot wie BAD
     assert len(set(rahmen.values())) == len(rahmen) == 5
-    panel._read_in = "Covens"
+    panel._offers_in = "Covens"
     crew.add(KONTO, "Covens", [crew.Seen(_w(111, ("Farming", 1)).recruit, None, _bildchen())], 1)
-    panel.recruits = (_offen(504, 111, ("Farming", 1)),)
+    panel.offers = (_offen(504, 111, ("Farming", 1)),)
     panel.refresh()
-    zelle = panel.table.item(0, 9)
+    zelle = panel.table.item(0, 0)
     assert zelle.text() == "👌 OK, as good as yours"
     assert zelle.foreground().color().name() == rp.tone_color(panel.table, look.GOOD)
 
@@ -239,10 +237,6 @@ def test_the_job_that_pays_back_first_is_named(panel) -> None:
     """Beim Mining bringt er nichts, beim Farming spart er."""
     schild, ton = panel._schild(_offen(300, 95, ("Mining", 1), ("Farming", 1)))
     assert schild.startswith("<b>Farming I</b>") and ton == look.GOOD
-    box = panel.rank_combos["Farming"]
-    box.setCurrentIndex(box.findText("not needed"))
-    panel._eigene = (_w(91, ("Mining", 1)), _w(111, ("Farming", 1)))
-    assert panel._schild(_offen(300, 95, ("Mining", 1), ("Farming", 1)))[0].startswith("<b>Mining I</b>")
 
 
 def test_with_nobody_of_your_own_the_usual_price_decides(panel) -> None:
@@ -269,14 +263,67 @@ def test_who_is_cheapest_here_is_not_sent_elsewhere(panel) -> None:
     assert panel._schild(beides)[0].endswith("50% cheaper</span><br>better used for Mining II")
 
 
-def test_the_list_repeats_what_the_notes_say(panel) -> None:
-    crew.add(KONTO, "Covens", [crew.Seen(_w(111, ("Farming", 1)).recruit, None, _bildchen())], 1)
-    panel._read_in = "Covens"
-    panel.recruits = (_offen(504, 73, ("Farming", 1)), _w(111, ("Farming", 1)).recruit)
+def test_the_offers_stand_there_best_first(panel) -> None:
+    """Peter, 2026-12-29: "was seh ich da und was hilft es mir?" Nur Raulfs
+    Angebote, das Urteil vorn, daneben der eigene Vergleich."""
+    crew.add(KONTO, "Covens", [crew.Seen(w.recruit, None, _bildchen()) for w in (
+        _w(111, ("Farming", 1)), _w(1789, ("Mapping", 4)))], 2)
+    panel._offers_in = "Covens"
+    panel.offers = (_offen(6247, None, ("Mapping", 5)), _offen(6247, 3807, ("Mapping", 5)),
+                    _offen(2000, 230, ("Farming", 1)), _offen(700, 121, ("Farming", 1)),
+                    _offen(900, 200, ("Mining", 1)), _offen(504, 73, ("Farming", 1)))
     panel.refresh()
-    zeilen = [[panel.table.item(z, s).text() for s in (5, 9)] for z in range(2)]
-    assert zeilen == [["811", "✅ saves 38/h, cost back after 14 h"], ["1,233", "✅ use first"]]
-    assert rl.load() == []
+    zeilen = [[panel.table.item(z, s).text() for s in (0, 3, 4, 6, 7)] for z in range(6)]
+    assert zeilen == [
+        ["✅ saves 38/h, cost back after 14 h", "504", "73", "73", "111"],
+        ["👌 OK", "700", "121", "121", "111"],
+        ["first one seen", "900", "200", "200", "nobody yet"],
+        ["❌ don't hire", "6,247", "3,807", "761 per rank", "447 per rank"],
+        ["❌ don't hire", "2,000", "230", "230", "111"],
+        ["the wage could not be read", "6,247", "?", "", ""]]
+    # Und der Balken: Preis und Grenze als Vielfaches des billigsten eigenen.
+    balken = [panel.table.item(z, rp.BAR_COL).data(BAR_ROLE) for z in range(6)]
+    assert balken[2] is balken[5] is None               # nichts zu vergleichen
+    for z, (preis, grenze) in {0: (73 / 111, 100 / 85), 1: (121 / 111, 100 / 85),
+                               3: (3807 / 5 / (1789 / 4), 100 / 67), 4: (230 / 111, 100 / 85)}.items():
+        assert balken[z] == pytest.approx((preis, grenze))
+        assert (balken[z][0] > balken[z][1]) is panel.table.item(z, 0).text().startswith("❌")
+
+
+def test_the_bar_goes_from_cheap_to_dear() -> None:
+    """Peter, 2026-12-29: "[_|______] mit links billig und rechts teuer"."""
+    assert [position(v) for v in (0.1, 0.5, 1, 2, 4, 14)] == pytest.approx([0, 0, 1 / 3, 2 / 3, 1, 1])
+
+
+def test_the_bar_is_painted_with_its_line_and_its_limit(panel) -> None:
+    panel._offers_in, panel.offers = "Covens", (_offen(2000, 222, ("Farming", 1)),)
+    crew.add(KONTO, "Covens", [crew.Seen(_w(111, ("Farming", 1)).recruit, None, _bildchen())], 1)
+    panel.refresh()
+    panel.table.setColumnWidth(rp.BAR_COL, 136)
+    platz = panel.table.visualRect(panel.table.model().index(0, rp.BAR_COL))
+    bild = panel.table.viewport().grab().toImage()
+    reihe = [bild.pixelColor(platz.left() + x, platz.center().y()) for x in range(platz.width())]
+    gruen = [x for x, f in enumerate(reihe) if f.green() > f.red() + 20]
+    rot = [x for x, f in enumerate(reihe) if f.red() > f.green() + 20]
+    strich = [x for x, f in enumerate(reihe) if f == panel.table.palette().text().color()]
+    assert max(gruen) < min(rot) and abs(min(rot) - (8 + 120 * position(100 / 85))) < 3
+    assert min(rot) < strich[0] and abs(strich[0] - (8 + 116 * 2 / 3)) < 3 and len(strich) in (3, 4, 5)
+
+
+def test_the_cheapest_wage_of_every_rank_stands_side_by_side(panel) -> None:
+    """Peter, 2026-12-29: "könnten wir für jeden Rang nebeneinander stellen"."""
+    rl.add("Covens", [_offen(i, lohn, ("Farming", rang)) for i, (lohn, rang) in enumerate(
+        ((203, 1), (90, 1), (300, 1), (217, 3), (624, 4)))])
+    crew.add(KONTO, "Covens", [crew.Seen(_w(111, ("Farming", 1)).recruit, None, _bildchen())], 1)
+    panel.refresh()
+    zeile = rp.JOBS.index("Farming")
+    zellen = [panel.price_table.item(zeile, s) for s in range(1, 6)]
+    assert [z.text() for z in zellen] == ["90", "–", "217", "624", "–"]
+    assert [z.font().bold() for z in zellen] == [True, False, False, False, False]      # 90 < 217 / 2,05
+    assert zellen[0].toolTip() == ("Farming I: 3 seen\nhalf of them asked for more than 203/h\n"
+                                   "your cheapest: 111/h")
+    assert zellen[1].toolTip() == "Farming II: 0 seen"
+    assert not any(panel.price_table.item(0, s).font().bold() for s in range(1, 6))
 
 
 def _bildchen():
@@ -294,17 +341,16 @@ def test_only_who_is_replaceable_in_every_job_can_go() -> None:
     """Peter, 2026-12-27: "Infos zum Releasen der Worker (Warnung: zu teuer)"."""
     teuer, billig = _w(2322, ("Smelting", 4), ("Farming", 3)), _w(1789, ("Smelting", 4))
     farmer = _w(319, ("Farming", 4))
-    assert ad.dispensable(teuer.recruit, [teuer, billig, farmer], 15)
-    assert not ad.dispensable(teuer.recruit, [teuer, billig], 15)           # der einzige Farmer
-    assert not ad.dispensable(teuer.recruit, [teuer, billig, farmer], 24)   # nur 23 % billiger
-    assert not ad.dispensable(billig.recruit, [teuer, billig, farmer], 15)
+    assert ad.dispensable(teuer.recruit, [teuer, billig, farmer])
+    assert not ad.dispensable(teuer.recruit, [teuer, billig])           # der einzige Farmer
+    assert not ad.dispensable(billig.recruit, [teuer, billig, farmer])
     # Ist ein Kartenläufer nicht zu teuer, ersetzt ihn erst eine volle Gruppe.
     esile, vier = _w(2322, ("Mapping", 4), ("Farming", 3)), _w(1789, ("Mapping", 4))
-    assert not ad.dispensable(esile.recruit, [esile, vier, farmer], 15)
+    assert not ad.dispensable(esile.recruit, [esile, vier, farmer])
     gruppe = [_w(1700 + i, ("Mapping", 4)) for i in range(6)]
-    assert ad.dispensable(esile.recruit, [esile, *gruppe, farmer], 15)
+    assert ad.dispensable(esile.recruit, [esile, *gruppe, farmer])
     assert not ad.dispensable(esile.recruit, [esile, *(_w(400 + i, ("Mapping", 1)) for i in range(6)),
-                                              farmer], 15)
+                                              farmer])
 
 
 def test_who_is_needed_in_one_job_is_not_called_idle(panel) -> None:
@@ -312,10 +358,9 @@ def test_who_is_needed_in_one_job_is_not_called_idle(panel) -> None:
     emelie = _w(957, ("Shipping", 5), ("Smelting", 4))
     alle = [emelie, *SCHMELZER[1:], _w(800, ("Shipping", 4))]
     schiff, schmelze = emelie.skills
-    assert ad.needed_for(emelie.recruit, schmelze, alle, 15, rp.JOBS) == schiff
-    assert ad.needed_for(emelie.recruit, schmelze, alle, 15, ("Smelting",)) == schmelze
-    assert ad.needed_for(ARJAN.recruit, ARJAN.skills[0], alle, 15, rp.JOBS) == ARJAN.skills[0]
-    assert not ad.dispensable(emelie.recruit, alle, 15)
+    assert ad.needed_for(emelie.recruit, schmelze, alle) == schiff
+    assert ad.needed_for(ARJAN.recruit, ARJAN.skills[0], alle) == ARJAN.skills[0]
+    assert not ad.dispensable(emelie.recruit, alle)
     # Beim Schmelzen hat er mehr Vergleichswerte und wäre dort der bessere Kauf.
     panel._gesehen = [_offen(900, 3000 + i, ("Smelting", 4)) for i in range(5)]
     panel._eigene = tuple(alle)
@@ -364,15 +409,16 @@ def test_a_note_never_loses_its_end(qapp) -> None:
 def test_a_ship_needs_a_full_crew() -> None:
     """Für jeden, der nicht ohnehin zu teuer ist: hier sind es 22 bis 25 %."""
     teurer, fuenf = _w(900, ("Shipping", 3)), _segler(700, 701, 702, 703, 704)
-    assert not ad.dispensable(teurer.recruit, [teurer, *fuenf], 15)
-    assert not ad.dispensable(teurer.recruit, [teurer, *fuenf, *_segler(450, rang=2)], 15)
-    assert ad.dispensable(teurer.recruit, [teurer, *fuenf, *_segler(705)], 15)
+    assert not ad.dispensable(teurer.recruit, [teurer, *fuenf])
+    assert not ad.dispensable(teurer.recruit, [teurer, *fuenf, *_segler(450, rang=2)])
+    assert ad.dispensable(teurer.recruit, [teurer, *fuenf, *_segler(705)])
 
 
-def test_following_every_note_leaves_someone_for_each_job() -> None:
+def test_following_every_note_leaves_someone_for_each_job(monkeypatch) -> None:
+    monkeypatch.setattr(ad, "IDLE_FROM", 1)
     alle = [_w(100 + 37 * i, (("Mining", "Shipping", "Mapping")[i % 3], 1 + i % 5),
                ("Smelting", 1 + i % 4)) for i in range(24)]
-    bleibt = [w for w in alle if not ad.dispensable(w.recruit, alle, 1)]
+    bleibt = [w for w in alle if not ad.dispensable(w.recruit, alle)]
     assert 0 < len(bleibt) < len(alle)
     assert {(s.job) for w in bleibt for s in w.skills} == {s.job for w in alle for s in w.skills}
 
@@ -394,6 +440,3 @@ def test_the_note_at_raulf_says_release_only_when_all_are_read(panel) -> None:
     assert "no rank in Mining" in schild and "release at Raulf" in schild and stufe == look.PLAIN
     assert "best used" not in schild
     panel._station = ""
-    panel.recruits, panel._read_in = (teuer.recruit,), "Covens"
-    panel.refresh()
-    assert panel.table.item(0, 9).text() == "🚪 too expensive, release"

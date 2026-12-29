@@ -273,7 +273,7 @@ def liga():
 
 @pytest.fixture
 def tabelle(liga):
-    p = cp.CrewPanel(lambda: liga["name"], lambda: 15, lambda: liga.get("konto", KONTO))
+    p = cp.CrewPanel(lambda: liga["name"], lambda: liga.get("konto", KONTO))
     p.show()
     yield p
     p.close()
@@ -386,16 +386,16 @@ def test_a_key_press_shows_the_league_being_played(monkeypatch) -> None:
     monkeypatch.setattr(api, "game_to_screen", lambda rechteck: rechteck)
     fenster = DustWindow(lambda _l: [], lambda _l: None, lambda: "Covens",
                          lambda: ["Covens", "Standard"], account=lambda: KONTO)
-    monkeypatch.setattr(fenster.recruits, "_grab", lambda: _fenster("Smelting", FREI, HIER))
+    monkeypatch.setattr(fenster.recruits, "_grab", lambda: _bild(ZEILEN, eigene=EIGENE))
     fenster.league_combo.setCurrentIndex(1)
     fenster.recruits.read_now()
     assert fenster.shown_league() == "Covens" and crew.leagues(KONTO) == ["Covens"]
-    assert fenster.recruits.table.rowCount() == len(FREI + HIER) == fenster.crew.table.rowCount()
+    assert (fenster.recruits.table.rowCount(), fenster.crew.table.rowCount()) == (len(ZEILEN), len(EIGENE))
     assert "use first" in "".join(label.text() for label in fenster.recruits.overlay.labels)
     fenster.league_combo.setCurrentIndex(1)
     assert fenster.recruits.table.rowCount() == 0 == fenster.crew.table.rowCount()
     fenster.league_combo.setCurrentIndex(0)
-    assert fenster.recruits.table.rowCount() == len(FREI + HIER)
+    assert fenster.recruits.table.rowCount() == len(ZEILEN)
     fenster.close()
 
 
@@ -410,7 +410,5 @@ def test_a_key_press_fills_the_table(monkeypatch) -> None:
     assert fenster.tabs.tabText(2) == "👷 Your workers"
     assert fenster.crew.table.rowCount() == len(FREI + HIER)
     spalte = _spalte(fenster.crew, cp.VERDICT_COL)
-    fenster.recruits.idle_spin.setValue(1)              # gilt sofort auch hier
     assert "✅ use 2nd, 581/h is 2% cheaper" in spalte
-    assert "💤 leave idle, 581/h is 2% cheaper" in _spalte(fenster.crew, cp.VERDICT_COL)
     fenster.close()

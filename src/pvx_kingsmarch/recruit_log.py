@@ -15,14 +15,14 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable
 from datetime import datetime
 from pathlib import Path
 from statistics import median
 from typing import NamedTuple
 
 from poe_view.extras.api import data_dir
-from pvx_kingsmarch.recruits import Recruit, Skill, work_price
+from pvx_kingsmarch.recruits import JOBS, Recruit, Skill, work_price
 
 log = logging.getLogger(__name__)
 
@@ -92,6 +92,17 @@ def prices(seen: Iterable[Recruit], job: str) -> list[float]:
                   if s.job == job and r.wage is not None and s.rank)
 
 
+def wages(seen: Iterable[Recruit], job: str) -> dict[int, list[int]]:
+    """Je Rang die verlangten Löhne, billigste zuerst (Peter, 2026-12-29: "für
+    jeden Rang nebeneinander")."""
+    je_rang: dict[int, list[int]] = {}
+    for r in seen:
+        for s in r.skills:
+            if s.job == job and r.wage is not None and s.rank:
+                je_rang.setdefault(s.rank, []).append(r.wage)
+    return {rang: sorted(loehne) for rang, loehne in je_rang.items()}
+
+
 class Verdict(NamedTuple):
     skill: Skill
     price: float                # Gold je Arbeitsstunde
@@ -109,10 +120,9 @@ class Verdict(NamedTuple):
 
 
 def judge(recruit: Recruit, seen: Iterable[Recruit],
-          wanted: Mapping[str, int]) -> Verdict | None:
-    """Wofür sich der Arbeiter am ehesten lohnt. ``wanted``: Beruf → Mindestrang,
-    was fehlt, wird nicht gesucht. ``None``, wenn nichts davon passt oder der
-    Lohn nicht zu lesen war. Jeder Arbeiter tut immer nur eins, deshalb
+          jobs: Collection[str] = JOBS) -> Verdict | None:
+    """Wofür von ``jobs`` sich der Arbeiter am ehesten lohnt. ``None``, wenn er
+    keinen davon kann oder der Lohn nicht zu lesen war. Jeder Arbeiter tut immer nur eins, deshalb
     zählt der beste Beruf, nicht die Summe."""
     if recruit.wage is None:
         return None
@@ -120,7 +130,7 @@ def judge(recruit: Recruit, seen: Iterable[Recruit],
     andere = [r for r in seen if (r.skills, r.wage) != (recruit.skills, recruit.wage)]
     urteile = []
     for s in recruit.skills:
-        if not s.job or not s.rank or s.rank < wanted.get(s.job, 9):
+        if s.job not in jobs or not s.rank:
             continue
         preis = work_price(recruit.wage, s)
         liste = prices(andere, s.job)
