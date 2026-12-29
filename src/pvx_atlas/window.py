@@ -98,8 +98,8 @@ class AtlasView(QWidget):
 
     def set_search(self, text: str) -> int | None:
         """Wie viele Knoten passen, ``None`` ohne Suche."""
-        self._gesucht = model.find(text, [s.node.name for s in self._states
-                                          if s.node.kind != SLOT])
+        self._gesucht = model.find(text, {s.node.name: s.tier for s in self._states
+                                          if s.node.kind != SLOT})
         self.update()
         return None if self._gesucht is None else len(self._gesucht)
 
@@ -412,8 +412,8 @@ class AtlasWindow(QDialog):
         zeichen.setBold(True)
         self.count_label.setFont(zeichen)
         self.search = QLineEdit()
-        self.search.setPlaceholderText("🔍 Find maps…")
-        self.search.setToolTip("Part of a name. Several maps: separate them with a comma or |")
+        self.search.setPlaceholderText("🔍 Name or tier…")
+        self.search.setToolTip("Part of a name, or a tier: 12. Several: separate them with a comma or |")
         self.search.setClearButtonEnabled(True)
         self.search.setFixedWidth(200)
         self.search.textChanged.connect(lambda _t: self._suchen())

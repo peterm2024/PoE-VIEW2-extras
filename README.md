@@ -42,7 +42,7 @@ zone tracking to be switched on in PoE-VIEW2 (*Settings → Zone Refresh*).
   entered without it, hollow ones are open. Diamonds are unique maps, guardians, bosses and league
   areas.
 - A red ring marks the map you are running.
-- Search for one or several maps, the others fade.
+- Search by name or tier, the other maps fade.
 - Hover a map for visits, deaths, average time and XP per hour.
 - Right-click saves the whole atlas as a picture.
 - Earlier leagues are kept.

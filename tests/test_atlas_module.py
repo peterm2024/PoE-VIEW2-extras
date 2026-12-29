@@ -251,11 +251,21 @@ def _farbe(ansicht: AtlasView, name: str, abstand: float) -> str:
 
 
 def test_several_names_can_be_searched_at_once() -> None:
-    namen = ["Cage", "Grotto", "Shore", "Vaults of Atziri"]
+    namen = {"Cage": 5, "Grotto": 6, "Shore": 16, "Vaults of Atziri": None}
     assert model.find("gro", namen) == {"Grotto"}
     assert model.find(" CAGE , sho|atz", namen) == {"Cage", "Shore", "Vaults of Atziri"}
     assert model.find("xyz", namen) == set()
     assert model.find(" , ", namen) is None is model.find("", namen)
+
+
+def test_a_number_finds_the_maps_of_that_tier() -> None:
+    """Peter, 2026-12-29: "Wenn ich im Atlas nach 12 suche … alle Tier 12 Maps"."""
+    karten = {"Cage": 1, "Port": 12, "Factory": 12, "Shore": 16, "The Shaper's Realm": None}
+    for text in ("12", "T12", "tier 12"):
+        assert model.find(text, karten) == {"Port", "Factory"}, text
+    assert model.find("1", karten) == {"Cage"}              # nicht auch 12 und 16
+    assert model.find("16, cage", karten) == {"Shore", "Cage"}
+    assert model.find("3", karten) == model.find("12x", karten) == set()
 
 
 def test_the_search_fades_everything_else(qapp) -> None:
@@ -265,6 +275,7 @@ def test_the_search_fades_everything_else(qapp) -> None:
     assert _farbe(nachher, "Grotto", 15) == "#ffffff" != _farbe(vorher, "Grotto", 15)
     offen = QColor(_farbe(nachher, "Shore", 11)).lightness()
     assert offen < QColor(_farbe(vorher, "Shore", 11)).lightness()
+    assert _klein(text="6").treffer == 2                # Grotto und Shore
     assert _klein(text="watchstone").treffer == 0       # Plätze sind keine Karten
 
 

@@ -17,6 +17,7 @@ Seasons hinweg, und eine Zone der Vorsaison ist im neuen Atlas eine andere.
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from typing import NamedTuple
 
@@ -102,13 +103,20 @@ def states(layout: Layout, league: str, points: list[AtlasPoint],
     return ergebnis
 
 
-def find(text: str, names: list[str]) -> set[str] | None:
-    """Die Namen, in denen einer der gesuchten Teile vorkommt; mehrere trennt
-    man mit Komma oder |. ``None``: Es wird nichts gesucht."""
+_STUFE = re.compile(r"(?:t|tier)?\s*(\d+)")
+
+
+def find(text: str, tiers: dict[str, int | None]) -> set[str] | None:
+    """Die Namen aus ``tiers`` (Name → Stufe), in denen einer der gesuchten
+    Teile vorkommt; mehrere trennt man mit Komma oder |. Eine Zahl, auch "T12",
+    meint die Stufe, und zwar genau: "1" nicht auch 10 bis 16. ``None``: Es
+    wird nichts gesucht."""
     teile = [t.strip().casefold() for t in text.replace("|", ",").split(",") if t.strip()]
     if not teile:
         return None
-    return {n for n in names if any(t in n.casefold() for t in teile)}
+    stufen = {int(m[1]) for t in teile if (m := _STUFE.fullmatch(t))}
+    return {n for n, stufe in tiers.items()
+            if stufe in stufen or any(t in n.casefold() for t in teile)}
 
 
 _KNOTEN = frozenset(n.name for lage in LAYOUTS.values() for n in lage.nodes if n.kind != SLOT)

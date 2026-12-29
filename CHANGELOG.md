@@ -27,7 +27,7 @@ Extras, ab Werk aus.
 
 - **Suche, laufende Karte, Goldrand** (Peter: "eine Suche einfügen, welche die
   gesuchte(n) Maps hervorhebt und die anderen abschwächt. Und einen roten Ring
-  um die Map, die wir gerade laufen"). Mehrere Namen trennt ein Komma. Der Ring
+  um die Map, die wir gerade laufen"). Eine Zahl sucht die Stufe ("12"), mehrere trennt ein Komma. Der Ring
   bleibt im Hideout stehen und wandert von selbst mit. Karten mit
   freigespieltem Bonus haben einen goldenen Rand.
 
