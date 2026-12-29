@@ -10,10 +10,10 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import datetime
 
-from PySide6.QtCore import QEvent, QPointF, QRectF, Qt
+from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import (QColor, QFont, QFontMetricsF, QImage, QPainter, QPen, QPolygonF,
                            QTransform)
-from PySide6.QtWidgets import (QComboBox, QDialog, QHBoxLayout, QLabel, QMenu, QPushButton,
+from PySide6.QtWidgets import (QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton,
                                QToolTip, QVBoxLayout, QWidget)
 
 from pvx_atlas import labels, model
@@ -33,7 +33,13 @@ SCHRIFT, SCHRIFT_FERTIG = QColor("#e6e6e6"), QColor("#9aa3ad")
 ART_FARBE = {UNIQUE: QColor("#e0a060"), ENCOUNTER: QColor("#c39bd3"),
              LEAGUE: QColor("#6cc4c4")}
 SONDER = QColor("#d8dde3")
+# Der Goldrand um Karten mit Atlas-Punkt: Den gibt es für das erfüllte
+# Bonusziel (Peter, 2026-12-29: "mit einem goldenen Rand"). Zum Grün darin
+# ΔE 33. Der rote Ring steht frei um die laufende Karte, 5,1 : 1 zum Grund.
+BONUS, LAUFEND, TREFFER = QColor("#f5b800"), QColor("#ff4d4d"), QColor("#ffffff")
+_BLASS = 0.18                   # so deutlich bleibt, was die Suche nicht meint
 _R_KARTE, _R_SONDER, _R_SLOT = 11, 6, 4
+_RING_TREFFER, _RING_LAUFEND = 4, 7      # Abstand der Ringe vom Knoten
 
 
 def _schrift(art: str, fett: bool = False) -> QFont:
@@ -60,6 +66,8 @@ class AtlasView(QWidget):
         self.setMinimumSize(640, 420)
         self._layout: Layout | None = None
         self._states: list[model.NodeState] = []
+        self._gesucht: set[str] | None = None       # ``None``: keine Suche
+        self._laufend = ""
         self._kanten: list[tuple[QPointF, QPointF, bool]] = []
         self._namen: list[labels.Label] = []
         self._rahmen = QRectF()
@@ -87,6 +95,21 @@ class AtlasView(QWidget):
             if neue_lage:
                 self._namen_setzen()
         self.update()
+
+    def set_search(self, text: str) -> int | None:
+        """Wie viele Knoten passen, ``None`` ohne Suche."""
+        self._gesucht = model.find(text, [s.node.name for s in self._states
+                                          if s.node.kind != SLOT])
+        self.update()
+        return None if self._gesucht is None else len(self._gesucht)
+
+    def set_current(self, name: str) -> None:
+        if name != self._laufend:
+            self._laufend = name
+            self.update()
+
+    def _passt(self, state: model.NodeState) -> bool:
+        return self._gesucht is None or state.node.name in self._gesucht
 
     def _namen_setzen(self) -> None:
         masse = {art: QFontMetricsF(_schrift(art)) for art in KIND_LABELS}
@@ -181,17 +204,51 @@ class AtlasView(QWidget):
     def _zeichnen(self, p: QPainter) -> None:
         """In den Koordinaten der Lage; für das Fenster und die Bilddatei."""
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setOpacity(1.0 if self._gesucht is None else _BLASS)
         for a, b, fertig in self._kanten:
             p.setPen(QPen(LINIE_FERTIG if fertig else LINIE, 2))
             p.drawLine(a, b)
-        # Erst die Sonderknoten, dann die Karten obenauf.
-        for s in sorted(self._states, key=lambda s: s.node.kind == MAP):
+        # Erst die Sonderknoten, dann die Karten, Treffer der Suche obenauf.
+        for s in sorted(self._states, key=lambda s: (self._passt(s), s.node.kind == MAP)):
+            p.setOpacity(1.0 if self._passt(s) else _BLASS)
             if s.node.kind == MAP:
                 self._karte(p, s)
             else:
                 self._sonder(p, s)
+            if self._gesucht is not None and self._passt(s):
+                self._ring(p, s, TREFFER, _RING_TREFFER, 2)
         for name in self._namen:
+            p.setOpacity(1.0 if self._passt(self._states[name.marks[0]]) else _BLASS)
             self._name(p, name)
+        # Den roten Ring blendet auch die Suche nicht aus.
+        p.setOpacity(1.0)
+        for s in self._states:
+            if s.node.name == self._laufend:
+                self._ring(p, s, LAUFEND, _RING_LAUFEND, 3)
+
+    def _ring(self, p: QPainter, s: model.NodeState, farbe: QColor, abstand: float, breite: float) -> None:
+        r = _radius(s.node.kind) + abstand
+        p.setPen(QPen(farbe, breite))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawEllipse(self._punkt(s), r, r)
+
+    def _ausweichen(self, name: labels.Label) -> tuple[float, float]:
+        """Um wie viel ein Name vom Knoten wegrückt, damit ein Ring um den
+        Knoten nicht den ersten Buchstaben verdeckt."""
+        s = self._states[name.marks[0]]
+        if s.node.name == self._laufend:
+            platz = _RING_LAUFEND + 2
+        elif self._gesucht is not None and self._passt(s):
+            platz = _RING_TREFFER + 2
+        else:
+            return 0.0, 0.0
+        c, r = self._punkt(s), _radius(s.node.kind)
+        links, oben, rechts, unten = name.box
+        if name.leader is not None or len(name.marks) > 1:
+            return 0.0, 0.0
+        dx = platz if links >= c.x() + r * 0.5 else -platz if rechts <= c.x() - r * 0.5 else 0.0
+        dy = platz if oben >= c.y() + r * 0.5 else -platz if unten <= c.y() - r * 0.5 else 0.0
+        return dx, dy
 
     def _name(self, p: QPainter, name: labels.Label) -> None:
         s = self._states[name.marks[0]]
@@ -199,7 +256,9 @@ class AtlasView(QWidget):
             farbe = SCHRIFT_FERTIG if s.status == model.DONE else SCHRIFT
         else:
             farbe = ART_FARBE.get(s.node.kind, SONDER)
-        links, oben, rechts, unten = name.box
+        dx, dy = self._ausweichen(name)
+        links, oben, rechts, unten = (name.box[0] + dx, name.box[1] + dy,
+                                      name.box[2] + dx, name.box[3] + dy)
         kasten = QRectF(QPointF(links, oben), QPointF(rechts, unten))
         if name.leader is not None:
             strich = QColor(farbe)
@@ -219,7 +278,8 @@ class AtlasView(QWidget):
         farbe = {model.DONE: FERTIG, model.ENTERED: BETRETEN}.get(s.status)
         # Offen: hohl mit grauem Rand und heller Zahl. Gefüllt grau hatte die
         # dunkle Zahl nur 3,5:1 (gerechnet, WCAG verlangt 4,5:1); hohl 13,3:1.
-        p.setPen(QPen(GRUND, 2) if farbe else QPen(OFFEN, 2))
+        p.setPen(QPen(BONUS, 2.5) if s.status == model.DONE else
+                 QPen(GRUND, 2) if farbe else QPen(OFFEN, 2))
         p.setBrush(farbe or GRUND)
         p.drawEllipse(c, _R_KARTE, _R_KARTE)
         if s.tier is not None:
@@ -297,7 +357,7 @@ def tooltip(s: model.NodeState, character_level: int = 0) -> str:
     if s.node.kind == SLOT:
         return kopf
     if s.status == model.DONE:
-        zeilen.append(f"✓ Done: atlas point on {_zeit(s.point_at)}")
+        zeilen.append(f"✓ Done: bonus objective and atlas point on {_zeit(s.point_at)}")
     elif s.status == model.ENTERED:
         zeilen.append("Entered, no atlas point yet" if s.node.kind == MAP
                       else "Entered this season")
@@ -327,6 +387,7 @@ class AtlasWindow(QDialog):
                  current_league: Callable[[], str] = lambda: "",
                  character_level: Callable[[], int] = lambda: 0,
                  seasons: Callable[[], list] = load_seasons,
+                 current_map: Callable[[list], str] = lambda records: "",
                  parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setWindowTitle("Atlas")
@@ -335,6 +396,12 @@ class AtlasWindow(QDialog):
         show_in_taskbar(self)
         self._load, self._current_league = load, current_league
         self._character_level, self._seasons = character_level, seasons
+        self._current_map = current_map
+        # Der Atlas-Punkt steht im Log erst nach der Zeile mit der Zone.
+        self._gleich = QTimer(self)
+        self._gleich.setSingleShot(True)
+        self._gleich.setInterval(400)
+        self._gleich.timeout.connect(self.refresh)
         self._points: list = []
         self._records: list | None = None
 
@@ -344,6 +411,13 @@ class AtlasWindow(QDialog):
         zeichen = self.count_label.font()
         zeichen.setBold(True)
         self.count_label.setFont(zeichen)
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("🔍 Find maps…")
+        self.search.setToolTip("Part of a name. Several maps: separate them with a comma or |")
+        self.search.setClearButtonEnabled(True)
+        self.search.setFixedWidth(200)
+        self.search.textChanged.connect(lambda _t: self._suchen())
+        self.found_label = QLabel()
         neu = QPushButton("⟳ Refresh")
         neu.setAutoDefault(False)
         neu.setToolTip("Read the game log again")
@@ -353,22 +427,34 @@ class AtlasWindow(QDialog):
         kopf.addWidget(self.league_combo)
         kopf.addSpacing(16)
         kopf.addWidget(self.count_label)
-        kopf.addStretch(1)
-        kopf.addWidget(QLabel(legend_html()))
         kopf.addSpacing(16)
+        kopf.addWidget(self.search)
+        kopf.addWidget(self.found_label)
+        kopf.addStretch(1)
         kopf.addWidget(neu)
         self.view = AtlasView()
         self.view.setToolTip("")
         hinweis = QLabel("Wheel: zoom · drag: move · double-click: whole atlas · "
                          "right-click: save as image")
         hinweis.setEnabled(False)
+        # Unten: Neben Suche und Stand wäre die Kopfzeile breiter als das Fenster.
+        self.legend = QLabel(legend_html())
         aufbau = QVBoxLayout(self)
         aufbau.addLayout(kopf)
         aufbau.addWidget(self.view, stretch=1)
+        aufbau.addWidget(self.legend)
         aufbau.addWidget(hinweis)
         self.refresh()
         self.resize(1300, 860)
         remember_window(self, "extras/atlas")
+
+    def refresh_soon(self) -> None:
+        """Nach einem Zonenwechsel: Karte, Punkt und Zahlen sind neu."""
+        self._gleich.start()
+
+    def _suchen(self) -> None:
+        treffer = self.view.set_search(self.search.text())
+        self.found_label.setText("" if treffer is None else f"{treffer} found")
 
     def refresh(self) -> None:
         """Neu laden; die gewählte Liga bleibt."""
@@ -400,6 +486,9 @@ class AtlasWindow(QDialog):
         self.view.character_level = self._character_level() if wahl == self.league_combo.itemData(0) else 0
         self.view.image_parts = ("atlas", liga, lage.version)
         self.view.set_states(lage, staende)
+        self.view.set_current(self._current_map(self._records or [])
+                              if wahl == self.league_combo.itemData(0) else "")
+        self._suchen()
 
 
 def legend_html() -> str:
@@ -408,7 +497,8 @@ def legend_html() -> str:
     def raute(farbe: QColor, text: str) -> str:
         return f"<span style='color:{farbe.name()}'>◆</span> {text}"
     return " &nbsp; ".join([
-        punkt(FERTIG, "done"), punkt(BETRETEN, "entered, no point"), f"<span style='color:{OFFEN.name()}'>○</span> open",
+        punkt(FERTIG, "done, bonus unlocked (golden rim)"), punkt(BETRETEN, "entered, no point"),
+        f"<span style='color:{OFFEN.name()}'>○</span> open",
         raute(ART_FARBE[UNIQUE], "unique"), raute(SONDER, "special"),
         raute(ART_FARBE[ENCOUNTER], "boss"), raute(ART_FARBE[LEAGUE], "league area"),
-        "(filled: entered)"])
+        "(filled: entered)", f"<span style='color:{LAUFEND.name()}'>◯</span> current map"])

@@ -91,9 +91,10 @@ def test_opening_delve_again_brings_it_back_from_minimized(oeffnen) -> None:
 
 GEBIETE = {"kingsmarch": ("Kingsmarch", "KalguuranSettlersLeague", 70),
            "delve": ("Azurite Mine", "Delve_Main", 1),
-           "lab": ("Aspirants' Plaza", "Labyrinth_Airlock", 33)}
+           "lab": ("Aspirants' Plaza", "Labyrinth_Airlock", 33),
+           "atlas": ("Port", "MapWorldsPort", 83)}
 HIDEOUT = ("Backstreet Hideout", "HideoutBackstreet", 60)
-MAP = ("Port", "MapWorldsPort", 83)
+AKT = ("The Coast", "1_1_2", 2)
 
 
 def _betritt(win, name: str, area_id: str, level: int) -> None:
@@ -126,8 +127,16 @@ def test_the_window_opens_on_arrival_once_it_is_switched_on(ankommen, key) -> No
     assert ankommen(key, GEBIETE[key]) and ankommen(key, HIDEOUT)
     ankommen.schliessen(key)
     assert not ankommen(key, GEBIETE[key])                  # selbst geschlossen
-    assert not ankommen(key, MAP)
+    assert not ankommen(key, AKT)
     assert ankommen(key, GEBIETE[key])                      # dazwischen gespielt
+
+
+@pytest.mark.parametrize("key", GEBIETE)
+def test_a_window_already_open_over_the_game_stays_there(ankommen, oeffnen, monkeypatch, key) -> None:
+    extras.set_switch(ankommen.schalter(key).key, True)
+    fenster = oeffnen(key)
+    monkeypatch.setattr(auto_open, "covers_game", lambda window: True)
+    assert ankommen(key, GEBIETE[key]) and not fenster.isMinimized()
 
 
 def test_the_chambers_belong_to_the_lab(ankommen) -> None:
@@ -138,9 +147,22 @@ def test_the_chambers_belong_to_the_lab(ankommen) -> None:
     assert not ankommen("lab", GEBIETE["lab"])
 
 
+def test_the_atlas_opens_at_the_first_map_and_not_at_every_one(ankommen, oeffnen) -> None:
+    extras.set_switch(ankommen.schalter("atlas").key, True)
+    assert ankommen("atlas", GEBIETE["atlas"])
+    fenster = oeffnen.module["atlas"].current_window()
+    # Geöffnet wird vor der Meldung ans Modul; der rote Ring kommt gleich nach.
+    assert fenster._gleich.isActive() and fenster._current_map([]) == "Port"
+    ankommen.schliessen("atlas")
+    for zone in (("Cage", "MapWorldsCage", 72), ("Ancient Catacomb", "MapSideArea4_2", 72),
+                 HIDEOUT, GEBIETE["atlas"]):
+        assert not ankommen("atlas", zone), zone
+
+
 def test_only_modules_with_an_area_offer_the_switch(oeffnen) -> None:
     texte = {key: s.text for key, m in oeffnen.module.items()
              if (s := auto_open.switch_of(m.EXTRA)) is not None}
-    assert texte == {"kingsmarch": "Open its window when I enter Kingsmarch",
+    assert texte == {"atlas": "Open its window when I enter a map",
+                     "kingsmarch": "Open its window when I enter Kingsmarch",
                      "delve": "Open its window when I enter the Azurite Mine",
                      "lab": "Open its window when I enter the Aspirants' Plaza"}

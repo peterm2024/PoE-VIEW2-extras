@@ -86,7 +86,8 @@ def _atlas() -> None:
     for knoten in zufall.sample(sonder, 14):
         zeile(knoten.name, "Demo", 1)
     _bild(AtlasWindow(lambda: (punkte, zeilen), current_league=lambda: LIGA,
-                      seasons=lambda: [Season("Coven", datetime(2026, 11, 13, 20))]),
+                      seasons=lambda: [Season("Coven", datetime(2026, 11, 13, 20))],
+                      current_map=lambda _zeilen: karten[60].name),
           "atlas.png", 1300, 860)
 
 

@@ -2,7 +2,7 @@
 
 Je Modul eine eigene Version (`src/pvx_<key>/extra.json`).
 
-Alle fünf brauchen PoE-VIEW2 v0.36.0. Delve, Kingsmarch und Lab öffnen ihr
+Alle fünf brauchen PoE-VIEW2 v0.36.0. Atlas, Delve, Kingsmarch und Lab öffnen ihr
 Fenster auf Wunsch von selbst, wenn man ihr Gebiet betritt (Peter:
 "automatisch öffnen, falls gewünscht"); das Häkchen steht unter Settings →
 Extras, ab Werk aus.
@@ -24,6 +24,12 @@ Extras, ab Werk aus.
   und Linien stammen von poedb.tw, fest im Modul, je Season eine.
   Abschaltbar unter Settings → Extras. Das Fenster merkt sich Größe, Lage
   und Vollbild.
+
+- **Suche, laufende Karte, Goldrand** (Peter: "eine Suche einfügen, welche die
+  gesuchte(n) Maps hervorhebt und die anderen abschwächt. Und einen roten Ring
+  um die Map, die wir gerade laufen"). Mehrere Namen trennt ein Komma. Der Ring
+  bleibt im Hideout stehen und wandert von selbst mit. Karten mit
+  freigespieltem Bonus haben einen goldenen Rand.
 
 ## Client log 1.0 - unveröffentlicht
 
@@ -219,7 +225,8 @@ Gegenüber v0.35.0 hat sich geändert:
   vor, ein Klick trägt sie ein. Je Stufe und Mannschaft stehen dann Lohn und
   Ertrag nebeneinander, bis hin zu Chaos je 1.000 Gold.
 - **Kingsmarch: eine Liga-Auswahl für alle Reiter**, dazu Kacheln,
-  Farben und Symbole: Grün ✅ anheuern oder arbeiten lassen, Gelb 💤 stehen
+  Farben und Symbole: Grün ✅ anheuern oder arbeiten lassen, Dunkelgrün 👌
+  in Ordnung, falls man noch jemanden braucht, Gelb 💤 stehen
   lassen, Rot 🚪 entlassen, im Fenster wie auf den Schildern.
 
 ## Lab 1.0 - unveröffentlicht

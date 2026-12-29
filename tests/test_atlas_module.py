@@ -9,6 +9,7 @@ from datetime import datetime
 
 import pytest
 from PySide6.QtCore import QPointF
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QWidget
 
 from poe_view import extras
@@ -200,7 +201,7 @@ def test_tooltips_say_what_a_node_is_and_how_it_went(qapp) -> None:
     zeilen = [_zeile("Grotto", "Covens", "2026-12-21T10:05:00")]
     staende = {s.node.name: s for s in model.states(KLEIN, "Covens", [_p("Cage")], zeilen,
                                                     SEASONS)}
-    assert tooltip(staende["Cage"]) == "Cage — tier 5\n✓ Done: atlas point on 2026-12-20 21:00"
+    assert tooltip(staende["Cage"]) == "Cage — tier 5\n✓ Done: bonus objective and atlas point on 2026-12-20 21:00"
     assert tooltip(staende["Grotto"]) == (
         "Grotto — tier 6\nEntered, no atlas point yet\n2 visits · 1 death · avg 5:00\n"
         "Last visit 2026-12-21 10:05")
@@ -230,7 +231,121 @@ def test_zooming_keeps_the_point_under_the_mouse_and_finds_nodes(qapp) -> None:
     assert v.state_at(QPointF(5, 5)) is None
 
 
+# --- Suche, laufende Karte, Goldrand (Peter, 2026-12-29) ---------------------- #
+
+def _klein(punkte=(), text: str = "", laufend: str = "") -> AtlasView:
+    ansicht = AtlasView()
+    ansicht.resize(900, 600)
+    zeilen = [_zeile("Grotto", "Covens", "2026-12-21T10:05:00")]
+    ansicht.set_states(KLEIN, model.states(KLEIN, "Covens", list(punkte), zeilen, SEASONS))
+    ansicht.set_current(laufend)
+    ansicht.treffer = ansicht.set_search(text)
+    return ansicht
+
+
+def _farbe(ansicht: AtlasView, name: str, abstand: float) -> str:
+    """Die Farbe über der Mitte des Knotens, ``abstand`` in Lage-Maß."""
+    zustand = next(s for s in ansicht._states if s.node.name == name)
+    ort = ansicht.transform().map(ansicht._punkt(zustand) + QPointF(0, -abstand))
+    return ansicht.grab().toImage().pixelColor(ort.toPoint()).name()
+
+
+def test_several_names_can_be_searched_at_once() -> None:
+    namen = ["Cage", "Grotto", "Shore", "Vaults of Atziri"]
+    assert model.find("gro", namen) == {"Grotto"}
+    assert model.find(" CAGE , sho|atz", namen) == {"Cage", "Shore", "Vaults of Atziri"}
+    assert model.find("xyz", namen) == set()
+    assert model.find(" , ", namen) is None is model.find("", namen)
+
+
+def test_the_search_fades_everything_else(qapp) -> None:
+    vorher, nachher = _klein(), _klein(text="grotto")
+    assert vorher.treffer is None and nachher.treffer == 1
+    assert _farbe(nachher, "Grotto", 8) == _farbe(vorher, "Grotto", 8) == "#ffd166"
+    assert _farbe(nachher, "Grotto", 15) == "#ffffff" != _farbe(vorher, "Grotto", 15)
+    offen = QColor(_farbe(nachher, "Shore", 11)).lightness()
+    assert offen < QColor(_farbe(vorher, "Shore", 11)).lightness()
+    assert _klein(text="watchstone").treffer == 0       # Plätze sind keine Karten
+
+
+def test_the_running_map_has_a_red_ring_even_when_the_search_means_another(qapp) -> None:
+    for text in ("", "cage"):
+        assert _farbe(_klein(laufend="Grotto", text=text), "Grotto", 18) == "#ff4d4d"
+    assert _farbe(_klein(), "Grotto", 18) != "#ff4d4d"
+
+
+def test_a_ring_never_covers_the_name(qapp) -> None:
+    def frei(ansicht: AtlasView, name: str, ring: float) -> bool:
+        schild = next(n for n in ansicht._namen if ansicht._states[n.marks[0]].node.name == name)
+        dx, dy = ansicht._ausweichen(schild)
+        links, oben, rechts, unten = schild.box
+        m, r = ansicht._punkt(ansicht._states[schild.marks[0]]), 11 + ring
+        return (links + dx >= m.x() + r or rechts + dx <= m.x() - r
+                or oben + dy >= m.y() + r or unten + dy <= m.y() - r)
+    for name in ("Cage", "Grotto", "Shore"):
+        assert frei(_klein(laufend=name), name, 7) and frei(_klein(text=name), name, 4), name
+        assert not frei(_klein(), name, 7)      # ohne Ring bleibt der Name dicht dran
+
+
+def test_maps_with_the_bonus_have_a_golden_rim(qapp) -> None:
+    ansicht = _klein([_p("Cage")])
+    assert _farbe(ansicht, "Cage", 11) == "#f5b800" and _farbe(ansicht, "Cage", 8.5) == "#86d67a"
+    assert _farbe(ansicht, "Grotto", 11) != "#f5b800"
+
+
+@pytest.mark.parametrize(("zonen", "karte"), [
+    ([("Grotto", "MapWorldsGrotto", False)], "Grotto"),
+    ([("Grotto", "MapWorldsGrotto", False), ("Backstreet Hideout", "HideoutSlum", True)], "Grotto"),
+    ([("Grotto", "MapWorldsGrotto", False), ("Ancient Catacomb", "MapSideArea4_2", False)], "Grotto"),
+    ([("Grotto", "MapWorldsGrotto", False), ("Azurite Mine", "Delve_Main", False)], ""),
+    ([("Grotto", "MapWorldsGrotto", False), ("Cage", "MapWorldsCage", False)], "Cage"),
+])
+def test_the_running_map_survives_the_hideout_but_not_another_place(zonen, karte) -> None:
+    laufend = model.CurrentMap()
+    for zone in zonen:
+        laufend.entered(*zone)
+    assert laufend.name == karte
+
+
+def test_a_zone_change_moves_the_ring_and_reads_the_log_again(qapp, tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(atlas_extra, "_running", model.CurrentMap())
+    geladen = []
+    grotte = _zeile("Grotto", "Covens", "2026-12-21T10:05:00")
+    gebiet = [grotte.area_id.upper()]
+    kontext = extras.ExtraContext(
+        parent=QWidget(), client_log_path=lambda: tmp_path / "Client.txt",
+        current_league=lambda: "Covens", current_area=lambda: gebiet[0],
+        zone_records=lambda: geladen.append(1) or [grotte],
+        atlas_points=lambda: [_p("Cage", "Standard")])
+    zuhoerer = atlas_extra.EXTRA.listener
+    monkeypatch.setattr("pvx_atlas.model.season_at", lambda at, seasons: "Coven")
+    try:
+        zuhoerer.zone_changed(kontext, extras.ZoneChange("Backstreet Hideout", "HideoutSlum", ""))
+        atlas_extra.open_window(kontext)        # PoE-VIEW2 startete mitten in der Karte
+        fenster = atlas_extra.current_window()
+        assert fenster.view._laufend == "Grotto"
+        zuhoerer.zone_changed(kontext, extras.ZoneChange("Cage", "MapWorldsCage", grotte.area_id))
+        assert len(geladen) == 1 and fenster._gleich.isActive()
+        fenster._gleich.timeout.emit()
+        assert len(geladen) == 2 and fenster.view._laufend == "Cage"
+        fenster.search.setText("shore")
+        assert fenster.found_label.text() == "1 found"
+        fenster.refresh()
+        assert fenster.view._gesucht == {"Shore"}       # überlebt das Neuladen
+        fenster.league_combo.setCurrentIndex(1)         # eine andere Liga
+        assert fenster.view._laufend == ""
+    finally:
+        atlas_extra.close_window()
+
+
 # --- Modul ------------------------------------------------------------------- #
+
+def test_opened_by_itself_without_a_log_it_says_nothing(qapp, monkeypatch) -> None:
+    gesagt = []
+    monkeypatch.setattr("pvx_atlas.QMessageBox.information", lambda *a: gesagt.append(a))
+    atlas_extra.open_window(extras.ExtraContext(None, lambda: None, quiet=True))
+    assert gesagt == [] and atlas_extra.current_window() is None
+
 
 def test_the_atlas_is_an_extra_and_explains_a_missing_client_log(qapp, monkeypatch) -> None:
     meldungen = []

@@ -72,6 +72,22 @@ def _too_costly(billiger: float) -> bool:
     return _percent(billiger) >= _TOO_COSTLY
 
 
+def fair(recruit: Recruit, skill: Skill, workers: Iterable[Worker], idle_from: int) -> str | None:
+    """Ob einer von Raulf taugt, falls man noch jemanden braucht: Eingestellt
+    dürfte er arbeiten, die eigenen sind nicht deutlich billiger (§advise).
+    Sein Text, sonst ``None``; auch, wenn das noch kein eigener kann."""
+    workers = tuple(workers)
+    if not _able(skill, workers):
+        return None
+    platz = place(recruit, skill, workers)
+    if _percent(platz.cheaper) >= (_TOO_COSTLY if skill.job in TEAM else idle_from):
+        return None
+    if skill.job in TEAM and saving(recruit, skill, workers) is None:
+        return "OK, your crew has room"
+    prozent = _percent(platz.cheaper)
+    return f"OK, best \N{MINUS SIGN}{prozent}%" if prozent else "OK, as good as yours"
+
+
 def riskier(skill: Skill, bester: Worker) -> bool:
     """Ob der eigene in einem gefährlichen Beruf den höheren Rang hat."""
     return skill.job in TEAM and any(s.job == skill.job and s.rank > skill.rank

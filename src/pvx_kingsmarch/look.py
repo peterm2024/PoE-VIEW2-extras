@@ -2,7 +2,8 @@
 noch ein bisschen Farbe und Symbole in den Kingsmarch-Bereich").
 
 Eine Farbe heißt überall dasselbe, im Fenster wie auf den Schildern im Spiel:
-grün = arbeiten lassen oder anheuern, gelb = stehen lassen, rot = entlassen.
+grün = arbeiten lassen oder anheuern, dunkelgrün = in Ordnung, falls man noch
+jemanden braucht, gelb = stehen lassen, rot = entlassen.
 Vor der Farbe steht immer auch ein Symbol, sie sagt also nie allein etwas.
 """
 
@@ -13,15 +14,20 @@ import html
 from poe_view.extras.api import TILE_BAD, TILE_GOOD, TILE_OK, TILE_WARN
 
 GOOD, WARN, BAD, PLAIN = TILE_GOOD, TILE_WARN, TILE_BAD, TILE_OK
+# Bei Raulf: spart kein Gold, ist aber nicht teurer als die eigenen (Peter,
+# 2026-12-29: "einen dunkelgrünen Rahmen für die Worker, die OK sind. Falls ich
+# noch welche benötige").
+FAIR = "fair"
 # Der Hammer heißt Smelting, das runde Symbol Mapping (§4.84). U+FE0F verlangt
 # die bunte Fassung, sonst wären ⛏ und 🗺 schwarze Striche.
 JOB_SYMBOLS = {"Mining": "⛏\ufe0f", "Smelting": "🔨", "Farming": "🌾", "Shipping": "⛵",
                "Disenchanting": "🔮", "Mapping": "🗺\ufe0f"}
-TONE_SYMBOLS = {GOOD: "✅", WARN: "💤", BAD: "🚪"}
+TONE_SYMBOLS = {GOOD: "✅", FAIR: "👌", WARN: "💤", BAD: "🚪"}
 # Auf den dunklen Schildern im Spiel (#14181d), jede mindestens 7 : 1. Die
-# Rahmen dürfen dunkler sein, sie sind zwei Pixel breit.
-NOTE_COLORS = {GOOD: "#8fcf7c", WARN: "#e6c35c", BAD: "#ff8a7a"}
-NOTE_BORDERS = {GOOD: "#6fae5c", WARN: "#a8872f", BAD: "#e0604f", PLAIN: "#5b6470"}
+# Rahmen dürfen dunkler sein, sie sind zwei Pixel breit; das dunkle Grün hat
+# 3,3 : 1 und zum hellen einen Abstand von ΔE 20.
+NOTE_COLORS = {GOOD: "#8fcf7c", FAIR: "#6dbb7c", WARN: "#e6c35c", BAD: "#ff8a7a"}
+NOTE_BORDERS = {GOOD: "#6fae5c", FAIR: "#1f7a2e", WARN: "#a8872f", BAD: "#e0604f", PLAIN: "#5b6470"}
 
 
 def with_symbol(job: str, text: str = "") -> str:

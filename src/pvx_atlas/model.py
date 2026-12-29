@@ -102,6 +102,37 @@ def states(layout: Layout, league: str, points: list[AtlasPoint],
     return ergebnis
 
 
+def find(text: str, names: list[str]) -> set[str] | None:
+    """Die Namen, in denen einer der gesuchten Teile vorkommt; mehrere trennt
+    man mit Komma oder |. ``None``: Es wird nichts gesucht."""
+    teile = [t.strip().casefold() for t in text.replace("|", ",").split(",") if t.strip()]
+    if not teile:
+        return None
+    return {n for n in names if any(t in n.casefold() for t in teile)}
+
+
+_KNOTEN = frozenset(n.name for lage in LAYOUTS.values() for n in lage.nodes if n.kind != SLOT)
+
+
+class CurrentMap:
+    """Die Karte, die man gerade läuft (Peter, 2026-12-29: "einen roten Ring um
+    die Map, die wir gerade laufen"). Hideout, Städte und Nebengebiete einer
+    Karte gehören dazu, von dort geht es durchs Portal zurück; jedes andere
+    Gebiet beendet sie."""
+
+    def __init__(self) -> None:
+        self.name = ""
+
+    def entered(self, name: str, area_id: str, rest: bool) -> bool:
+        """``True``, wenn sich etwas geändert hat."""
+        vorher = self.name
+        if name in _KNOTEN and not rest:
+            self.name = name
+        elif not rest and not area_id.lower().startswith("map"):
+            self.name = ""
+        return self.name != vorher
+
+
 def progress(staende: list[NodeState]) -> tuple[int, int, int]:
     """(fertig, betreten ohne Punkt, alle) der Karten."""
     karten = [s for s in staende if s.node.kind == MAP]

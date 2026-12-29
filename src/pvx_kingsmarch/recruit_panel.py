@@ -172,6 +172,7 @@ class RecruitPanel(QWidget):
             "harbour and press the key. In the harbour it also reads your stock, when a ship's Shipment "
             "is open, and what a port wants, when the mouse is on it. "
             f"The notes in the game:  {look.TONE_SYMBOLS[look.GOOD]} hire, or let work  ·  "
+            f"{look.TONE_SYMBOLS[look.FAIR]} fine if you need one more  ·  "
             f"{look.TONE_SYMBOLS[look.WARN]} leave idle  ·  {look.TONE_SYMBOLS[look.BAD]} too expensive, "
             "release")
         kurz.setWordWrap(True)
@@ -198,7 +199,8 @@ class RecruitPanel(QWidget):
             "So your own are ranked by what the same work costs with them, and whoever is clearly "
             "dearer than your cheapest is better left idle. A new worker is measured against your "
             "cheapest too: green means the cost of hiring is back within "
-            f"{advice.PAYBACK_HOURS} hours of work.\n"
+            f"{advice.PAYBACK_HOURS} hours of work. Dark green means they save nothing worth waiting "
+            "for, but are not clearly dearer than yours: fine if you need one more.\n"
             "Release: for every job of theirs another of your own is clearly cheaper; for Shipping and "
             f"Mapping it takes {advice.CREW_SIZE}, a full crew. It cannot be undone, so the note only appears once as "
             "many of your workers are read as Kingsmarch says you have. The notes stay in place when you "
@@ -561,6 +563,7 @@ class RecruitPanel(QWidget):
         if urteil is None:
             return None
         gesucht = self.wanted()
+        taugt = lambda s: advice.fair(r, s, self._eigene, self.idle_spin.value())  # noqa: E731
         schnellste = None
         for s in r.skills:
             einzeln = recruit_log.judge(r, self._gesehen, {s.job: gesucht.get(s.job, _NICHT)})
@@ -573,18 +576,25 @@ class RecruitPanel(QWidget):
         if schnellste and (schnellste[0] <= advice.PAYBACK_HOURS or schnellste[2].skill == urteil.skill):
             stunden, gold, einzeln = schnellste
             return (einzeln, f"saves {_gold(gold)}/h, cost back after {_gold(math.ceil(stunden))} h",
-                    look.GOOD if stunden <= advice.PAYBACK_HOURS else look.PLAIN)
-        spart = advice.saving(r, urteil.skill, self._eigene)
+                    look.GOOD if stunden <= advice.PAYBACK_HOURS else look.FAIR)
+        spart, ok = advice.saving(r, urteil.skill, self._eigene), taugt(urteil.skill)
         if spart is None:
-            return urteil, compared(urteil), look.GOOD if urteil.good else look.PLAIN
+            if urteil.good:
+                return urteil, compared(urteil), look.GOOD
+            # Kann es noch keiner, zählt, was Raulf sonst verlangt.
+            halb = urteil.share is not None and urteil.share >= 0.5
+            return urteil, ok or compared(urteil), look.FAIR if ok or halb else look.PLAIN
         if spart[0] >= 0.5:
-            return urteil, f"saves {_gold(spart[0])}/h, but more risk", look.PLAIN
+            return urteil, f"saves {_gold(spart[0])}/h, but more risk", look.FAIR if ok else look.PLAIN
+        if ok:
+            return urteil, ok, look.FAIR
         if urteil.skill.job in TEAM:
             return urteil, "no better than your crew", look.PLAIN
         return urteil, f"no better than yours at {_gold(spart[1].wage)}/h", look.PLAIN
 
     def _schild(self, r: Recruit) -> tuple[str, str]:
-        """Text und Stufe (§look): grün bei Raulf für einen, der Gold spart, bei
+        """Text und Stufe (§look): grün bei Raulf für einen, der Gold spart,
+        dunkelgrün für einen, der taugt, falls man noch jemanden braucht; grün bei
         den eigenen für einen, der arbeiten soll; rot für einen, der gehen
         kann. Entlassen wird bei Raulf (Tür-Knopf in der rechten Liste), an der
         Station steht es deshalb nur als Zusatz. Der gelesene Lohn steht
@@ -675,7 +685,8 @@ class RecruitPanel(QWidget):
                fett: bool = False, ton: str = look.PLAIN) -> None:
         zelle = QTableWidgetItem(text)
         if ton:
-            zelle.setForeground(QBrush(QColor(tone_color(tabelle, ton))))
+            zelle.setForeground(QBrush(QColor(tone_color(
+                tabelle, look.GOOD if ton == look.FAIR else ton))))
         zelle.setTextAlignment((Qt.AlignmentFlag.AlignRight if rechts else Qt.AlignmentFlag.AlignLeft)
                                | Qt.AlignmentFlag.AlignVCenter)
         if fett:

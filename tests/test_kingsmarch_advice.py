@@ -109,23 +109,28 @@ def panel(qapp):
     p.close()
 
 
+MINUS = "\N{MINUS SIGN}"
+
+
 def _offen(kosten: int, lohn: int, *skills: tuple[str, int]) -> Recruit:
     return Recruit(0, tuple(Skill(*s) for s in skills), kosten, lohn)
 
 
-@pytest.mark.parametrize(("angebot", "text", "gruen"), [
-    (_offen(504, 73, ("Farming", 1)), "saves 38/h, cost back after 14 h", True),
-    (_offen(1200, 73, ("Farming", 1)), "saves 38/h, cost back after 32 h", False),
+@pytest.mark.parametrize(("angebot", "text", "stufe"), [
+    (_offen(504, 73, ("Farming", 1)), "saves 38/h, cost back after 14 h", look.GOOD),
+    (_offen(1200, 73, ("Farming", 1)), "saves 38/h, cost back after 32 h", look.FAIR),
     # Rang IV schafft 2,72-mal so viel, dafür nähme der eigene 302.
-    (_offen(1730, 333, ("Farming", 4)), "no better than yours at 111/h", False),
-    (_offen(1730, 200, ("Farming", 4)), "saves 102/h, cost back after 17 h", True),
-    (_offen(600, 127, ("Mining", 1)), "no better than yours at 91/h", False),
-    (_offen(6000, 1500, ("Mapping", 4)), "first one seen", False),      # Platz für sechs
-    (_offen(1200, 200, ("Disenchanting", 1)), "first one seen", False),
+    (_offen(1730, 333, ("Farming", 4)), f"OK, best {MINUS}9%", look.FAIR),
+    (_offen(1730, 302, ("Farming", 4)), "OK, as good as yours", look.FAIR),
+    (_offen(1730, 200, ("Farming", 4)), "saves 102/h, cost back after 17 h", look.GOOD),
+    (_offen(600, 127, ("Mining", 1)), "no better than yours at 91/h", look.PLAIN),
+    (_offen(6000, 1500, ("Mapping", 4)), "OK, your crew has room", look.FAIR),    # sechs passen
+    (_offen(6000, 3700, ("Mapping", 4)), "first one seen", look.PLAIN),            # aber so nicht
+    (_offen(1200, 200, ("Disenchanting", 1)), "first one seen", look.PLAIN),
 ])
-def test_an_offer_is_measured_against_your_cheapest(panel, angebot, text, gruen) -> None:
+def test_an_offer_is_measured_against_your_cheapest(panel, angebot, text, stufe) -> None:
     schild, ton = panel._schild(angebot)
-    assert schild.split("<br>")[-1] == look.note(ton, text) and (ton == look.GOOD) is gruen
+    assert schild.split("<br>")[-1] == look.note(ton, text) and ton == stufe
 
 
 def test_a_new_mapper_is_measured_against_the_last_of_the_team(panel) -> None:
@@ -133,11 +138,32 @@ def test_a_new_mapper_is_measured_against_the_last_of_the_team(panel) -> None:
         _w(1789, ("Mapping", 4)), _w(1840, ("Mapping", 4)))
     for angebot, text, ton in (
             (_offen(6000, 1500, ("Mapping", 4)), "saves 340/h, cost back after 18 h", look.GOOD),
-            (_offen(2490, 800, ("Mapping", 2)), "saves 120/h, but more risk", look.PLAIN),
-            (_offen(6000, 2322, ("Mapping", 4)), "no better than your crew", look.PLAIN)):
+            (_offen(2490, 800, ("Mapping", 2)), "saves 120/h, but more risk", look.FAIR),
+            (_offen(6000, 2322, ("Mapping", 4)), f"OK, best {MINUS}31%", look.FAIR),
+            (_offen(6000, 3300, ("Mapping", 4)), "no better than your crew", look.PLAIN)):
         schild, stufe = panel._schild(angebot)
         assert stufe == ton and schild.endswith(look.note(ton, text))
         assert f"{angebot.wage / angebot.skills[0].rank:,.0f} gold per rank" in schild
+
+
+def test_a_job_nobody_of_yours_has_is_measured_against_the_other_offers(panel) -> None:
+    panel._eigene = ()
+    panel._gesehen = [_offen(1, lohn, ("Mining", 1)) for lohn in (80, 90, 110, 120, 130, 140)]
+    for lohn, ton in ((85, look.GOOD), (100, look.FAIR), (125, look.PLAIN)):
+        schild, stufe = panel._schild(_offen(500, lohn, ("Mining", 1)))
+        assert stufe == ton and "cheaper than" in schild, lohn
+
+
+def test_dark_green_is_its_own_frame_and_readable_in_the_table(panel) -> None:
+    """Peter, 2026-12-29: "einen dunkelgrünen Rahmen für die Worker, die OK sind"."""
+    assert len(set(look.NOTE_BORDERS.values())) == len(look.NOTE_BORDERS) == 5
+    panel._read_in = "Covens"
+    crew.add(KONTO, "Covens", [crew.Seen(_w(111, ("Farming", 1)).recruit, None, _bildchen())], 1)
+    panel.recruits = (_offen(504, 111, ("Farming", 1)),)
+    panel.refresh()
+    zelle = panel.table.item(0, 9)
+    assert zelle.text() == "👌 OK, as good as yours"
+    assert zelle.foreground().color().name() == rp.tone_color(panel.table, look.GOOD)
 
 
 def test_the_usual_price_of_a_team_job_is_per_rank() -> None:

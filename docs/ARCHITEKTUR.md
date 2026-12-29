@@ -851,6 +851,23 @@ Durchschnittszeit, XP/h (`zone_table.xp_per_hour_text`, dieselbe Rechnung
 wie die Spalte) und letzter Besuch. Rechtsklick speichert das Bild
 (§ui/image_export).
 
+**Suche, laufende Karte, Goldrand** (Peter, 2026-12-29). Was die Suche nicht
+meint, wird mit 18 % Deckkraft gezeichnet, Treffer bekommen einen weißen Ring.
+Der rote Ring steht frei um die laufende Karte (`model.CurrentMap`): Hideout,
+Städte und Nebengebiete (`Map…`) lassen ihn stehen, jedes andere Gebiet nimmt
+ihn weg. Startet PoE-VIEW2 mitten in einer Karte, nennt die Gebietskennung sie.
+Nur bei der laufenden Liga. Der Goldrand (ΔE 33 zum Grün) steht an jeder
+fertigen Karte: Den Atlas-Punkt gibt es für das Bonusziel, "fertig" und "Bonus
+frei" sind dasselbe. Nach einem Zonenwechsel lädt das offene Fenster 400 ms
+später neu, weil der Punkt erst nach der Zone im Log steht. Ringe schieben den
+Namen ihres Knotens ein Stück weg. Die Legende steht unter dem Bild, neben
+Suche und Stand wäre die Kopfzeile breiter als das Fenster.
+
+**Von selbst öffnen** (Peter, 2026-12-29: "beim Mappen automatisch öffnen
+lassen"): bei der ersten Karte (`MapWorlds…`), ab Werk aus. Nicht im Hideout,
+dort ist man auch zum Handeln. Selbst geschlossen bleibt es zu, bis man
+woanders gekämpft hat; Nebengebiete einer Karte zählen nicht als woanders.
+
 **Die Namen** (`labels.place`, ohne Qt; Peter, 2026-12-25: "Teilweise ist
 die Beschriftung auch überlappend"). Zuerst stand jeder Name stur unter
 seinem Knoten in einem 120 breiten Kasten: Nachbarn überdeckten sich,
@@ -1161,6 +1178,14 @@ Reroll (2.000 oder 16.000 Gold) steckt nicht darin, der ist beim Lesen schon
 bezahlt. Ein billigerer Seemann oder Kartenläufer mit niedrigerem Rang wird
 nicht grün ("saves 120/h, but more risk"). Solange die Sechs nicht voll sind,
 entscheiden die üblichen Preise (§4.84).
+
+**Dunkelgrün 👌: taugt, falls man noch jemanden braucht** (`fair`; Peter,
+2026-12-29: "einen dunkelgrünen Rahmen für die Worker benutzen, die OK sind").
+Er spart nichts, worauf man warten möchte, nach dem Einstellen dürfte er aber
+arbeiten: Der billigste eigene liegt nicht um die eingestellte Schwelle
+darunter, bei Seeleuten und Kartenläufern nicht um die fürs Entlassen. Kann es
+noch keiner der eigenen, zählt, ob er billiger ist als die Hälfte der bisher
+gelesenen Angebote. Rahmen #1f7a2e: 3,3 : 1 zum Schild, ΔE 20 zum hellen Grün.
 
 **Auch ohne Erz wird verglichen** (Peter, 2026-12-27: "Emelie Hutt ist doch viel
 zu teuer, oder?", "Unser Tool zeigt mir aber einen grünen Rahmen an"). Bis

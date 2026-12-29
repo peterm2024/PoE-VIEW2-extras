@@ -38,9 +38,11 @@ zone tracking to be switched on in PoE-VIEW2 (*Settings → Zone Refresh*).
 
 ![The atlas as a picture](docs/screenshots/atlas.png)
 
-- Green maps gave you an atlas point, yellow ones you entered without one,
-  hollow ones are open. Diamonds are unique maps, guardians, bosses and league
+- Green maps with a golden rim are done, bonus included. Yellow ones you
+  entered without it, hollow ones are open. Diamonds are unique maps, guardians, bosses and league
   areas.
+- A red ring marks the map you are running.
+- Search for one or several maps, the others fade.
 - Hover a map for visits, deaths, average time and XP per hour.
 - Right-click saves the whole atlas as a picture.
 - Earlier leagues are kept.

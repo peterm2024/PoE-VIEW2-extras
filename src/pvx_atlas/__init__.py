@@ -13,10 +13,32 @@ from __future__ import annotations
 from PySide6.QtWidgets import QMessageBox
 from shiboken6 import isValid
 
-from poe_view.extras.api import Extra, ExtraContext, show_window
+from poe_view.extras.api import (Extra, ExtraArea, ExtraContext, ExtraListener, ZoneChange,
+                                 is_rest_area, show_window)
 from pvx_atlas.help_text import HELP
+from pvx_atlas.model import CurrentMap
 
 _window = None
+_running = CurrentMap()
+
+
+class AtlasListener(ExtraListener):
+    def zone_changed(self, context: ExtraContext, zone: ZoneChange) -> None:
+        _running.entered(zone.name, zone.area_id, is_rest_area(zone.area_id, zone.level))
+        if _alive() and _window.isVisible():
+            _window.refresh_soon()
+
+
+def _current_map(context: ExtraContext, zeilen: list) -> str:
+    """Startet PoE-VIEW2 erst in der Karte, kam noch kein Zonenwechsel an:
+    Dann nennt die Kennung des Gebiets die Zeile der Zonen-Tabelle."""
+    gebiet = context.current_area().lower()
+    if not _running.name and gebiet:
+        for zeile in zeilen:
+            if zeile.area_id.lower() == gebiet:
+                _running.entered(zeile.name, zeile.area_id, is_rest_area(zeile.area_id))
+                break
+    return _running.name
 
 
 def no_log_text(context: ExtraContext) -> str:
@@ -35,6 +57,8 @@ def _laden(context: ExtraContext) -> tuple[list, list | None]:
 def open_window(context: ExtraContext) -> None:
     global _window
     if context.client_log_path() is None:
+        if context.quiet:
+            return
         QMessageBox.information(context.parent, "Atlas", no_log_text(context))
         return
     if _alive() and _window.isVisible():
@@ -46,6 +70,7 @@ def open_window(context: ExtraContext) -> None:
     _window = AtlasWindow(lambda: _laden(context),
                           current_league=context.current_league,
                           character_level=context.character_level,
+                          current_map=lambda zeilen: _current_map(context, zeilen),
                           parent=context.parent)
     show_window(_window, context)
 
@@ -75,4 +100,10 @@ EXTRA = Extra(
     open=open_window,
     close=close_window,
     help_html=HELP,
+    listener=AtlasListener(),
+    # Bei der ersten Karte (Peter, 2026-12-29), nicht im Hideout: Dort ist man
+    # auch zum Handeln. Nebengebiete einer Karte gehören dazu.
+    area=ExtraArea("a map", lambda area_id: area_id.startswith("mapworlds"),
+                   includes=lambda area_id: area_id.startswith("map")),
+    window=current_window,
 )
