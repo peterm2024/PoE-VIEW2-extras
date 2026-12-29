@@ -1,15 +1,17 @@
 """Der Balken neben dem Urteil: links billig, rechts teuer (§4.84).
 
 Peter, 2026-12-29: "statt "-13%" eine Balkengrafik benutzen für einen groben
-Überblick, so ungefähr: [_|______] mit links billig und rechts teuer".
+Überblick, so ungefähr: [_|______] mit links billig und rechts teuer". Das
+Dreieck darüber ist der billigste eigene ("die Position des günstigsten im Balken
+markieren").
 """
 
 from __future__ import annotations
 
 import math
 
-from PySide6.QtCore import QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QPainter, QPalette
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt
+from PySide6.QtGui import QColor, QPainter, QPalette, QPolygonF
 from PySide6.QtWidgets import QStyledItemDelegate, QTableWidget
 
 from poe_view.extras.api import tone_color
@@ -17,7 +19,7 @@ from pvx_kingsmarch import look
 
 BAR_ROLE = Qt.ItemDataRole.UserRole + 1     # (Preis, Grenze), beide als Vielfaches des billigsten eigenen
 _VON, _BIS = 0.5, 4.0       # halb so teuer wie der billigste eigene bis viermal so teuer
-_BREITE, _HOEHE, _STRICH = 120, 8, 4
+_BREITE, _HOEHE, _STRICH, _DREIECK = 120, 8, 4, 5
 _DECKUNG = 0.65             # so bleibt der Strich auf beiden Farben zu sehen
 
 
@@ -48,7 +50,14 @@ class PriceBar(QStyledItemDelegate):
             farbe = QColor(tone_color(tabelle, ton))
             farbe.setAlphaF(_DECKUNG)
             painter.fillRect(QRectF(links, balken.top(), rechts - links, _HOEHE), farbe)
+        schrift = tabelle.palette().color(QPalette.ColorRole.Text)
         x = balken.left() + (balken.width() - _STRICH) * preis
-        strich = QRectF(x, balken.center().y() - _HOEHE, _STRICH, 2 * _HOEHE)
-        painter.fillRect(strich, tabelle.palette().color(QPalette.ColorRole.Text))
+        oben = balken.center().y() - _HOEHE
+        painter.fillRect(QRectF(x, oben, _STRICH, 2 * _HOEHE), schrift)
+        # Über dem Strich, damit man beide sieht, wenn sie aufeinander liegen.
+        x = balken.left() + (balken.width() - _STRICH) * position(1) + _STRICH / 2
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setBrush(schrift)
+        painter.drawPolygon(QPolygonF([QPointF(x - _DREIECK, oben - _DREIECK - 1),
+                                       QPointF(x + _DREIECK, oben - _DREIECK - 1), QPointF(x, oben - 1)]))
         painter.restore()

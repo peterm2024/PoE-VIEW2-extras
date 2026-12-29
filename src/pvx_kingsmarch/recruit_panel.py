@@ -223,8 +223,8 @@ class RecruitPanel(QWidget):
         self.table = QTableWidget(0, len(COLUMNS))
         self.table.setHorizontalHeaderLabels(COLUMNS)
         self.table.setItemDelegateForColumn(BAR_COL, PriceBar(self.table))
-        for col, text in ((BAR_COL, "The line is this offer. Left: cheaper than your own cheapest, right: four\n"
-                                    "times as dear or more. From the red part on, better roll again."),
+        for col, text in ((BAR_COL, "The line is this offer, ▼ your own cheapest. Right end: four times as\n"
+                                    "dear or more. From the red part on, better roll again."),
                           (6, "What the same amount of work costs, so that ranks can be compared:\n"
                               "gold for one hour of rank I work, for Shipping and Mapping gold per rank."),
                           (7, "The same for your own cheapest worker in this job.")):

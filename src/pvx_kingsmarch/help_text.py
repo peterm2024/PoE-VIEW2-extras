@@ -50,7 +50,7 @@ worth waiting for, but is not clearly dearer than your own. Fine if you need one
 A <b>red</b> frame (❌) means: in every job they have, one of yours is clearly
 cheaper. A waste of gold, better roll again.
 The tab lists Raulf's last offers with the same verdicts, best first. The bar next to each
-goes from cheap to dear, the line is the offer; from the red part on, better roll again. The table below shows the lowest wage he has asked for
+goes from cheap to dear, the line is the offer and ▼ your own cheapest; from the red part on, better roll again. The table below shows the lowest wage he has asked for
 per job and rank; the rank that gives you most for your gold is green.
 All your own workers read this way are listed in the tab <b>Your workers</b>.
 To fill it, untick <i>Show Idle Only</i> in Raulf's window and press the key

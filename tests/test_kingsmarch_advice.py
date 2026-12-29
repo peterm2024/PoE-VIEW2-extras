@@ -308,6 +308,11 @@ def test_the_bar_is_painted_with_its_line_and_its_limit(panel) -> None:
     strich = [x for x, f in enumerate(reihe) if f == panel.table.palette().text().color()]
     assert max(gruen) < min(rot) and abs(min(rot) - (8 + 120 * position(100 / 85))) < 3
     assert min(rot) < strich[0] and abs(strich[0] - (8 + 116 * 2 / 3)) < 3 and len(strich) in (3, 4, 5)
+    # Das Dreieck über dem billigsten eigenen, bei einem Drittel.
+    text = panel.table.palette().text().color()
+    dreieck = [x for x in range(platz.width())
+               if bild.pixelColor(platz.left() + x, platz.center().y() - 12) == text]
+    assert len(dreieck) >= 4 and abs(sum(dreieck) / len(dreieck) - (10 + 116 / 3)) < 1.5
 
 
 def test_the_cheapest_wage_of_every_rank_stands_side_by_side(panel) -> None:

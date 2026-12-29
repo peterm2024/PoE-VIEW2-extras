@@ -1101,7 +1101,7 @@ hoch und günstig wie möglich"): Verglichen wird ohnehin der Preis je Rang, und
 die 15 % stehen fest (`IDLE_FROM`). Statt "best −13%" steht dort ein
 Balken (`price_bar.py`; Peter: "mit links billig und rechts teuer"): von halb bis
 viermal so teuer wie der eigene Billigste, logarithmisch, der Farbwechsel an der
-Grenze des Urteils (`advice.limit`). Die Schilder im Spiel behalten die
+Grenze des Urteils (`advice.limit`), ein Dreieck über dem eigenen Billigsten. Die Schilder im Spiel behalten die
 Zahl. Darunter je Beruf und Rang der günstigste
 verlangte Lohn, fett der Rang mit dem meisten fürs Gold. Die Mitte steht nur
 im Tooltip: Bei 63 gelesenen Angeboten sind es je Feld höchstens 13, oft eins
