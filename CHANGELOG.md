@@ -2,7 +2,8 @@
 
 Je Modul eine eigene Version (`src/pvx_<key>/extra.json`).
 
-Alle fünf brauchen PoE-VIEW2 v0.36.0. Atlas, Delve, Kingsmarch und Lab öffnen ihr
+Die nächste Fassung braucht PoE-VIEW2 v0.37.0 (Gold und Kingsmarch, Schnittstelle
+1.1), die bisherigen fünf v0.36.0. Atlas, Delve, Kingsmarch und Lab öffnen ihr
 Fenster auf Wunsch von selbst, wenn man ihr Gebiet betritt (Peter:
 "automatisch öffnen, falls gewünscht"); das Häkchen steht unter Settings →
 Extras, ab Werk aus.
@@ -21,6 +22,14 @@ Extras, ab Werk aus.
   bisher, also auf kurzer 3 und 2, auf mittlerer je 2, auf langer je 1, aber nie
   mehr als die Hälfte. Fehlt höchstens je eins, wartet der Ring auch nicht mehr
   auf die Kosten der Strecke.
+
+## Gold 1.0 - unveröffentlicht
+
+- **Neu** (Peter: "Hotkey drücken und bei offenen Inventar wird der Goldstand
+  gelesen - ohn Erinnerung oder sonstwas"): der Goldstand vom Beginn bis zum Ende
+  der Season als Graph, ein Punkt je Tastendruck, je Liga, mit der Veränderung
+  seit der letzten Ablesung und über die letzte Woche. Braucht die Schnittstelle
+  1.1, also das nächste PoE-VIEW2.
 
 ## Kingsmarch - unveröffentlicht
 

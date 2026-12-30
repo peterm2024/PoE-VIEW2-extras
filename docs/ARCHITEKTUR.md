@@ -1584,3 +1584,46 @@ auf 1080 heruntergerechnet fehlt der Hinweis meist, falsch war keiner.
 das auf einer gelesenen Seite stand; die gespeicherte Angabe kann veraltet sein.
 Dazu kommen höchstens so viele, wie Plätze frei sind, die günstigsten zuerst und
 nur solche mit ✅ (§4.86).
+
+## 4.103 Gold über die Season (`src/pvx_gold`)
+
+Peter, 2026-12-30: "Den Goldtracker machen wir wirklich am einfachsten übers
+Inventar: Hotkey drücken und bei offenen Inventar wird der Goldstand gelesen - ohn
+Erinnerung oder sonstwas. ... Je öfter man den Stand holt, desto genauer wird der
+Graph." Die API von GGG nennt den Goldstand nicht, und laufend mitlesen darf ein
+Programm nicht. Also ein Druck, ein Bild, ein Punkt.
+
+**Lesen** (`reading.py`): Der Kasten hängt 820 Pixel vom rechten Rand (bei 1440
+Zeilen), auch neben Kartengerät und Belohnungen. Gezählt wird nur Goldschrift auf fast
+schwarzem Grund, die rechts an der richtigen Stelle endet und so viele
+Trennzeichen hat, wie zu den Ziffern gehören; zwei von drei Helligkeitsschwellen
+müssen dasselbe ergeben. An 50 Vollbildern von Peter: sechs mit offenem Inventar alle
+richtig, auf den übrigen nichts. In 2160 Zeilen ebenso; auf 1080 und 1200
+heruntergerechnet bleibt es stumm. Ob der Kasten auch neben der offenen Truhe
+steht, ist nicht gesehen.
+
+**Wem die Taste gehört** (`live.py`): Sie ist angemeldet, solange das Modul an und
+das Spiel vorn ist, auch ohne Fenster. Ab Werk ist es dieselbe wie überall, und
+Windows gibt sie nur einmal her:
+
+| Ort | Taste gehört |
+|---|---|
+| Azurite Mine | Delve |
+| Kingsmarch, Fenster offen | Kingsmarch, ein Bild ohne Liste geht an Gold weiter |
+| Karte, solange GO wartet | PoE-VIEW2 |
+| sonst | Gold |
+
+Gold fragt dafür `api.key_wanted()` und antwortet währenddessen selbst mit nein, sonst
+fragte es sich selbst. Der Ring von Delve nimmt die Taste, wenn sonst niemand will;
+außerhalb der Mine gibt er sie jetzt her, dort braucht ihn niemand. Fürs Weiterreichen
+gibt es `api.share_picture` und `ExtraListener.picture_taken` (Schnittstelle 1.1).
+Es bleibt bei einem Bild je Druck.
+
+**Aufheben** (`gold_log.py`): je Konto eine Datei, je Liga eine Liste, nur angehängt.
+Gold teilen sich alle Charaktere einer Liga. Ist die Datei nicht lesbar, wird
+nicht geschrieben. Eine falsche Zeile entfernt man von Hand.
+
+**Die Zeitachse** reicht vom Beginn der Season bis zum Beginn der nächsten. Das Ende
+der laufenden nennt niemand: angenommen wird die Länge der vorigen, ohne sie 16
+Wochen, und das Fenster sagt "end is a guess". Ablesungen in Standard fallen in die
+Season, die gerade lief, und bekommen je Season einen eigenen Eintrag in der Liste.

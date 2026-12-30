@@ -26,7 +26,7 @@ from PySide6.QtGui import QColor, QFont, QImage, QPainter  # noqa: E402
 from PySide6.QtWidgets import QApplication, QWidget  # noqa: E402
 
 from poe_view.api.models import Item  # noqa: E402
-from poe_view.extras import ItemPlace  # noqa: E402
+from poe_view.extras import ItemPlace, api  # noqa: E402
 from poe_view.extras.api import LEFT_OF_ONE  # noqa: E402
 from poe_view.services.atlas import AtlasPoint  # noqa: E402
 from poe_view.services.season_log import Season  # noqa: E402
@@ -39,6 +39,9 @@ from pvx_delve import trips  # noqa: E402
 from pvx_delve import window as delve_window  # noqa: E402
 from pvx_delve.depth import monster_level  # noqa: E402
 from pvx_delve.mine import STEP, MapStore, MineMap  # noqa: E402
+from pvx_gold import gold_log  # noqa: E402
+from pvx_gold.live import GoldListener  # noqa: E402
+from pvx_gold.window import GoldWindow  # noqa: E402
 from pvx_kingsmarch import (crew, map_loot, maps, ports, recruit_panel, shipping, shipping_log,  # noqa: E402
                             stock, visit)
 from pvx_kingsmarch.recruits import Recruit, Skill  # noqa: E402
@@ -334,6 +337,21 @@ def _delve_window() -> None:
     fenster.close()
 
 
+# --- Gold --------------------------------------------------------------------- #
+
+def _gold() -> None:
+    zufall, seasons = random.Random(11), [Season("Demo", JETZT - timedelta(days=51))]
+    api.load_seasons = lambda: seasons
+    zeit, stand = seasons[0].start + timedelta(hours=5), 3_000
+    while zeit < JETZT:
+        gold_log.add("TestAccount#1234", LIGA, gold_log.Reading(zeit, stand))
+        zeit += timedelta(hours=zufall.randint(20, 70))
+        stand = max(2_000, stand + zufall.randint(-70_000, 120_000))
+    fenster = GoldWindow(GoldListener(), lambda: "TestAccount#1234", lambda: LIGA)
+    _bild(fenster, "gold.png", 980, 520)
+    fenster.close()
+
+
 def main() -> None:
     app = QApplication([])
     print("Bilder aus erfundenen Daten:")
@@ -342,6 +360,7 @@ def main() -> None:
     _kingsmarch()
     _lab_board()
     _delve_window()
+    _gold()
     app.processEvents()
 
 

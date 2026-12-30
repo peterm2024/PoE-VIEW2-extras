@@ -9,6 +9,7 @@ you want, PoE-VIEW2 works without any of them.
 | 🧭 [Atlas](#-atlas) | your atlas as a picture |
 | 📜 [Client log](#-client-log) | the game's log as a searchable table |
 | ⛏ [Delve](#-delve) | your trips node by node, the best depth for your level, a map of your mine |
+| 🪙 [Gold](#-gold) | your gold over the season as a graph |
 | ⚓ [Kingsmarch](#-kingsmarch) | dust per unique, which workers are worth their wage, orders for your ships |
 | 🏆 [Lab](#-lab) | your best times, shown when Izaro falls |
 
@@ -16,7 +17,7 @@ you want, PoE-VIEW2 works without any of them.
 
 ## Installation
 
-You need PoE-VIEW2 v0.36.0 or newer.
+You need PoE-VIEW2 v0.37.0 or newer.
 
 1. Download the `.pvx` files you want from the
    [releases page](https://github.com/peterm2024/PoE-VIEW2-extras/releases).
@@ -79,6 +80,17 @@ the click back.
 
 XP is only recorded while this extra is loaded. It cannot be filled in later.
 
+## 🪙 Gold
+
+![Gold over the season](docs/screenshots/gold.png)
+
+- In the game, open your inventory and press the hotkey (the key left of 1,
+  unless you choose another). That adds a point to the graph. The more often you
+  do it, the more exact it gets.
+- It works while PoE-VIEW2 runs, the window can stay closed.
+- The graph spans the whole season. Earlier leagues are kept.
+- Right-click saves it as a picture.
+
 ## ⚓ Kingsmarch
 
 **Dust.** Your uniques with their dust, price and dust per chaos, cheapest dust
@@ -128,10 +140,10 @@ Dust values come from [poedb.tw](https://poedb.tw/us/Kingsmarch).
 
 ## Reading the screen
 
-The hotkeys in Delve and Kingsmarch take one picture of the game per key
+The hotkeys in Delve, Gold and Kingsmarch take one picture of the game per key
 press, as GGG's rules allow, and read it on your computer. It is never sent
-anywhere. Pictures that could not be read completely are kept in PoE-VIEW2's
-log folder, the last 20 of them.
+anywhere. Pictures from Delve and Kingsmarch that could not be read completely
+are kept in PoE-VIEW2's log folder, the last 20 of them.
 
 So far this has only been tried at 2560×1440 with the English client, in
 windowed or windowed fullscreen mode. If it reads something wrong for you,

@@ -388,6 +388,9 @@ class RecruitPanel(QWidget):
         if blatt is None and bild is not None and (karten := maps.read_maps(bild)) is not None:
             self._mapping(bild, karten)
             return
+        if blatt is None and bild is not None and api.share_picture(bild):
+            self.status.setText("")         # das offene Inventar, für Gold (§4.103)
+            return
         if blatt is None:
             self.status.setText("No list of workers found. Is the Recruitment or a Workers "
                                 "window open, the harbour or a map device?")

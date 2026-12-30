@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QSplitter
 from poe_view import extras
 from poe_view.extras import api, auto_open
 
-MIT_FENSTER = ("atlas", "client_log", "delve", "kingsmarch", "lab")
+MIT_FENSTER = ("atlas", "client_log", "delve", "gold", "kingsmarch", "lab")
 
 
 @pytest.fixture
