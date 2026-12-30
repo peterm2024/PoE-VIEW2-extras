@@ -23,6 +23,8 @@ gebaute `.pvx` in dessen Extras-Ordner.
   (PoE-VIEW2 ARCHITEKTUR §4.91).
 - Titel und Beschreibung stehen in `extra.json` UND in `EXTRA`; ein Test
   vergleicht sie.
+- **Die README beschreibt nur, was schon veröffentlicht ist.** Texte zu Neuem
+  sammelt [docs/README-naechstes-release.md](docs/README-naechstes-release.md).
 - Tests ersetzen Bildschirm-Funktionen an `api`, nicht an ihrer Quelle.
 - `tests/conftest.py` übernimmt den Schutz der PoE-VIEW2-Tests (kein Login,
   kein Netz, kein Schreiben in den echten Datenordner).
@@ -42,8 +44,9 @@ Eine andere PoE-VIEW2-Fassung: Umgebungsvariable `POEVIEW2` setzen.
    [CHANGELOG.md](CHANGELOG.md) (`## <Name> <Version> - <Datum>`).
 2. Tests gegen das PoE-VIEW2, das die Nutzer haben.
 3. Hat sich ein Fenster sichtbar geändert: `tools/make_screenshots.py`
-   (erfundene Daten; nie von Hand aufnehmen), README gegen den Changelog
-   lesen.
+   (erfundene Daten; nie von Hand aufnehmen). Die Texte aus
+   `docs/README-naechstes-release.md` in die README, dann diese gegen den
+   Changelog lesen.
 4. `tools/build.py`, die `.pvx` in einer echten PoE-VIEW2-.exe öffnen.
 5. Ein Release je Datum (Tag `2026-12-27`) mit ALLEN `.pvx`, auch den
    unveränderten: So stehen auf der neuesten Seite immer alle aktuellen
