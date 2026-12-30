@@ -23,7 +23,11 @@ def tiles(readings: list[Reading]) -> list[Tile]:
     if not readings:
         return []
     letzte = readings[-1]
-    kacheln = [Tile(f"{letzte.gold:,}", f"gold on {day(letzte.at)}, {letzte.at:%H:%M}")]
+    kacheln = [Tile(f"{letzte.total:,}", f"gold on {day(letzte.at)}, {letzte.at:%H:%M}")]
+    if letzte.town is not None:
+        kacheln.append(Tile(f"{letzte.town:,}",
+                            f"of it in Kingsmarch, read {day(letzte.town_at)}, {letzte.town_at:%H:%M}",
+                            tip="Wages come out of it while your workers work, so it may be less by now"))
     seit = gold_log.change(readings, timedelta(0))
     woche = gold_log.change(readings, _WOCHE)
     if seit is not None:
@@ -33,9 +37,9 @@ def tiles(readings: list[Reading]) -> list[Tile]:
         kacheln.append(Tile(f"{woche[0]:+,}", f"in {ago(woche[1])}",
                             tip="What you earned minus what you spent, over at least a week\n"
                                 "or since your first reading"))
-    spitze = max(readings, key=lambda r: r.gold)
-    if spitze.gold > letzte.gold:
-        kacheln.append(Tile(f"{spitze.gold:,}", f"your highest, {day(spitze.at)}"))
+    spitze = max(readings, key=lambda r: r.total)
+    if spitze.total > letzte.total:
+        kacheln.append(Tile(f"{spitze.total:,}", f"your highest, {day(spitze.at)}"))
     return kacheln
 
 
@@ -64,12 +68,13 @@ class GoldWindow(QDialog):
         reihe.addWidget(self.tiles)
         reihe.addStretch(1)
         self.graph = GoldGraph()
-        self.inventory_box = QCheckBox("Read my gold when I open the inventory")
+        self.inventory_box = QCheckBox("Read my gold when I open the inventory or the Kingsmarch map")
         self.inventory_box.setToolTip(
-            "Each press of your inventory key takes one picture of the game, half a second\n"
-            "later. Only the gold is read from it, on this PC; the picture is never kept or\n"
-            "sent anywhere. Works while PoE-VIEW2 is running, this window can stay closed.\n"
-            "The key comes from the game's own settings, and the game sees it as always.")
+            "Each press of your inventory key or of the key for the Kingsmarch map takes one\n"
+            "picture of the game, less than a second later. So does a click on ADD or REMOVE\n"
+            "on that map. Only the gold is read from it, on this PC; the picture is never kept\n"
+            "or sent anywhere. Works while PoE-VIEW2 is running, this window can stay closed.\n"
+            "The keys come from the game's own settings, and the game sees them as always.")
         self.inventory_box.setChecked(api.switch_on(INVENTORY))
         self.inventory_box.toggled.connect(self._gewaehlt)
         self.key_combo = KeyCombo(extra_key())

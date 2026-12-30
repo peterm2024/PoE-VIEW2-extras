@@ -1629,6 +1629,27 @@ GGG diesen Fall aber nicht. Darum das Häkchen im Fenster, dessen Tooltip sagt, 
 geschieht. Öffnet das Spiel das Inventar selbst (Truhe), merkt es niemand; dafür die
 eigene Taste, ab Werk keine. Nach "^" fragt Gold nicht mehr.
 
+**Die Kasse von Kingsmarch** (Peter, 2026-12-31: "Wir könnten das Gold in Kingsmarch
+auch noch im Gold-Modul berücksichtigen"). Eingezahltes Gold sah sonst aus wie
+ausgegeben; weg ist es erst mit den Löhnen. Inventar und Karte gehen nicht zugleich auf,
+deshalb löst die Taste der Karte ("v", `generic_league_key`) ein eigenes Bild aus, 0,8 s
+nach dem Druck. Zahl und Münzen stehen dort zusammen mittig; stimmt die Mitte nicht,
+fehlt eine Ziffer, und es gilt nichts. An Peters drei Bildern (1, 99.999, 100.000) richtig, auf 69
+weiteren Vollbildern keine Kasse gefunden, wo keine ist. **Die Ziffern 2 bis 8 sind an
+dieser Stelle noch nicht gesehen.**
+
+*ADD und REMOVE:* Meist öffnet man die Karte, um einzuzahlen. Der eben gelesene Stand
+wäre dann gleich falsch, und mit dem nächsten Blick ins Inventar fehlte das Gold im
+Graphen. Ist die Karte gelesen, zählt deshalb ein Klick auf diese Knöpfe wie eine Taste,
+ein Klick, ein Bild. Um wie viel die Kasse wuchs, geht vom Inventar ab
+(`gold_log.moved`), die Summe bleibt. Mit ESC geschlossen, bemerkt das der nächste
+solche Klick: ein Bild ohne Karte, danach keins mehr.
+
+*Der letzte Stand gilt, bis neu gelesen wird.* Die Löhne laufen weiter, die Kasse kann also
+schon leerer sein; Kachel und Tooltip sagen, wann gelesen wurde. Heruntergerechnet wird nichts, im
+Graphen steht nur Gelesenes. Wie viel vor der ersten Ablesung in der Kasse lag, weiß
+niemand: Das zählt nicht als verdient (`difference`).
+
 **Aufheben** (`gold_log.py`): je Konto eine Datei, je Liga eine Liste.
 Gold teilen sich alle Charaktere einer Liga. Wer sein Inventar hundertmal am Tag öffnet,
 soll keine Tausende Punkte bekommen: Sind drei Stände gleich oder liegen drei Ablesungen

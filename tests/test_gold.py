@@ -13,6 +13,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from PySide6.QtCore import QPoint
 from PySide6.QtGui import QColor, QImage
 
 import pvx_gold as gold
@@ -21,7 +22,7 @@ from poe_view.services.digit_patterns import PATTERNS
 from poe_view.services.season_log import Season
 from pvx_gold import gold_log as gl
 from pvx_gold import game_keys, graph, live, window
-from pvx_gold.reading import FIELD, read_gold
+from pvx_gold.reading import FIELD, TOWN, TOWN_BUTTONS, read_gold, read_town
 
 SEASONS = [Season("Allflame", datetime(2026, 7, 24, 22)), Season("Coven", datetime(2026, 11, 13, 20))]
 JETZT = datetime(2026, 12, 30, 2, 30)
@@ -33,7 +34,7 @@ def ini(tmp_path, monkeypatch) -> Path:
     """Die Einstellungen des Spiels, erfunden: Inventar auf Maus 5."""
     datei = tmp_path / "production_Config.ini"
     datei.write_text("[ACTION_KEYS]\nopen_options=79\nopen_inventory_panel=6\n"
-                     "open_cosmetics_inventory=75\n", encoding="utf-8-sig")
+                     "open_cosmetics_inventory=75\ngeneric_league_key=86\n", encoding="utf-8-sig")
     monkeypatch.setattr(game_keys, "config_path", lambda: datei)
     return datei
 
@@ -91,7 +92,54 @@ def test_anything_else_gives_nothing(qapp, text, wie) -> None:
 
 
 def test_a_tiny_picture_gives_nothing(qapp) -> None:
-    assert read_gold(QImage()) is None
+    assert read_gold(QImage()) is None and read_town(QImage()) is None
+
+
+def _karte(text: str, papier: str = "#a8a69c", muenzen: bool = True, daneben: int = 0,
+           breite: int = 2560) -> QImage:
+    """Die Kingsmarch-Karte: dunkle Ziffern und Münzen, zusammen mittig."""
+    bild = QImage(breite, 1440, QImage.Format.Format_RGB32)
+    bild.fill(QColor(papier))
+    zeichen = [("", 2, ()) if z in ".," else (z, *min(PATTERNS[z], key=lambda m: abs(len(m[1]) - 11)))
+               for z in text]
+    ganze = sum(b + 2 for _z, b, _m in zeichen) + 6 + 22
+    x = links = TOWN.x() + 120 - ganze // 2 + daneben
+    for z, breit, zeilen in zeichen:
+        if not z:
+            for dx in (0, 1):
+                bild.setPixelColor(x + dx, TOWN.y() + 19, QColor("#101010"))
+        for y, bits in enumerate(zeilen):
+            for dx in range(breit):
+                if bits >> (breit - 1 - dx) & 1:
+                    bild.setPixelColor(x + dx, TOWN.y() + 9 + y, QColor("#101010"))
+        x += breit + 2
+    if muenzen:
+        for mx in range(links + ganze - 21, links + ganze + 1):
+            for my in range(TOWN.y() + 8, TOWN.y() + 18):
+                bild.setPixelColor(mx, my, QColor("#a07820"))
+    return bild
+
+
+@pytest.mark.parametrize("text, wert", [("1", 1), ("0", 0), ("99.999", 99999), ("100.000", 100000),
+                                        ("1,234,567", 1234567)])
+def test_the_gold_in_kingsmarch_is_read(qapp, text, wert) -> None:
+    assert read_town(_karte(text)) == wert == read_town(_karte(text, breite=3440))
+    assert read_gold(_karte(text)) is None
+
+
+@pytest.mark.parametrize("text, wie", [
+    ("", {}), ("99.999", {"muenzen": False}),
+    ("99.999", {"papier": "#7e7e7e"}),              # nicht das Papier
+    ("99.999", {"papier": "#e8e8e8"}),
+    ("99.999", {"daneben": -9}),                    # nicht mittig: vorn fehlt eine Ziffer
+    ("99999", {}),                                  # Trennzeichen fehlt
+])
+def test_anything_else_is_not_the_treasury(qapp, text, wie) -> None:
+    assert read_town(_karte(text, **wie)) is None
+
+
+def test_the_inventory_is_not_the_treasury(qapp) -> None:
+    assert read_town(_bild("859.339")) is None
 
 
 # --- Aufheben -------------------------------------------------------------- #
@@ -153,6 +201,46 @@ def test_a_line_we_do_not_understand_stays_in_the_file() -> None:
     assert "gestern" in gl.path("A").read_text(encoding="utf-8")
 
 
+def _e(stunde: int, gold: int | None = None, town: int | None = None) -> gl.Entry:
+    return gl.Entry(datetime(2026, 12, 2, stunde), gold, town)
+
+
+def test_every_reading_carries_the_last_state_of_the_other_place() -> None:
+    for e in (_e(1, town=7), _e(2, 100), _e(3, town=40), _e(4, 90)):
+        assert gl.add("A", "Covens", e)
+    staende = gl.load("A")["Covens"]
+    assert [(r.gold, r.town, r.total) for r in staende] == [(100, 7, 107), (100, 40, 140), (90, 40, 130)]
+    assert [r.town_at.hour for r in staende] == [1, 3, 3]
+    # In der Datei steht nur, was wirklich gelesen wurde.
+    assert json.loads(gl.path("A").read_text(encoding="utf-8"))["Covens"][2] == {
+        "at": "2026-12-02T03:00:00", "town": 40}
+
+
+def test_only_the_treasury_is_no_state_yet() -> None:
+    assert gl.add("A", "Covens", _e(1, town=7)) and gl.load("A") == {}
+
+
+def test_moving_gold_does_not_change_the_total() -> None:
+    assert gl.moved("A", "Covens", 50) is None
+    gl.add("A", "Covens", _e(1, 1000))
+    assert gl.moved("A", "Covens", 50) is None      # die Kasse kennt noch niemand
+    gl.add("A", "Covens", _e(2, town=20))
+    assert gl.moved("A", "Covens", 320) == 700 and gl.moved("A", "Covens", 0) == 1020
+    assert gl.moved("A", "Covens", 9000) == 0       # inzwischen mehr verdient, nie unter 0
+
+
+def test_thinning_never_drops_what_the_other_place_said() -> None:
+    beginn = datetime(2026, 12, 2, 20)
+    for sekunden, gold, town in ((0, 100, None), (10, None, 5), (20, 90, None), (30, None, 6), (40, None, 7)):
+        gl.add("A", "Covens", gl.Entry(beginn + timedelta(seconds=sekunden), gold, town))
+    assert [(r.gold, r.town) for r in gl.load("A")["Covens"]] == [(100, None), (100, 5), (90, 5), (90, 7)]
+
+
+def test_the_first_look_into_the_treasury_is_not_earned() -> None:
+    a, b, c = _r(1, 100), gl.Reading(datetime(2026, 12, 2), 130, 500), gl.Reading(datetime(2026, 12, 3), 130, 450)
+    assert gl.difference(a, b) == 30 and gl.difference(b, c) == -50
+
+
 # --- Zeitachse ------------------------------------------------------------- #
 
 def test_the_axis_is_the_whole_season() -> None:
@@ -196,6 +284,13 @@ def test_the_tiles_say_what_changed() -> None:
         "your highest, 10 Dec"]
     # Dieselbe Zeit zweimal wäre dieselbe Kachel zweimal.
     assert len(window.tiles([_r(1, 100), _r(20, 700)])) == 2
+
+
+def test_the_tiles_count_kingsmarch_in() -> None:
+    wann = datetime(2026, 12, 19, 23, 56)
+    kacheln = window.tiles([gl.Reading(wann, 5000, 100, wann), gl.Reading(datetime(2026, 12, 20, 20), 4000, 100, wann)])
+    assert [k.value for k in kacheln] == ["4,100", "100", "-1,000", "5,100"]
+    assert kacheln[1].caption == "of it in Kingsmarch, read 19 Dec, 23:56"
 
 
 @pytest.mark.parametrize("wert", [0, 7, 540, 98214, 859339, 1000000, 3539289, 99999999])
@@ -249,6 +344,27 @@ def test_the_line_is_painted_and_the_empty_graph_has_none(bild_graph) -> None:
     assert gold_pixel() == 0
 
 
+def test_the_part_in_kingsmarch_is_painted_and_named(bild_graph) -> None:
+    def stadt_pixel() -> int:
+        b, farben = bild_graph.grab().toImage(), {QColor(f).rgb() for f in graph.TOWN.values()}
+        return sum(b.pixel(x, y) in farben for x in range(b.width()) for y in range(20))
+    assert stadt_pixel() == 0                       # ohne Kingsmarch auch keine Legende
+    wann = datetime(2026, 12, 1, 20)
+    bild_graph.show_readings([_r(20, 4000, 11), gl.Reading(wann, 400_000, 200_000, wann),
+                              gl.Reading(datetime(2026, 12, 20, 20), 500_000, 200_000, wann)],
+                             bild_graph._span, JETZT, "Covens", "leer")
+    assert stadt_pixel() > 50
+    assert bild_graph._skala()[-1] > 700_000        # die Linie ist alles zusammen
+    b, p = bild_graph.grab().toImage(), bild_graph.points()[1]
+    unten = bild_graph.plot().bottom()
+    hoehe = unten - p.y()
+    oben, darunter = (b.pixelColor(round(p.x()) + 20, round(unten - hoehe * h)) for h in (0.85, 0.35))
+    assert oben.blue() - oben.red() > darunter.blue() - darunter.red() + 20
+    assert bild_graph.tooltip(2) == ("700,000 gold\n20 Dec, 20:00\n500,000 in your inventory\n"
+                                     "200,000 in Kingsmarch, read 1 Dec, 20:00\n+100,000 in 19 days")
+    assert "in Kingsmarch\n" in bild_graph.tooltip(1)       # eben gelesen, keine zweite Uhrzeit
+
+
 # --- Die Inventartaste ------------------------------------------------------- #
 
 @pytest.fixture
@@ -259,7 +375,7 @@ def uhr(monkeypatch):
 
 
 def test_the_key_comes_from_the_settings_of_the_game(ini, uhr) -> None:
-    taste = game_keys.InventoryKey()
+    taste = game_keys.GameKey(game_keys.INVENTORY_LINE)
     assert taste.code() == 6 and game_keys.name(6) == "Mouse 5"
     ini.write_text("[ACTION_KEYS]\nopen_inventory_panel=73 2\n", encoding="utf-8")
     assert taste.code() == 6                        # nicht bei jeder Frage nachsehen
@@ -274,7 +390,7 @@ def test_the_key_comes_from_the_settings_of_the_game(ini, uhr) -> None:
                                     "xopen_inventory_panel=6"])
 def test_without_a_usable_key_there_is_none(ini, inhalt) -> None:
     ini.write_text(inhalt, encoding="utf-8")
-    assert game_keys.InventoryKey().code() == 0
+    assert game_keys.GameKey(game_keys.INVENTORY_LINE).code() == 0
 
 
 def test_an_unknown_key_has_no_wrong_name() -> None:
@@ -341,7 +457,7 @@ def spiel(qapp, monkeypatch, tasten):
     """Das Spiel ist vorn; ``druecke(code)`` drückt und lässt los, gelesen wird
     ``.bild``, und ``.bilder`` zählt die Aufnahmen."""
     stand = SimpleNamespace(liga="Covens", konto="A", bild=_bild("859.339"), vorn=True, bilder=0,
-                            gemeldet=[], darueber=False)
+                            gemeldet=[], darueber=False, maus=None)
 
     def aufnehmen():
         stand.bilder += 1
@@ -349,6 +465,7 @@ def spiel(qapp, monkeypatch, tasten):
     monkeypatch.setattr(api, "game_is_foreground", lambda: stand.vorn)
     monkeypatch.setattr(game_keys, "game_under_cursor", lambda: stand.darueber)
     monkeypatch.setattr(api, "grab_game_window", aufnehmen)
+    monkeypatch.setattr(api, "cursor_in_game", lambda: stand.maus)
     stand.gold = live.GoldListener(lambda: stand.gemeldet.append(1))
     stand.kontext = SimpleNamespace(account_name=lambda: stand.konto,
                                     current_league=lambda: stand.liga)
@@ -362,6 +479,9 @@ def spiel(qapp, monkeypatch, tasten):
         if stand.gold._gleich.isActive():           # die halbe Sekunde ist um
             stand.gold._gleich.stop()
             stand.gold.read_inventory()
+        if stand.gold._karte.isActive():
+            stand.gold._karte.stop()
+            stand.gold.read_map()
     stand.druecke = druecke
     stand.gold.started(stand.kontext)
     yield stand
@@ -403,6 +523,79 @@ def test_if_it_never_works_the_window_says_so(spiel) -> None:
     assert "no gold seen" in spiel.gold.note and _gelesen() == []
 
 
+_ADD, _REMOVE = QPoint(135, 352), QPoint(307, 352)
+
+
+def _staende() -> list[tuple[int, int | None]]:
+    return [(r.gold, r.town) for r in gl.load("A").get("Covens", [])]
+
+
+def test_opening_the_kingsmarch_map_reads_the_treasury(spiel) -> None:
+    spiel.druecke()
+    spiel.bild = _karte("99.999")
+    spiel.druecke(86)
+    assert spiel.bilder == 2 and _staende() == [(859339, None), (859339, 99999)]
+    assert spiel.gold.note.endswith("99,999 gold in Kingsmarch read")
+    spiel.bild = _bild("")
+    spiel.druecke(86)                               # wieder zu
+    assert spiel.bilder == 3 and len(_staende()) == 2
+    assert spiel.gold.note.endswith("99,999 gold in Kingsmarch read")
+
+
+def test_add_and_remove_only_move_the_gold(spiel) -> None:
+    spiel.druecke()
+    spiel.bild = _karte("1")
+    spiel.druecke(86)
+    spiel.bild, spiel.maus = _karte("100.000"), _ADD
+    spiel.druecke(1)
+    assert _staende()[-1] == (759340, 100000) and spiel.bilder == 3
+    spiel.bild, spiel.maus = _karte("0"), _REMOVE
+    spiel.druecke(1)
+    assert _staende()[-1] == (859340, 0) and spiel.bilder == 4
+    # Weniger ohne Klick sind die Löhne.
+    spiel.bild = _karte("99.999")
+    spiel.druecke(86)
+    assert _staende()[-1] == (859340, 99999)
+
+
+def test_other_clicks_take_no_picture(spiel) -> None:
+    spiel.druecke()
+    spiel.maus = _ADD
+    spiel.druecke(1)                                # die Karte ist nicht offen
+    assert spiel.bilder == 1
+    spiel.bild = _karte("1")
+    spiel.druecke(86)
+    for spiel.maus in (QPoint(1300, 352), None):
+        spiel.druecke(1)
+    assert spiel.bilder == 2
+    spiel.bild, spiel.maus = _bild(""), _ADD        # inzwischen mit ESC geschlossen
+    spiel.druecke(1)
+    spiel.druecke(1)
+    assert spiel.bilder == 3                        # einmal nachgesehen, dann nicht mehr
+    spiel.bild = _karte("1")
+    spiel.druecke(86)
+    spiel.gold.zone_changed(spiel.kontext, None)
+    spiel.druecke(1)
+    assert spiel.bilder == 4
+
+
+def test_the_buttons_are_found_in_every_window_size(spiel) -> None:
+    spiel.gold._offen, spiel.maus = 1.5, QPoint(202, 528)
+    assert spiel.gold._auf_knopf() and TOWN_BUTTONS.contains(_ADD) and TOWN_BUTTONS.contains(_REMOVE)
+    spiel.gold._offen = 1.0
+    assert not spiel.gold._auf_knopf()
+
+
+def test_the_map_gets_its_time_to_open_and_stops_with_the_rest(spiel, tasten) -> None:
+    spiel.gold.check()
+    tasten.tippe(86)
+    spiel.gold.check()
+    assert spiel.bilder == 0 and spiel.gold._karte.isActive() and spiel.gold._karte.interval() >= 500
+    assert not spiel.gold._gleich.isActive()
+    spiel.gold.stop()
+    assert not spiel.gold._karte.isActive()
+
+
 def test_only_the_game_in_front_counts(spiel, tasten) -> None:
     spiel.vorn = False
     spiel.druecke()
@@ -422,7 +615,7 @@ def test_a_mouse_button_counts_as_soon_as_the_mouse_is_over_the_game(spiel, ini)
     spiel.druecke()
     assert _gelesen() == [859339]
     ini.write_text("open_inventory_panel=73", encoding="utf-8")
-    spiel.gold.inventory = game_keys.InventoryKey()
+    spiel.gold.inventory = game_keys.GameKey(game_keys.INVENTORY_LINE)
     spiel.druecke(73)                               # die Tastatur gehört dem aktiven Fenster
     assert spiel.bilder == 1
 
@@ -450,6 +643,7 @@ def test_switched_off_nothing_is_read(spiel) -> None:
     api.settings().setValue(live.INVENTORY.key, "false")
     spiel.gold.settings_changed()
     spiel.druecke()
+    spiel.druecke(86)
     assert spiel.bilder == 0
     api.settings().setValue(live.INVENTORY.key, "true")
     spiel.gold.stop()

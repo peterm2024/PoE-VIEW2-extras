@@ -342,9 +342,10 @@ def _delve_window() -> None:
 def _gold() -> None:
     zufall, seasons = random.Random(11), [Season("Demo", JETZT - timedelta(days=51))]
     api.load_seasons = lambda: seasons
-    zeit, stand = seasons[0].start + timedelta(hours=5), 3_000
+    zeit, stand, kasse = seasons[0].start + timedelta(hours=5), 3_000, 0
     while zeit < JETZT:
-        gold_log.add("TestAccount#1234", LIGA, gold_log.Reading(zeit, stand))
+        kasse = max(0, kasse - zufall.randint(15_000, 45_000)) or min(120_000, stand // 3)
+        gold_log.add("TestAccount#1234", LIGA, gold_log.Entry(zeit, stand - min(kasse, stand), kasse))
         zeit += timedelta(hours=zufall.randint(20, 70))
         stand = max(2_000, stand + zufall.randint(-70_000, 120_000))
     fenster = GoldWindow(GoldListener(), lambda: "TestAccount#1234", lambda: LIGA)

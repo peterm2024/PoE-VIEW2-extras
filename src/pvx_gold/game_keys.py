@@ -1,8 +1,9 @@
-"""Die Inventartaste: welche es ist und ob sie eben gedrückt wurde.
+"""Die Tasten für Inventar und Kingsmarch-Karte: welche es sind und ob sie eben
+gedrückt wurden.
 
 Welche, steht in der Einstellungsdatei des Spiels als Tastencode von Windows
-("open_inventory_panel=6" ist Maus 5). Gelesen wird nur diese eine Zeile.
-Ob sie gedrückt ist, wird Windows gefragt, statt die Taste anzumelden: Das
+("open_inventory_panel=6" ist Maus 5). Gelesen werden nur diese zwei Zeilen.
+Ob eine gedrückt ist, wird Windows gefragt, statt die Taste anzumelden: Das
 Spiel bekommt sie wie sonst, und Maustasten lassen sich gar nicht anmelden.
 """
 
@@ -15,7 +16,8 @@ from pathlib import Path
 
 from PySide6.QtCore import QStandardPaths
 
-_ZEILE = re.compile(r"^open_inventory_panel=(\d+)", re.M)
+INVENTORY_LINE, TOWN_LINE = "open_inventory_panel", "generic_league_key"
+LEFT_BUTTON = 1
 _NACHSEHEN_S = 5.0
 _NAMEN = {1: "the left mouse button", 2: "the right mouse button", 4: "the middle mouse button",
           5: "Mouse 4", 6: "Mouse 5", 9: "Tab", 13: "Enter", 16: "Shift", 17: "Ctrl", 18: "Alt",
@@ -31,12 +33,13 @@ def config_path() -> Path:
     return Path(ordner) / "My Games" / "Path of Exile" / "production_Config.ini"
 
 
-class InventoryKey:
+class GameKey:
     """``code()`` ist 0, solange die Taste unbekannt oder im Spiel nicht belegt
     ist. Nachgesehen wird alle paar Sekunden, gelesen nur, wenn sich die Datei
     geändert hat."""
 
-    def __init__(self) -> None:
+    def __init__(self, zeile: str) -> None:
+        self._zeile = re.compile(rf"^{zeile}=(\d+)", re.M)
         self._code, self._stand, self._naechstes = 0, None, 0.0
 
     def code(self) -> int:
@@ -47,7 +50,7 @@ class InventoryKey:
                 pfad = config_path()
                 stand = pfad.stat().st_mtime_ns
                 if stand != self._stand:
-                    treffer = _ZEILE.search(pfad.read_text(encoding="utf-8-sig", errors="replace"))
+                    treffer = self._zeile.search(pfad.read_text(encoding="utf-8-sig", errors="replace"))
                     self._code, self._stand = int(treffer[1]) if treffer else 0, stand
             except OSError:             # kein Spiel hier, oder es schreibt gerade
                 pass

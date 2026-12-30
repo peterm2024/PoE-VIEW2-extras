@@ -9,11 +9,13 @@ from PySide6.QtGui import QColor, QPainter, QPalette, QPen, QPolygonF
 from PySide6.QtWidgets import QMenu, QToolTip, QWidget
 
 from poe_view.extras import api
-from pvx_gold.gold_log import Reading, Span
+from pvx_gold.gold_log import Reading, Span, difference
 
 # Je (dunkles Windows?), gerechnet gegen palette(base): 6,9 und 5,3 : 1.
 LINE = {True: "#d9b44a", False: "#8a6500"}
+TOWN = {True: "#3fa7d6", False: "#1f6f96"}      # der Teil in Kingsmarch, oben auf dem Inventar
 _FLAECHE = 0.12                 # Deckkraft unter der Linie
+_FLAECHE_STADT = 0.40
 _PUNKTE_AB = 9.0                # im Schnitt so viele Pixel Abstand, sonst nur die Linie
 
 
@@ -75,12 +77,16 @@ class GoldGraph(QWidget):
         return flaeche.left() + (zeit - self._span.start) / dauer * flaeche.width()
 
     def _skala(self) -> list[int]:
-        return ticks(max((r.gold for r in self._readings), default=0))
+        return ticks(max((r.total for r in self._readings), default=0))
 
     def points(self) -> list[QPointF]:
+        """Alles Gold zusammen, die Linie."""
+        return self._punkte([r.total for r in self._readings])
+
+    def _punkte(self, werte: list[int]) -> list[QPointF]:
         flaeche, oben = self.plot(), self._skala()[-1]
-        return [QPointF(self.x_of(r.at), flaeche.bottom() - r.gold / oben * flaeche.height())
-                for r in self._readings]
+        return [QPointF(self.x_of(r.at), flaeche.bottom() - wert / oben * flaeche.height())
+                for r, wert in zip(self._readings, werte, strict=True)]
 
     def days(self) -> list[datetime]:
         """Die beschrifteten Tage: ganze Wochen ab dem Beginn, so viele, wie
@@ -116,8 +122,8 @@ class GoldGraph(QWidget):
                            self._empty)
             return
         self._raster(maler, leise, api.blend(text, grund, 0.85))
-        self._linie(maler, QColor(LINE[palette.color(QPalette.ColorRole.Window).lightnessF() < 0.5]),
-                    grund, text, leise)
+        dunkel = palette.color(QPalette.ColorRole.Window).lightnessF() < 0.5
+        self._linie(maler, QColor(LINE[dunkel]), QColor(TOWN[dunkel]), grund, text, leise)
 
     def _raster(self, maler: QPainter, leise: QColor, gitter: QColor) -> None:
         flaeche, skala, hoch = self.plot(), self._skala(), self.fontMetrics().height()
@@ -146,14 +152,31 @@ class GoldGraph(QWidget):
             maler.drawText(QRectF(links, flaeche.bottom() + 5, breite, hoch),
                            Qt.AlignmentFlag.AlignCenter, day(tag))
 
-    def _linie(self, maler: QPainter, gold: QColor, grund: QColor, text: QColor,
+    def _legende(self, maler: QPainter, gold: QColor, stadt: QColor, text: QColor) -> None:
+        masse, x = self.fontMetrics(), self.plot().left()
+        for farbe, name in ((gold, "in your inventory"), (stadt, "in Kingsmarch")):
+            maler.setPen(Qt.PenStyle.NoPen)
+            maler.setBrush(farbe)
+            maler.drawRoundedRect(QRectF(x, 12 - 5, 10, 10), 2, 2)
+            maler.setPen(text)
+            breite = masse.horizontalAdvance(name) + 4
+            maler.drawText(QRectF(x + 15, 12 - masse.height() / 2, breite, masse.height()),
+                           Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, name)
+            x += 15 + breite + 14
+
+    def _linie(self, maler: QPainter, gold: QColor, stadt: QColor, grund: QColor, text: QColor,
                leise: QColor) -> None:
         flaeche, punkte = self.plot(), self.points()
         unten = flaeche.bottom()
+        inventar = self._punkte([r.gold for r in self._readings])
         maler.setPen(Qt.PenStyle.NoPen)
         maler.setBrush(QColor.fromRgbF(gold.redF(), gold.greenF(), gold.blueF(), _FLAECHE))
-        maler.drawPolygon(QPolygonF([QPointF(punkte[0].x(), unten), *punkte,
+        maler.drawPolygon(QPolygonF([QPointF(punkte[0].x(), unten), *inventar,
                                      QPointF(punkte[-1].x(), unten)]))
+        if any(r.town is not None for r in self._readings):
+            maler.setBrush(QColor.fromRgbF(stadt.redF(), stadt.greenF(), stadt.blueF(), _FLAECHE_STADT))
+            maler.drawPolygon(QPolygonF([*punkte, *reversed(inventar)]))
+            self._legende(maler, gold, stadt, text)
         maler.setPen(QPen(gold, 2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap,
                           Qt.PenJoinStyle.RoundJoin))
         maler.drawPolyline(QPolygonF(punkte))
@@ -167,7 +190,7 @@ class GoldGraph(QWidget):
         for i, punkt in enumerate(punkte):
             if not eng or i in (0, len(punkte) - 1, self._unter_maus):
                 maler.drawEllipse(punkt, 5, 5)
-        letzter, wert = punkte[-1], f"{self._readings[-1].gold:,}"
+        letzter, wert = punkte[-1], f"{self._readings[-1].total:,}"
         breite, hoch = self.fontMetrics().horizontalAdvance(wert) + 4, self.fontMetrics().height()
         links = min(max(flaeche.left() + 2, letzter.x() - breite / 2), self.width() - breite - 2)
         schild = QRectF(links, letzter.y() - hoch - 7, breite, hoch)
@@ -179,10 +202,14 @@ class GoldGraph(QWidget):
 
     def tooltip(self, i: int) -> str:
         diese = self._readings[i]
-        text = f"{diese.gold:,} gold\n{day(diese.at)}, {diese.at:%H:%M}"
+        text = f"{diese.total:,} gold\n{day(diese.at)}, {diese.at:%H:%M}"
+        if diese.town is not None:
+            text += f"\n{diese.gold:,} in your inventory\n{diese.town:,} in Kingsmarch"
+            if diese.town_at != diese.at:
+                text += f", read {day(diese.town_at)}, {diese.town_at:%H:%M}"
         if i:
             davor = self._readings[i - 1]
-            text += f"\n{diese.gold - davor.gold:+,} in {ago(diese.at - davor.at)}"
+            text += f"\n{difference(davor, diese):+,} in {ago(diese.at - davor.at)}"
         return text
 
     def _zeige_unter_maus(self, i: int | None) -> None:

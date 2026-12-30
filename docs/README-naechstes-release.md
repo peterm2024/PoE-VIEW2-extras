@@ -6,4 +6,14 @@ Extras-Seite steht, dass PV 0.37 benötigt wird, aber PV 0.37 ist noch nicht
 veröffentlicht"). Neues wartet hier und zieht beim Release um; danach ist diese
 Datei wieder leer.
 
-_Zurzeit wartet nichts._
+**Gold**, nach "Open your inventory in the game as always ...":
+
+- Open the Kingsmarch map with its key, and the gold in its treasury is added too.
+  The blue part of the graph is what lies there.
+
+**Reading the screen**, im ersten Satz: "and your inventory key with Gold" wird "and, with Gold,
+your keys for the inventory and the Kingsmarch map, and clicks on ADD and REMOVE there".
+
+`docs/screenshots/gold.png` mit `tools/make_screenshots.py` neu erzeugen (zeigt dann den blauen Teil).
+
+**PoE-VIEW2, README, "Privacy":** "looks up your inventory key" wird "looks up two of your keys".

@@ -8,6 +8,14 @@ Fenster auf Wunsch von selbst, wenn man ihr Gebiet betritt (Peter:
 "automatisch öffnen, falls gewünscht"); das Häkchen steht unter Settings →
 Extras, ab Werk aus.
 
+## Gold - unveröffentlicht
+
+- **Das Gold in Kingsmarch zählt mit** (Peter: "Wir könnten das Gold in Kingsmarch auch
+  noch im Gold-Modul berücksichtigen", "beim Drücken der Kingsmarch-Karten-Taste ('v') kurz
+  danach die Werte lesen"): Wer die Karte mit ihrer Taste öffnet, dessen Kasse wird
+  mitgelesen, danach auch nach einem Klick auf ADD oder REMOVE. Die Linie zeigt alles
+  zusammen, der blaue Teil der Fläche liegt in Kingsmarch.
+
 ## Atlas 1.1 - 2026-12-31
 
 - **Was in der Karte ist** (Peter: "analog zum Ingame Atlas machen, da kann ich
