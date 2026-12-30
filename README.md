@@ -9,6 +9,7 @@ you want, PoE-VIEW2 works without any of them.
 | 🧭 [Atlas](#-atlas) | your atlas as a picture |
 | 📜 [Client log](#-client-log) | the game's log as a searchable table |
 | ⛏ [Delve](#-delve) | your trips node by node, the best depth for your level, a map of your mine |
+| 🪙 [Gold](#-gold) | your gold over the season as a graph |
 | ⚓ [Kingsmarch](#-kingsmarch) | dust per unique, which workers are worth their wage, orders for your ships |
 | 🏆 [Lab](#-lab) | your best times, shown when Izaro falls |
 
@@ -16,7 +17,7 @@ you want, PoE-VIEW2 works without any of them.
 
 ## Installation
 
-You need PoE-VIEW2 v0.36.0 or newer.
+You need PoE-VIEW2 v0.37.0 or newer.
 
 1. Download the `.pvx` files you want from the
    [releases page](https://github.com/peterm2024/PoE-VIEW2-extras/releases).
@@ -42,12 +43,15 @@ zone tracking to be switched on in PoE-VIEW2 (*Settings → Zone Refresh*).
   entered without it, hollow ones are open. Diamonds are unique maps, guardians, bosses and league
   areas.
 - A red ring marks the map you are running.
-- Search by name or tier, the other maps fade.
+- Small signs show maps with Sulphite, a Smuggler's Cache, a possible Forbidden
+  Tome or a Pantheon boss.
+- Search by name, tier or content ("Sulphite"), the other maps fade.
 - Hover a map for visits, deaths, average time and XP per hour.
 - Right-click saves the whole atlas as a picture.
 - Earlier leagues are kept.
 
-Map positions come from [poedb.tw](https://poedb.tw/us/Atlas_of_Worlds).
+Map positions come from [poedb.tw](https://poedb.tw/us/Atlas_of_Worlds),
+Pantheon souls from [poewiki.net](https://www.poewiki.net/wiki/The_Pantheon).
 
 ## 📜 Client log
 
@@ -77,6 +81,17 @@ the click back.
 
 XP is only recorded while this extra is loaded. It cannot be filled in later.
 
+## 🪙 Gold
+
+![Gold over the season](docs/screenshots/gold.png)
+
+- Open your inventory in the game as always. PoE-VIEW2 reads your gold and adds
+  it to the graph. The more often you do it, the more exact it gets.
+- Nothing to set up: PoE-VIEW2 knows your inventory key from the game's settings.
+- It works while PoE-VIEW2 runs, the window can stay closed.
+- The graph spans the whole season. Earlier leagues are kept.
+- Right-click saves it as a picture.
+
 ## ⚓ Kingsmarch
 
 **Dust.** Your uniques with their dust, price and dust per chaos, cheapest dust
@@ -86,8 +101,8 @@ first.
 
 **Workers.** Press the hotkey (the key left of 1, unless you choose another) in
 Raulf's Recruitment window, at a station or in the harbour. Notes appear beside
-the workers: what each is best at, what the same work costs with them, who should
-stay idle, who is too expensive to keep.
+the workers: what each is best at, what the same work costs with them, who is too
+expensive to keep.
 
 ![Your workers with wage and output](docs/screenshots/kingsmarch-workers.png)
 
@@ -126,8 +141,9 @@ Dust values come from [poedb.tw](https://poedb.tw/us/Kingsmarch).
 
 ## Reading the screen
 
-The hotkeys in Delve and Kingsmarch take one picture of the game per key press,
-as GGG's rules allow, and read it on your computer. It is never sent anywhere.
+The hotkeys in Delve and Kingsmarch, and your inventory key with Gold, take one
+picture of the game per key press, as GGG's rules allow, and read it on your
+computer. It is never sent anywhere.
 Pictures that could not be read completely are kept in PoE-VIEW2's log folder,
 the last 20 of them.
 

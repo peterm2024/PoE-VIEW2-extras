@@ -8,7 +8,7 @@ import json
 from datetime import datetime
 
 import pytest
-from PySide6.QtCore import QPointF
+from PySide6.QtCore import QCoreApplication, QEvent, QPointF
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QWidget
 
@@ -386,6 +386,13 @@ def test_the_running_map_survives_the_hideout_but_not_another_place(zonen, karte
     assert laufend.name == karte
 
 
+def _schliessen() -> None:
+    """Gleich löschen: Verschwindet erst das Elternfenster des Tests, stürzt der
+    nächste ab, der die Ereignisschleife dreht."""
+    atlas_extra.close_window()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
 def test_a_zone_change_moves_the_ring_and_reads_the_log_again(qapp, tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(atlas_extra, "_running", model.CurrentMap())
     geladen = []
@@ -414,7 +421,7 @@ def test_a_zone_change_moves_the_ring_and_reads_the_log_again(qapp, tmp_path, mo
         fenster.league_combo.setCurrentIndex(1)         # eine andere Liga
         assert fenster.view._laufend == ""
     finally:
-        atlas_extra.close_window()
+        _schliessen()
 
 
 # --- Modul ------------------------------------------------------------------- #
@@ -453,5 +460,5 @@ def test_opening_reads_the_zone_rows_before_the_points(qapp, tmp_path) -> None:
         atlas_extra.open_window(kontext)                     # nach vorn, neu geladen
         assert atlas_extra.current_window() is erstes and reihenfolge[-2:] == ["zeilen", "punkte"]
     finally:
-        atlas_extra.close_window()
+        _schliessen()
     assert atlas_extra.current_window() is None
