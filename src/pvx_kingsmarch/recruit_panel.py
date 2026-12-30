@@ -36,7 +36,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QHBoxLayout, QLabel
 from poe_view.extras import api
 from poe_view.extras.api import LEFT_OF_ONE, GlobalHotkey, KeyDialog, key_label, tone_color
 from pvx_kingsmarch import (advice, crew, look, maps, output, ports, recruit_log,
-                            ships, shipping, shipping_log, stock)
+                            ships, shipping, shipping_log, stock, work_cost)
 from pvx_kingsmarch.follow import OwnList, Wheel
 from pvx_kingsmarch.price_bar import BAR_ROLE, PriceBar, paint_bar
 from pvx_kingsmarch.recruits import (JOBS, RANKS, TEAM, Recruit, Sheet, Skill, read_recruits,
@@ -208,6 +208,7 @@ class RecruitPanel(QWidget):
         self._offers_in = ""                         # eine Station gelesen wurde
         self._station = ""                  # Beruf der gelesenen Station
         self._ores: dict[Recruit, int] = {} # und woran dort jeder arbeitet
+        self._idle: set[Recruit] = set()    # wer auf den gelesenen Seiten nichts tut
         self.overlay = RecruitOverlay()
         self._sheet: Sheet | Workers | None = None      # zu dem die Schilder gehören
         self._lists = {False: OwnList(), True: OwnList()}       # True = wer an der Station arbeitet
@@ -405,7 +406,9 @@ class RecruitPanel(QWidget):
             self.offers = tuple(r for r in self.recruits if not r.own)
             self._offers_in = self._read_in
         if any(r.own for r in self.recruits):
-            crew.add(self._account(), self._read_in, crew.from_picture(bild, blatt), blatt.total)
+            gesehen = crew.from_picture(bild, blatt)
+            crew.add(self._account(), self._read_in, gesehen, blatt.total)
+            self._idle |= {s.recruit._replace(row=0) for s in gesehen if s.works == crew.IDLE}
         if self._station == "Mapping":
             maps.put_team(self._account(), self._read_in,
                           [r.wage if r.complete else None for r in self.recruits if r.assigned])
@@ -441,7 +444,7 @@ class RecruitPanel(QWidget):
     def _vergessen(self) -> None:
         for liste in self._lists.values():
             liste.clear()
-        self._ores = {}
+        self._ores, self._idle = {}, set()
 
     def _mitwandern(self) -> None:
         """Raulfs Schilder wie gelesen, die eigenen dort, wo ihre Liste jetzt steht.
@@ -455,9 +458,35 @@ class RecruitPanel(QWidget):
                 for zeile in range(liste.at.shown):
                     platz = blatt.label_rect(Recruit(zeile, (), None, None, True, hier))
                     bereich = platz if bereich is None else bereich.united(platz)
-        self.overlay.pop([(api.game_to_screen(blatt.label_rect(r)), *self._hinweis(r)) for r in zeilen],
+        schilder = [(api.game_to_screen(blatt.label_rect(r)), *self._hinweis(r)) for r in zeilen]
+        if kosten := self._kosten():
+            schilder.append((api.game_to_screen(blatt.cost_rect()), kosten, look.PLAIN))
+        self.overlay.pop(schilder,
                          zeilen=4 if isinstance(blatt, Workers) else 3,
                          bereich=None if bereich is None else api.game_to_screen(bereich))
+
+    def _kosten(self) -> str:
+        """An Mine und Schmelze: was alles Erz dort noch kostet (§work_cost), mit
+        denen, die da sind, und mit den günstigen Untätigen dazu. "", solange
+        nicht jeder gelesen ist, der dort arbeitet."""
+        blatt = self._sheet
+        if not isinstance(blatt, Workers) or not blatt.amounts or blatt.places is None:
+            return ""
+        def alle(hier: bool) -> list[Recruit]:
+            liste = self._lists[hier]
+            return (list(liste.known.values()) if liste.at is not None
+                    else [r for r in self.recruits if r.assigned == hier])
+        def hand(r: Recruit) -> tuple[Skill, work_cost.Hand] | None:
+            skill = next((s for s in r.skills if s.job == self._station and s.rank), None)
+            return (skill, work_cost.Hand(skill.rank, r.wage)) if skill and r.wage else None
+        da, plaetze = blatt.places
+        hier = [h for r in alle(True) if (h := hand(r))]
+        if len(hier) != da:
+            return ""
+        frei = [(work_price(r.wage, h[0]), h[1]) for r in alle(False)
+                if r._replace(row=0) in self._idle and (h := hand(r)) and self._einsatz(r, h[0])[1] == look.GOOD]
+        mehr = [h for _preis, h in sorted(frei)[:plaetze - da]]
+        return work_cost.note(blatt.amounts, [h for _s, h in hier], mehr)
 
     def _gedreht(self, zeilen: int) -> None:
         """Das Mausrad über einer Liste der eigenen, solange die Schilder dastehen."""

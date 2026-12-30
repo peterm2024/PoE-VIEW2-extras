@@ -28,7 +28,10 @@ cost in wages (<i>gold/1k</i>). A higher rank only gets the same work done
 sooner, and idle workers cost nothing. So your own are put in order: <i>use
 first</i> is whoever does the same work for the least gold. Take as many as you like in
 that order, more of them are just faster. Whoever costs you a third more than your cheapest
-is <i>too costly</i> for this job, and if another of their jobs suits them, it is named. The key also works for the crew list in the <b>harbour</b>. On a ship and on a map the ranks of everyone who goes add up,
+is <i>too costly</i> for this job, and if another of their jobs suits them, it is named.
+At the mine and the smelter a note below the list adds what all the ore there still costs in
+wages and how long it takes, as it is and with your idle ✅ workers added. It needs the
+<i>Town Resources</i> on the left, so open the station from the Kingsmarch map. The key also works for the crew list in the <b>harbour</b>. On a ship and on a map the ranks of everyone who goes add up,
 so sailors and mappers are compared by <i>gold per rank</i>: the six cheapest belong there,
 everyone after them is <i>spare</i>. Whoever is <i>too costly</i> does not belong there,
 whatever their rank. You need not take all six: add sailors in the order of the

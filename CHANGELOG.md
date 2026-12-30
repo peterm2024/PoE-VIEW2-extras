@@ -42,6 +42,9 @@ Extras, ab Werk aus.
   lassen"): Wer weniger als ein Drittel teurer ist als der Billigste, steht mit
   seinem Platz in der Reihe da, sonst ⚠️ "too costly". Aus "only for a second
   ship" wurde "spare, six are cheaper".
+- **Kostenrechnung an Mine und Schmelze** (Peter: "Wir könnten so eine
+  Kostenrechnung auch im Spiel einführen"): Unter der Liste steht, was alles Erz dort
+  noch an Lohn kostet und wie lange es dauert, auch mit den günstigen Untätigen dazu.
 - **Zahlen öfter gelesen** (Peter: "The Wage could not be read"): Ein Lohn wie
   3.807/h blieb leer, weil die Erkennung mal die 3, mal die 0 nicht las. Jetzt
   ergänzen sich ihre Durchgänge.

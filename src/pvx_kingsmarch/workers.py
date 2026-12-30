@@ -62,6 +62,7 @@ _LOHN = (-104, 90, 68, 28)
 # Das Schild steht neben dem Fenster: In der Karte ist kein Platz frei.
 _SCHILD = (236, 96)
 _SCHILD_RECHTS, _SCHILD_LINKS = 242, -444
+_KOSTEN = (-425, 1190, 330, 96)
 # Je Zeile ein Erz, in der Reihenfolge von ``ORES``. Auf der Karte unter "Town
 # Resources" am linken Rand (das geschürfte, daneben das noch zu schürfende),
 # in der Stadt in der Tabelle hinter dem Fenster.
@@ -69,6 +70,7 @@ _VORRAT_X = {"Smelting": 100, "Mining": 222}
 _VORRAT_KARTE, _VORRAT_STADT = (639, 673, 707, 741, 774), (647, 700, 753, 806, 859)
 _ERZ_AB = {"Smelting": 67, "Mining": 54}        # zweites Wort des Titels
 _GESAMT, _GESAMT_FELD = (140, 292), (110, 28)       # von der Bildmitte: x; y
+_PLAETZE, _PLAETZE_BIS = (-255, 293, 60, 28), 95
 _TITEL = (-315, -110, 247, 27)  # von der Bildmitte: x von, x bis; y, Höhe
 # So viele Felder zu 3 Pixeln reicht das erste Wort; hinter "Mining" beginnt
 # schon das Erz. Dasselbe Wort weicht umgerechnet bis 0,19 ab, jedes andere
@@ -91,6 +93,8 @@ class Workers(NamedTuple):
     harbour: bool = False       # die Liste im Harbour
     scroll: Scroll | None = None        # wo die verfügbaren stehen, ``None`` = nicht zu sagen
     scroll_here: Scroll | None = None   # und die von hier
+    amounts: tuple[int, ...] = ()       # so viel von jedem Erz liegt da, leer = nicht zu lesen
+    places: tuple[int, int] | None = None       # "2/12": besetzt, insgesamt
 
     def scrolls(self) -> dict[bool, Scroll | None]:
         """Je Liste, wo sie steht; ``True`` = wer hier arbeitet."""
@@ -103,6 +107,12 @@ class Workers(NamedTuple):
         rechts = (_HAFEN_BAHN_X if self.harbour else _BAHN_X[assigned]) + 12
         return QRect(round(self.middle + links * f), round(self.top * f),
                      round((rechts - links) * f), round((bahn.bottom - self.top) * f))
+
+    def cost_rect(self) -> QRect:
+        """Unter dem Fenster, links neben "Show Idle Only"."""
+        x, y, breite, hoehe = _KOSTEN
+        f = self.scale
+        return QRect(round(self.middle + x * f), round(y * f), round(breite * f), round(hoehe * f))
 
     def _rechteck(self, recruit: Recruit, x: int, y: int, breite: int, hoehe: int) -> QRect:
         f = self.scale
@@ -200,15 +210,50 @@ def _vorrat(g: r._Grau, x: int, mitte: int, breite: int, hoehe: int) -> str:
     return text
 
 
-def _vorraete(g: r._Grau, job: str) -> list[bool | None]:
-    """Je Erz, ob welches daliegt; ``None`` = nicht zu lesen. Beim Schmied und
+def _vorraete(g: r._Grau, job: str) -> tuple[list[bool | None], tuple[int, ...]]:
+    """Je Erz, ob welches daliegt (``None`` = nicht zu lesen), und wie viel. Beim Schmied und
     beim Bergmann in der Stadt schaut nur der Anfang jeder Zahl hinter dem
-    Fenster hervor, auch der genügt."""
+    Fenster hervor. Ob etwas daliegt, sagt auch der, wie viel nicht."""
     for zeilen, x, breite in ((_VORRAT_KARTE, _VORRAT_X[job], 100), (_VORRAT_STADT, 828, 23)):
         texte = [_vorrat(g, x, y, breite, 28) for y in zeilen]
         if all(texte) and any(z.isdigit() for text in texte for z in text):
-            return [None if text[0] == "?" else text[0] != "0" for text in texte]
-    return [None] * len(ORES)
+            mengen = (tuple(map(int, texte)) if zeilen is _VORRAT_KARTE and all(map(str.isdigit, texte))
+                      else ())
+            return [None if text[0] == "?" else text[0] != "0" for text in texte], mengen
+    return [None] * len(ORES), ()
+
+
+def _plaetze(g: r._Grau, mitte: int) -> tuple[int, int] | None:
+    """ "2/12" unter dem Titel. Das Papier ist dort an jeder Ecke anders hell,
+    gemessen wird deshalb gegen die hellste Stelle derselben Spalte."""
+    x, y, breite, hoehe = _PLAETZE
+    da = r._zahl(g, mitte + x, y, _PLAETZE_BIS, hoehe, True)
+    helle = [[g(mitte + x + i, y + j) for i in range(breite)] for j in range(hoehe)]
+    papier = [max(spalte) for spalte in zip(*helle)]
+    gelesen = []
+    for schwelle in (0.6, 0.65, 0.7):
+        text, ende = None, 0            # ``None`` = noch vor dem Schrägstrich
+        for fleck in sorted(blobs([[int(p < schwelle * q) for p, q in zip(zeile, papier)] for zeile in helle]),
+                            key=lambda f: min(p[0] for p in f)):
+            xs, ys = [p[0] for p in fleck], [p[1] for p in fleck]
+            w, h = max(xs) - min(xs) + 1, max(ys) - min(ys) + 1
+            if h < 8:
+                continue
+            if text is None:
+                if h > 15 and w <= 8 and min(xs) > 12:
+                    text, ende = "", max(xs)
+                continue
+            if min(xs) - ende > 9:
+                break
+            zeichen = [[0] * w for _ in range(h)]
+            for px, py in fleck:
+                zeichen[py - min(ys)][px - min(xs)] = 1
+            text, ende = text + (digit(zeichen) or "?"), max(xs)
+        gelesen.append(text or "")
+    haeufigster = max(gelesen, key=gelesen.count)
+    if da is None or gelesen.count(haeufigster) < 2 or not haeufigster.isdigit():
+        return None
+    return (da, int(haeufigster)) if da <= int(haeufigster) else None
 
 
 def ore_title_vector(g: r._Grau, links: int, job: str) -> list[float]:
@@ -248,8 +293,8 @@ def _an_der_reihe(gewaehlt: int, muster: dict[int, str], da: list[bool | None]) 
     return moeglich.pop() if len(moeglich) == 1 else UNKNOWN
 
 
-def _erze(g: r._Grau, mitte: int, job: str, liste: list[Recruit]) -> tuple[int, ...]:
-    da, links = _vorraete(g, job), title_start(g, mitte)
+def _erze(g: r._Grau, mitte: int, job: str, liste: list[Recruit], da: list[bool | None]) -> tuple[int, ...]:
+    links = title_start(g, mitte)
     titel = (UNKNOWN if links is None else
              _erz_name([ore_title_vector(g, links + dx, job) for dx in range(-2, 3)],
                        ORE_TITLE_PATTERNS))
@@ -295,11 +340,13 @@ def read_workers(bild: QImage) -> Workers | None:
         gesamt = r._zahl(g, mitte + _GESAMT[0], _GESAMT[1], *_GESAMT_FELD, True)
         links = r.read_scroll(g, mitte + _BAHN_X[True], _BAHN)
         hier = links.rows if links else sum(w.assigned for w in liste)
+        erz = station in _ERZ_AB
+        da, mengen = _vorraete(g, station) if erz else ([], ())
         return Workers(station, mitte * faktor, faktor, tuple(liste),
-                       _erze(g, mitte, station, liste) if station in _ERZ_AB else (), gesamt,
+                       _erze(g, mitte, station, liste, da) if erz else (), gesamt,
                        scroll=r.read_scroll(g, mitte + _BAHN_X[False], _BAHN,
                                             gesamt - hier if gesamt else None),
-                       scroll_here=links)
+                       scroll_here=links, amounts=mengen, places=_plaetze(g, mitte) if erz else None)
     mitte += _HAFEN_MITTE
     liste = _karten(g, mitte, _HAFEN_KARTE_0, _HAFEN_KARTEN, _STRICHE[:1])
     if any(s.job for w in liste for s in w.skills):

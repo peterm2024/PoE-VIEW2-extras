@@ -1556,3 +1556,31 @@ Was keinen Preis hat, zählt nicht mit, und kennt die Liga gar keine Preise,
 steht dort ein Strich statt null. Der Lohn wird mit eingetragen, spätere
 Ablesungen derselben Mannschaft ändern Altes nicht. Angehängt wird an die Liste in
 `kingsmarch-maps-<Konto>.json`, ohne das Vorhandene zu deuten.
+
+## 4.102 Was das Erz noch kostet (`work_cost.py`)
+
+Peter, 2026-12-30: "Ich könnte sie trotzdem noch einsetzen, solange ich keine anderen
+Arbeiter habe, was würde mich das kosten? ... Wir könnten so eine Kostenrechnung
+auch im Spiel einführen." An Mine und Schmelze steht deshalb unter der Liste ein
+Hinweis: Gold und Dauer für alles, was dort liegt, mit denen, die da sind, und
+mit den günstigen Untätigen dazu.
+
+**Die Rechnung:** Menge durch Rate je Erz (`output.ORES`) sind Arbeitsstunden mit
+Rang I, geteilt durch die Summe der `WORK`-Werte aller, die dort sind, ist die Dauer,
+mal der Summe der Löhne das Gold. An Peters Schmelze (378, 1.462, 1.862 und 490
+Erze, einer mit Rang IV) kamen 4:10 heraus, das Spiel zeigte 4:08:07. Dort
+kosteten vier Untätige mehr 3.510 statt 3.490 Gold, bei 55 Minuten. Erz, das
+unterdessen dazukommt, fehlt; dann drückt man noch einmal.
+
+**Gelesen** werden die Mengen unter "Town Resources", also nur auf der Karte von
+Kingsmarch: In der Stadt schaut hinter dem Fenster nur die erste Ziffer hervor.
+Dazu die Plätze unter dem Titel ("2/12"), auf einem Papier, das links dunkler ist,
+deshalb gegen die hellste Stelle jeder Spalte gemessen, zwei von drei Schwellen
+müssen sich einig sein. An sechs Bildern in 1440 und 2160 Zeilen alles richtig;
+auf 1080 heruntergerechnet fehlt der Hinweis meist, falsch war keiner.
+
+**Lieber nichts als etwas Falsches:** Ist nicht jeder gelesen, der dort arbeitet
+(mehr als sechs, noch nicht gescrollt), steht nichts da. Untätig ist nur, bei wem
+das auf einer gelesenen Seite stand; die gespeicherte Angabe kann veraltet sein.
+Dazu kommen höchstens so viele, wie Plätze frei sind, die günstigsten zuerst und
+nur solche mit ✅ (§4.86).
