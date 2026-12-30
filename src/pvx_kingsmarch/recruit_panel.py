@@ -225,8 +225,7 @@ class RecruitPanel(QWidget):
             f"The notes in the game:  {look.TONE_SYMBOLS[look.GOOD]} hire, or let work  ·  "
             f"{look.TONE_SYMBOLS[look.FAIR]} fine if you need one more  ·  "
             f"{look.TONE_SYMBOLS[look.SKIP]} don't hire, better roll again  ·  "
-            f"{look.TONE_SYMBOLS[look.WARN]} leave idle  ·  {look.TONE_SYMBOLS[look.BAD]} too expensive, "
-            "release")
+            f"{look.TONE_SYMBOLS[look.WARN]} too costly for this job  ·  {look.TONE_SYMBOLS[look.BAD]} release")
         kurz.setWordWrap(True)
         self.help_button = QToolButton()
         self.help_button.setText("?")
@@ -248,8 +247,8 @@ class RecruitPanel(QWidget):
             "instead, and the ranks of everyone who goes add up, so these are compared by gold per "
             "rank.\n"
             "Workers without work cost nothing, and the amount stays the same however long it takes. "
-            "So your own are ranked by what the same work costs with them, and whoever is clearly "
-            "dearer than your cheapest is better left idle. A new worker is measured against your "
+            "So your own are ranked by what the same work costs with them: take them in that order, as "
+            "many as you like. Too costly for a job is who your cheapest beats by a third. A new worker is measured against your "
             "cheapest too: green means the cost of hiring is back within "
             f"{advice.PAYBACK_HOURS} hours of work. Dark green means they save nothing worth waiting "
             "for, but are not clearly dearer than yours: fine if you need one more. Red means yours are "
@@ -690,8 +689,8 @@ class RecruitPanel(QWidget):
         if r.own and (hier or urteil):
             gemeint = hier or urteil
             text, ton = self._einsatz(r, gemeint.skill)
-            # Wie viel billiger, zeigt der Balken, und "leave" ist mit dem Symbol zu breit.
-            text = text.partition(", ")[0].removeprefix("leave ")
+            if ton != look.PLAIN:       # wie viel billiger, zeigt der Balken
+                text = text.partition(", ")[0]
             if self._station and ton == look.WARN and gemeint.skill.job not in TEAM:
                 text += f", {self._billigster(r, gemeint.skill)} is cheaper"
             weg = self._entbehrlich(r)
@@ -709,13 +708,13 @@ class RecruitPanel(QWidget):
                 zeilen.append("six others are cheaper" if platz.position > advice.CREW_SIZE
                               else "better hire a replacement")
             return ("<br>".join(filter(None, zeilen)), ton,
-                    advice.scale(gemeint.price, gemeint.skill, self._eigene))
+                    advice.scale(gemeint.price, gemeint.skill, self._eigene, own=True))
         if angebot := self._angebot(r):
             gemeint, text, ton = angebot
             return (f"<b>{_name(gemeint.skill)}</b> · {lohn}<br>"
                     f"{self._menge(r, gemeint.skill, gemeint.price)}<br>"
                     f"{look.note(ton, text.partition(', best ')[0])}", ton,
-                    advice.scale(gemeint.price, gemeint.skill, self._eigene))
+                    advice.scale(gemeint.price, gemeint.skill, self._eigene, own=False))
         return f"{lohn}<br>a job symbol could not be read", look.PLAIN, None
 
     # --- Anzeige ---------------------------------------------------------------- #
@@ -771,7 +770,7 @@ class RecruitPanel(QWidget):
                  look.with_symbol(urteil.skill.job, _name(urteil.skill)),
                  _gold(urteil.price) + einheit,
                  "nobody yet" if eigen is None else _gold(eigen) + einheit, ""),
-                advice.scale(urteil.price, urteil.skill, self._eigene))
+                advice.scale(urteil.price, urteil.skill, self._eigene, own=False))
 
     def _preis_tipp(self, job: str, rang: int, loehne: list[int] | None) -> str:
         eigene = [w.wage for w in self._eigene for s in w.skills if s == Skill(job, rang)]

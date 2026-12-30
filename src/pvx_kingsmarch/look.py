@@ -3,7 +3,7 @@ noch ein bisschen Farbe und Symbole in den Kingsmarch-Bereich").
 
 Eine Farbe heißt überall dasselbe, im Fenster wie auf den Schildern im Spiel:
 grün = arbeiten lassen oder anheuern, dunkelgrün = in Ordnung, falls man noch
-jemanden braucht, gelb = stehen lassen, rot = entlassen oder nicht anheuern.
+jemanden braucht, gelb = Achtung, bei den eigenen: hier zu teuer, rot = entlassen oder nicht anheuern.
 Vor der Farbe steht immer auch ein Symbol, sie sagt also nie allein etwas.
 """
 
@@ -22,10 +22,10 @@ FAIR = "fair"
 # Die beiden wären Geldverschwendung. Lieber noch weitere Male neu rollen").
 SKIP = "skip"
 # Der Hammer heißt Smelting, das runde Symbol Mapping (§4.84). U+FE0F verlangt
-# die bunte Fassung, sonst wären ⛏ und 🗺 schwarze Striche.
+# die bunte Fassung, sonst wären ⛏, 🗺 und ⚠ schwarze Striche.
 JOB_SYMBOLS = {"Mining": "⛏\ufe0f", "Smelting": "🔨", "Farming": "🌾", "Shipping": "⛵",
                "Disenchanting": "🔮", "Mapping": "🗺\ufe0f"}
-TONE_SYMBOLS = {GOOD: "✅", FAIR: "👌", WARN: "💤", BAD: "🚪", SKIP: "❌"}
+TONE_SYMBOLS = {GOOD: "✅", FAIR: "👌", WARN: "⚠\ufe0f", BAD: "🚪", SKIP: "❌"}
 # Auf den dunklen Schildern im Spiel (#14181d), jede mindestens 7 : 1. Die
 # Rahmen dürfen dunkler sein, sie sind zwei Pixel breit; das dunkle Grün hat
 # 3,3 : 1 und zum hellen einen Abstand von ΔE 20.

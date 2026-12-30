@@ -26,8 +26,11 @@ from pvx_kingsmarch.recruits import TEAM, WORK, Recruit, Skill, work_price
 # jemand nicht dazu (Peter, 2026-12-27: "auch wenn er der einzige 5er ist sollten
 # wir ihn nicht benutzen sondern eher nach neuen Arbeitern Ausschau halten";
 # 2026-12-29: "überall ein Drittel", für die eigenen wie für Raulfs Angebote).
+# Seit 2026-12-30 gilt das in allen Berufen (Peter: "warum sollte ich die
+# Arbeiter idlen lassen ... wenn ich sie nicht mehr einsetze benötige ich sie
+# nicht mehr"). Bei Raulf ist die Grenze enger, ein Neuer kostet Anwerbegold.
 CREW_SIZE, _TOO_COSTLY = 6, 33
-IDLE_FROM = 15          # Prozent: so viel billiger muss ein anderer sein
+HIRE_BELOW = 15         # Prozent
 PAYBACK_HOURS = 24      # so schnell sollen die Kosten fürs Anheuern wieder drin sein
 
 
@@ -77,16 +80,17 @@ def _too_costly(billiger: float) -> bool:
     return _percent(billiger) >= _TOO_COSTLY
 
 
-def limit(skill: Skill) -> int:
+def limit(skill: Skill, own: bool) -> int:
     """Ab so viel Prozent, die der billigste eigene billiger ist, taugt einer nicht."""
-    return _TOO_COSTLY if skill.job in TEAM else IDLE_FROM
+    return _TOO_COSTLY if own or skill.job in TEAM else HIRE_BELOW
 
 
-def scale(price: float, skill: Skill, workers: Iterable[Worker]) -> tuple[float, float] | None:
+def scale(price: float, skill: Skill, workers: Iterable[Worker],
+          own: bool) -> tuple[float, float] | None:
     """Für den Balken (§price_bar): Preis und Grenze als Vielfaches des billigsten
     eigenen, ``None`` = das kann noch keiner."""
     eigen = cheapest(skill, workers)
-    return None if eigen is None else (price / eigen, 100 / (100 - limit(skill)))
+    return None if eigen is None else (price / eigen, 100 / (100 - limit(skill, own)))
 
 
 def fair(recruit: Recruit, skill: Skill, workers: Iterable[Worker]) -> str | None:
@@ -98,7 +102,7 @@ def fair(recruit: Recruit, skill: Skill, workers: Iterable[Worker]) -> str | Non
         return None
     platz = place(recruit, skill, workers)
     prozent = _percent(platz.cheaper)
-    if prozent >= limit(skill):
+    if prozent >= limit(skill, own=False):
         return None
     if skill.job in TEAM and saving(recruit, skill, workers) is None:
         return "OK, crew has room" + (f", best \N{MINUS SIGN}{prozent}%" if prozent else "")
@@ -107,9 +111,9 @@ def fair(recruit: Recruit, skill: Skill, workers: Iterable[Worker]) -> str | Non
 
 def overpriced(recruit: Recruit, skill: Skill, workers: Iterable[Worker]) -> int | None:
     """Um so viel Prozent ist der billigste eigene billiger, wenn es mindestens
-    ``IDLE_FROM`` sind; sonst ``None``, auch wenn das noch kein eigener kann."""
+    ``HIRE_BELOW`` sind; sonst ``None``, auch wenn das noch kein eigener kann."""
     prozent = _percent(place(recruit, skill, workers).cheaper)
-    return prozent if prozent >= IDLE_FROM else None
+    return prozent if prozent >= HIRE_BELOW else None
 
 
 def riskier(skill: Skill, bester: Worker) -> bool:
@@ -139,29 +143,23 @@ def dispensable(recruit: Recruit, workers: Iterable[Worker]) -> bool:
 
 
 def advise(skill: Skill, platz: Place) -> tuple[str, str]:
-    """Text und Farbe (§look): grün arbeiten lassen, gelb stehen lassen. Statt des Namens steht der Lohn des
-    Billigeren da, Namen liest das Programm nicht."""
-    if skill.job in TEAM:
-        rest = "" if platz.best is None else f", best \N{MINUS SIGN}{_percent(platz.cheaper)}%"
-        if _too_costly(platz.cheaper):
-            return "too costly" + rest, WARN
-        if platz.position > CREW_SIZE:
-            return f"only for a second {'ship' if skill.job == 'Shipping' else 'map'}", PLAIN
-        return f"use {_ordinal(platz.position)}{rest}", GOOD
-    if platz.best is None:
-        return "use first", GOOD
-    prozent = _percent(platz.cheaper)
-    ton = GOOD if prozent < IDLE_FROM else WARN
-    was = "leave idle" if ton == WARN else f"use {_ordinal(platz.position)}"
-    return f"{was}, {platz.best.wage:,}/h is {prozent}% cheaper", ton
+    """Text und Farbe (§look): grün arbeiten lassen, gelb hier zu teuer. Statt des
+    Namens steht der Lohn des Billigeren da, Namen liest das Programm nicht."""
+    prozent, team = _percent(platz.cheaper), skill.job in TEAM
+    rest = ("" if platz.best is None else f", best \N{MINUS SIGN}{prozent}%" if team
+            else f", {platz.best.wage:,}/h is {prozent}% cheaper")
+    if _too_costly(platz.cheaper):
+        return "too costly" + rest, WARN
+    if team and platz.position > CREW_SIZE:
+        return "spare, six are cheaper", PLAIN
+    return f"use {_ordinal(platz.position)}{rest}", GOOD
 
 
 def needed_for(recruit: Recruit, usual: Skill, workers: Iterable[Worker]) -> Skill:
-    """Der Beruf, den man bei einem eigenen nennen soll: ``usual``, solange er
-    dort arbeiten soll, sonst einer, in dem er gebraucht wird (Peter, 2026-12-27)."""
+    """Der Beruf, den man bei einem eigenen nennen soll: der, in dem er am
+    nächsten am billigsten liegt (Peter, 2026-12-27). ``usual``, wenn mehrere
+    gleich gut passen oder keiner."""
     workers = tuple(workers)
     plaetze = {s: place(recruit, s, workers) for s in recruit.skills if s.job and s.rank}
-    if advise(usual, plaetze[usual])[1] == GOOD:
-        return usual
     gebraucht = [s for s, p in plaetze.items() if advise(s, p)[1] == GOOD]
-    return min(gebraucht, key=lambda s: (plaetze[s].cheaper, -s.rank), default=usual)
+    return min(gebraucht, key=lambda s: (plaetze[s].cheaper, s != usual, -s.rank), default=usual)

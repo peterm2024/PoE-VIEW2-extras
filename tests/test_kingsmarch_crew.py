@@ -296,7 +296,7 @@ def test_the_table_shows_wage_output_and_verdict(tabelle) -> None:
     assert not tabelle.hint.isHidden()
     assert _spalte(tabelle, cp.BEST_COL) == ["🌾 Farming IV", "🌾 Farming III", "⛵ Shipping III",
                                              "🔨 Smelting IV"]
-    assert _spalte(tabelle, cp.VERDICT_COL) == ["✅ use first", "💤 leave idle",
+    assert _spalte(tabelle, cp.VERDICT_COL) == ["✅ use first", "⚠\ufe0f too costly",
                                                 "✅ use first", "✅ use first"]
     # Peter, 2026-12-27: "mache eine weitere Spalte mit Gold pro 1000 Barren".
     assert _spalte(tabelle, cp.THOUSAND_COL) == ["1,303", "2,260", "", "2,979"]
@@ -313,10 +313,10 @@ def test_the_table_shows_wage_output_and_verdict(tabelle) -> None:
     [rot] = [z for z in range(4) if "release" in tabelle.table.item(z, cp.VERDICT_COL).text()]
     zelle = tabelle.table.item(rot, cp.VERDICT_COL)
     assert zelle.text() == "🚪 too expensive, release"
-    assert zelle.toolTip() == "Farming III: leave idle, 319/h is 42% cheaper"
+    assert zelle.toolTip() == "Farming III: too costly, 319/h is 42% cheaper"
     # Peter, 2026-12-29: "Den Balken könnten wir auch bei den eigenen Arbeitern".
     preis, grenze = tabelle.table.item(rot, cp.BAR_COL).data(BAR_ROLE)
-    assert preis == pytest.approx((417 / 2.05) / (319 / 2.72)) and preis > grenze == pytest.approx(100 / 85)
+    assert preis == pytest.approx((417 / 2.05) / (319 / 2.72)) and preis > grenze == pytest.approx(100 / 67)
     assert isinstance(tabelle.table.itemDelegateForColumn(cp.BAR_COL), PriceBar)
     tabelle.table.sortByColumn(cp.BAR_COL, Qt.SortOrder.DescendingOrder)
     assert _spalte(tabelle, cp.WAGE_COL)[0] == "417"        # der teuerste Vergleich zuerst
@@ -332,7 +332,7 @@ def test_every_job_has_its_advice_and_says_where_the_cheaper_one_is(tabelle) -> 
     crew.add(KONTO, "Covens", [beide, _da("Farming", 1, 117, "Mapping")], 2, JETZT)
     tabelle.refresh()
     tipps = [tabelle.table.item(z, cp.VERDICT_COL).toolTip() for z in range(2)]
-    assert ("Mining V: use first\nFarming I: leave idle, 117/h is 68% cheaper (now Mapping)"
+    assert ("Mining V: use first\nFarming I: too costly, 117/h is 68% cheaper (now Mapping)"
             in tipps)
     assert "Last read 2026-12-27 05:00" in tabelle.table.item(0, cp.NAME_COL).toolTip()
 

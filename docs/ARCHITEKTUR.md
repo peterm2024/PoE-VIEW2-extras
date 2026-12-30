@@ -1098,13 +1098,13 @@ eigene Billigste. Die eigenen haben den Reiter "Your workers"; wird eine Station
 gelesen, bleiben die Angebote stehen. Mindestrang je Beruf und "Leave idle if
 another is" sind weg ("benötigen wir eigentlich nicht, oder? Wir wollen ja so
 hoch und günstig wie möglich"): Verglichen wird ohnehin der Preis je Rang, und
-die 15 % stehen fest (`IDLE_FROM`). Statt "best −13%" steht dort ein
+die 15 % stehen fest (`HIRE_BELOW`). Statt "best −13%" steht dort ein
 Balken (`price_bar.py`; Peter: "mit links billig und rechts teuer"): von halb bis
 viermal so teuer wie der eigene Billigste, logarithmisch, der Farbwechsel an der
 Grenze des Urteils (`advice.limit`), ein Dreieck über dem eigenen Billigsten.
 Derselbe Balken steht unten in den Schildern im Spiel (Peter, 2026-12-30: "Bau
 doch auch die Balken ein"), die Prozentzahlen dort sind dafür weg. Ein Schild
-nennt den Rang des Billigeren, wenn es ein anderer ist: "idle, 129/h is cheaper"
+nennt den Rang des Billigeren, wenn es ein anderer ist: "129/h is cheaper"
 bei einem für 111/h war nicht zu verstehen. Darunter je Beruf und Rang der günstigste
 verlangte Lohn, fett der Rang mit dem meisten fürs Gold. Die Mitte steht nur
 im Tooltip: Bei 63 gelesenen Angeboten sind es je Feld höchstens 13, oft eins
@@ -1113,11 +1113,10 @@ fürs Mapping, nicht für Farming I.
 
 **Eine Farbe heißt überall dasselbe** (`look.py`; Peter, 2026-12-27: "Bring auch
 noch ein bisschen Farbe und Symbole in den Kingsmarch-Bereich"): grün mit ✅
-anheuern oder arbeiten lassen, gelb mit 💤 stehen lassen, rot mit 🚪
+anheuern oder arbeiten lassen, gelb mit ⚠️ hier zu teuer, rot mit 🚪
 entlassen, im Fenster wie auf den Schildern. Das Symbol steht immer dabei, die
 Farbe sagt also nie allein etwas. Die Schilder sind schmal: Mit Symbol passte
-"leave idle, 1,789/h is 23% cheaper" nicht mehr, dort heißt es "idle, …" (alle
-Schilder nativ gemessen).
+"leave idle, 1,789/h is 23% cheaper" nicht mehr, die Zahl steht deshalb im Balken.
 
 **Die Schilder verschwinden beim ersten Klick und mit ESC** (Peter, 2026-12-30:
 "Ich verlasse meistens die verschiedenen Stationen mit 'ESC'"), spätestens nach
@@ -1226,8 +1225,12 @@ arbeiten, bei dem dieselbe Arbeit am wenigsten kostet. Eine feste Grenze ("ab
 darüber, ob ein billigerer danebensteht.
 
 **Die eigenen** bekommen eine Reihenfolge je Beruf ("use first", "use 2nd,
-581/h is 2% cheaper"). Ab 15 % Unterschied, einstellbar, heißt es "leave
-idle". Statt des Namens steht der Lohn des Billigeren da, Namen liest das
+581/h is 2% cheaper"). Ist der Billigste um ein Drittel billiger, heißt es "too
+costly", in jedem Beruf. Bis 2026-12-30 stand ab 15 % "leave idle" da. Peter: "warum
+sollte ich die Arbeiter idlen lassen ... Ich könnte sie trotzdem noch einsetzen,
+solange ich keine anderen Arbeiter habe, was würde mich das kosten?" An seinem Bild
+(688 Crimson Iron, 313 Orichalcum) rund 170 Gold mit dem Billigsten, 201 oder 207
+mit denen, die untätig bleiben sollten, dafür ein Drittel der Zeit. Statt des Namens steht der Lohn des Billigeren da, Namen liest das
 Programm nicht.
 
 **Auf dem Schiff und beim Kartenlaufen zählt der Lohn je Rang** (Peter, 2026-12-27: "Emelie Hutt
@@ -1239,7 +1242,8 @@ Rang, und der einzige Rang V war mit 957 je Stunde immer "use first". Das Risiko
 hängt aber von der Summe der Ränge aller ab, die zusammen losziehen
 (poewiki.net, Kingsmarch): Rang V für
 957 sind 191 je Rang, Rang IV für 284 sind 71. Grün sind die sechs billigsten
-je Rang, eine volle Mannschaft; ist der billigste um ein Drittel billiger, heißt es "too
+je Rang, eine volle Mannschaft; wer danach kommt, ist "spare" (bis 2026-12-30 "only
+for a second ship", Peter: "Was meinst du mit ...?"); ist der billigste um ein Drittel billiger, heißt es "too
 costly", auch wenn an Bord Platz wäre (`_TOO_COSTLY`, bis zum 2026-12-29 die Hälfte).
 Ein Angebot bei Raulf misst sich am Letzten der sechs.
 
@@ -1285,7 +1289,8 @@ Statuszeile; an seinem Bild sind es statt sechs grünen einer, Adam mit 366/h.
 
 **Genannt wird der Beruf, in dem jemand gebraucht wird** (`needed_for`). Vorher
 stand immer der übliche da, und ein guter Seemann hieß "leave idle", weil er
-auch schmelzen kann und andere das billiger tun. Ist er in keinem Beruf
+auch schmelzen kann und andere das billiger tun. Seit dort die weitere Grenze gilt,
+passen oft mehrere Berufe; genannt wird der, in dem er dem Billigsten am nächsten ist. Ist er in keinem Beruf
 günstig, wird auch keiner empfohlen.
 
 **Entlassen** (`dispensable`; Peter, 2026-12-27: "Infos zum Releasen der Worker
@@ -1293,7 +1298,7 @@ günstig, wird auch keiner empfohlen.
 Ein anderer eigener ist um ein Drittel billiger, in allen Berufen dieselbe
 Grenze. Der Billigste je Beruf ist es also nie, und man kann allen Hinweisen auf
 einmal folgen. Bis 2026-12-30 genügten außerhalb von Segeln und Kartenlaufen
-die 15 % von "idle". Das traf bei Peter sechs von sieben Untätigen, darunter
+die 15 % von "leave idle". Das traf bei Peter sechs von sieben Untätigen, darunter
 Mining I für 102/h neben dem billigsten für 86 je Arbeitsstunde ("Bin mir nicht
 sicher..."). Untätige kosten nichts (seine 4.290/h waren genau die Löhne der elf,
 die an Mine, Schmelze und Entzauberung arbeiteten), ein neuer kostet wieder

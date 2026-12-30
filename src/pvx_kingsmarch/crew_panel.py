@@ -79,7 +79,7 @@ class CrewPanel(QWidget):
                                "Miners and smelters: with Verisium. The lower the better."),
                 (VALUE_COL, "Shipment value the work adds for each gold of wage."),
                 (BAR_COL, "The line is this worker, ▼ your cheapest for the same work. Right end:\n"
-                          "four times as dear or more. In the red part, let the cheaper one work."),
+                          "four times as dear or more. In the red part they are too costly for this job."),
                 (VERDICT_COL, "Who does the same work for the least gold? How long it takes does\n"
                               "not count. Shipping and Mapping: the least gold per rank, for a\n"
                               "crew of six. Release: in every job they have, another takes a third less.\n"
@@ -147,10 +147,12 @@ class CrewPanel(QWidget):
                + (f" (now {p.best.works})" if p.best and p.best.works not in ("", crew.IDLE, s.job)
                   else "") for s, p in platz.items()}
         # Der Abstand steht im Balken, die Zahl dazu im Tooltip.
-        ton, urteilstext = toene[best][1], toene[best][0].partition(", ")[0]
+        urteilstext, ton = toene[best]
+        if ton != look.PLAIN:
+            urteilstext = urteilstext.partition(", ")[0]
         if weg:
             ton, urteilstext = look.BAD, "too expensive, release"
-        balken = advice.scale(work_price(w.wage, best), best, alle)
+        balken = advice.scale(work_price(w.wage, best), best, alle, own=True)
         assert balken is not None               # er selbst ist ja dabei
         werte: list[tuple[str, float | str]] = [
             ("", w.name),

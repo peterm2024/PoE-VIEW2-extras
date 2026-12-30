@@ -26,11 +26,11 @@ Every note repeats the wage as PoE-VIEW2 read it. For miners, smelters and
 farmers it adds what they make per hour and what 1,000 bars, ore or crops
 cost in wages (<i>gold/1k</i>). A higher rank only gets the same work done
 sooner, and idle workers cost nothing. So your own are put in order: <i>use
-first</i> is whoever does the same work for the least gold, and when another
-does it 15% cheaper, the note says <i>leave idle</i>. If they are needed in another of their jobs, that job is
-named instead. The key also works for the crew list in the <b>harbour</b>. On a ship and on a map the ranks of everyone who goes add up,
-so sailors and mappers are compared by <i>gold per rank</i>: the six cheapest belong there, and
-whoever is <i>too costly</i> (your cheapest takes a third less per rank) does not,
+first</i> is whoever does the same work for the least gold. Take as many as you like in
+that order, more of them are just faster. Whoever costs you a third more than your cheapest
+is <i>too costly</i> for this job, and if another of their jobs suits them, it is named. The key also works for the crew list in the <b>harbour</b>. On a ship and on a map the ranks of everyone who goes add up,
+so sailors and mappers are compared by <i>gold per rank</i>: the six cheapest belong there,
+everyone after them is <i>spare</i>. Whoever is <i>too costly</i> does not belong there,
 whatever their rank. You need not take all six: add sailors in the order of the
 notes until the game's risk bar suits you. Everyone aboard costs their wage for
 the whole voyage, and the game says that risk does not change the chance of

@@ -631,12 +631,9 @@ def test_at_a_station_green_marks_who_belongs_there(panel, welt) -> None:
     panel.read_now()
     assert "6 workers read for Smelting" in panel.status.text()
     emelie, stefaan, adam, barnaby, sebire, arjan = panel.overlay.labels
-    # 191 gegen 122 je Rang: Auch an Bord ist er zu teuer, also kein Rat dorthin.
-    assert "better used" not in emelie.text() and DASH_OK not in emelie.styleSheet()
     assert "<b>Smelting IV</b> · 957/h<br>612 Bismuth/h" in emelie.text()     # was er HIER schafft
-    assert "💤 idle, III at 581/h is cheaper" in emelie.text()
     for passt, rat in ((arjan, "use first"), (stefaan, "use 2nd</span>"),
-                       (sebire, "use 3rd</span>")):
+                       (sebire, "use 3rd</span>"), (emelie, "use 4th</span>")):
         assert rat in passt.text() and DASH_OK in passt.styleSheet()
         assert "better used" not in passt.text()
     assert "461 Bismuth/h, 1,260 gold/1k" in arjan.text()
@@ -648,14 +645,14 @@ def test_at_a_station_green_marks_who_belongs_there(panel, welt) -> None:
     assert "no rank in" not in panel.overlay.labels[1].text()
 
 
-def test_who_costs_more_than_they_bring_should_idle(panel, welt) -> None:
+def test_who_costs_much_more_for_the_same_work_is_too_costly(panel, welt) -> None:
     """Peter, 2026-12-27: "so wenig Gold wie möglich auszugeben um den
     maximalen Ertrag zu bekommen"."""
     teuer = ((("Farming", 3),), 417)
     welt["bild"] = _fenster("Farming", [teuer, FREI[3]], ())
     panel.read_now()
     lang, gut = panel.overlay.labels
-    assert "💤 idle, IV at 319/h is cheaper" in lang.text() and DASH_OK not in lang.styleSheet()
+    assert "⚠\ufe0f too costly, IV at 319/h is cheaper" in lang.text() and DASH_OK not in lang.styleSheet()
     assert "use first" in gut.text() and DASH_OK in gut.styleSheet()
 
 
@@ -669,7 +666,7 @@ def test_without_ore_it_still_says_who_is_too_expensive(panel, welt) -> None:
         panel.read_now()
         guenstig, lisanne = panel.overlay.labels
         assert "use first" in guenstig.text() and DASH_OK in guenstig.styleSheet()
-        assert "💤 idle, V at 366/h is cheaper" in lisanne.text()
+        assert "⚠\ufe0f too costly, V at 366/h is cheaper" in lisanne.text()
         assert DASH_OK not in lisanne.styleSheet()
         assert ("No ore left right now" in panel.status.text()) == sagt_es
     # Die Menge steht auch ohne Erz da, für das Erz, das zuerst drankommt.
@@ -790,8 +787,10 @@ def test_the_bar_fits_under_the_text(panel, welt) -> None:
     welt["bild"] = _bild(ZEILEN, eigene=EIGENE)
     panel.read_now()
     *raulf, emelie, farmer = panel.overlay.labels
-    assert emelie.bar == (pytest.approx(1), pytest.approx(100 / 67))        # Seeleute: ein Drittel
-    assert farmer.bar == (pytest.approx(1), pytest.approx(100 / 85))
+    assert emelie.bar == (pytest.approx(1), pytest.approx(100 / 67))        # ein Drittel
+    assert farmer.bar == emelie.bar
+    # Bei Raulf ist die Grenze enger, dort kostet das Anwerben.
+    assert panel._hinweis(Recruit(0, (Skill("Farming", 1),), 500, 117))[2][1] == pytest.approx(100 / 85)
     welt["bild"] = _fenster("Smelting", FREI, HIER)
     panel.read_now()
     ohne = [label for label in panel.overlay.labels if "no rank in" in label.text()]

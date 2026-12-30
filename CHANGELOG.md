@@ -38,6 +38,10 @@ Extras, ab Werk aus.
 - **Release erst ab einem Drittel** (Peter: "Die rechte Seite soll ich zum Großteil
   releasen. stimmt das?"): in jedem Beruf, bisher genügten sonst 15 %. Untätige
   kosten nichts, das Anwerben eines neuen schon.
+- **Kein "leave idle" mehr** (Peter: "warum sollte ich die Arbeiter idlen
+  lassen"): Wer weniger als ein Drittel teurer ist als der Billigste, steht mit
+  seinem Platz in der Reihe da, sonst ⚠️ "too costly". Aus "only for a second
+  ship" wurde "spare, six are cheaper".
 - **Zahlen öfter gelesen** (Peter: "The Wage could not be read"): Ein Lohn wie
   3.807/h blieb leer, weil die Erkennung mal die 3, mal die 0 nicht las. Jetzt
   ergänzen sich ihre Durchgänge.
