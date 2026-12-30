@@ -90,6 +90,7 @@ XP is only recorded while this extra is loaded. It cannot be filled in later.
 - Nothing to set up: PoE-VIEW2 knows your inventory key from the game's settings.
 - It works while PoE-VIEW2 runs, the window can stay closed.
 - The graph spans the whole season. Earlier leagues are kept.
+- So far tried at 2560×1440. At 1920×1080 it usually finds no number.
 - Right-click saves it as a picture.
 
 ## ⚓ Kingsmarch

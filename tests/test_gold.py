@@ -49,9 +49,10 @@ def _bild(text: str, schrift: str = SCHRIFT, grund: str = GRUND, rechts: int = 1
             bild.setPixelColor(x, y, QColor(grund))
     x1, farbe = links + rechts, QColor(schrift)
     for zeichen in reversed(text):
-        if zeichen == ".":
-            for x in (x1 - 1, x1):
-                bild.setPixelColor(x, oben + 20, farbe)
+        if zeichen in ".,":             # welches, hängt an der Sprache von Windows
+            for y in range(1 if zeichen == "." else 4):
+                for x in (x1 - 1, x1):
+                    bild.setPixelColor(x, oben + 20 + y, farbe)
             x1 -= 4
             continue
         breit, zeilen = min(PATTERNS[zeichen], key=lambda m: abs(len(m[1]) - 14))
@@ -66,6 +67,7 @@ def _bild(text: str, schrift: str = SCHRIFT, grund: str = GRUND, rechts: int = 1
 # --- Lesen ----------------------------------------------------------------- #
 
 @pytest.mark.parametrize("text, wert", [("859.339", 859339), ("1.204.876", 1204876), ("540", 540),
+                                        ("859,339", 859339),
                                         ("12.045", 12045)])
 def test_the_gold_in_the_inventory_is_read(qapp, text, wert) -> None:
     assert read_gold(_bild(text)) == wert

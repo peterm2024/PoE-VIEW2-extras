@@ -15,6 +15,7 @@ noticed. For that you can choose an <b>extra key</b> in the window.</li>
 The list at the top shows earlier leagues.</li>
 <li>Nobody announces how long a season will be. While it runs, the graph
 assumes it lasts as long as the one before, or 16 weeks.</li>
+<li>So far this has been tried at 2560×1440. At 1920×1080 it usually finds no number.</li>
 <li>Hover the graph for a single reading. Right-click saves it as a picture.</li>
 </ul>
 <p>One press of the key takes one picture of the game, half a second later. Only the

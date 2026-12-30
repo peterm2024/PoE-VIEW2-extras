@@ -8,14 +8,14 @@ Fenster auf Wunsch von selbst, wenn man ihr Gebiet betritt (Peter:
 "automatisch öffnen, falls gewünscht"); das Häkchen steht unter Settings →
 Extras, ab Werk aus.
 
-## Atlas 1.1 - 2026-12-30
+## Atlas 1.1 - 2026-12-31
 
 - **Was in der Karte ist** (Peter: "analog zum Ingame Atlas machen, da kann ich
   auch nach „Sulphite“ oder ähnlichem suchen"): kleine Zeichen für Sulphite,
   Smuggler's Cache, Forbidden Tome und Pantheon-Boss. Die Suche findet sie, auch
   über den Namen des Gottes ("solaris"), der Tooltip nennt sie.
 
-## Delve 1.1 - 2026-12-30
+## Delve 1.1 - 2026-12-31
 
 - **Roter Ring erst bei größerem Mangel** (Peter: "großzügiger mit dem
   Restock"): Auf jeder Strecke darf eine Flare und ein Dynamit mehr fehlen als
@@ -23,7 +23,7 @@ Extras, ab Werk aus.
   mehr als die Hälfte. Fehlt höchstens je eins, wartet der Ring auch nicht mehr
   auf die Kosten der Strecke.
 
-## Gold 1.0 - 2026-12-30
+## Gold 1.0 - 2026-12-31
 
 - **Neu** (Peter: "Beim Inventar öffnen einen Screen-Capture machen", "ohn
   Erinnerung oder sonstwas"): der Goldstand vom Beginn bis zum Ende der Season als
@@ -31,7 +31,7 @@ Extras, ab Werk aus.
   Woche. Gelesen wird er, wenn man das Inventar öffnet. Braucht die Schnittstelle
   1.1, also PoE-VIEW2 v0.37.0.
 
-## Kingsmarch 1.1 - 2026-12-30
+## Kingsmarch 1.1 - 2026-12-31
 
 - **Roter Rahmen bei Raulf** (Peter: "mit rotem Rand. ... Die beiden wären
   Geldverschwendung. Lieber noch weitere Male neu rollen"): ❌ für jeden, der in
