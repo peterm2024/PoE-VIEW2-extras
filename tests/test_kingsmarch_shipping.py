@@ -305,6 +305,33 @@ def test_what_was_stored_in_the_hideout_does_not_hide_the_next_load() -> None:
     assert b.results[-1].found == {"Currency": {"Chaos Orb": 8}}
 
 
+def test_the_load_before_does_not_swallow_the_next_one() -> None:
+    """Peter, 2026-12-30: "Bis auf die Town Portal Scrolls kommt alles aus dem
+    Schiff", gezeigt wurden 4 von 29. GGG zeigte in Kingsmarch noch die vorige
+    Ladung, die da schon in der Truhe lag."""
+    rollen = _item("Portal Scroll", "p", stapel=35)
+    erste = [rollen, _item("Chaos Orb", "c1", stapel=12), _item("Orb of Alchemy", "a1", stapel=20),
+             _item("Orb of Scouring", "s1", stapel=3)]
+    b = _besuch()
+    b.zone("HideoutProbe", True, 600)
+    assert b.items("PeterM", LIGA, erste, jetzt=601)
+    b.zone(v.AREA, True, 605)
+    b.items("PeterM", LIGA, erste, jetzt=606)           # veraltet, auch beim zweiten Mal
+    b.items("PeterM", LIGA, erste, jetzt=628)
+    b.zone("HideoutProbe", True, 655)
+    assert b.items("PeterM", LIGA, [rollen, _item("Chaos Orb", "c2", stapel=8),
+                                    _item("Orb of Alchemy", "a2", stapel=6),
+                                    _item("Orb of Scouring", "s2", stapel=4)], jetzt=656)
+    assert b.results[-1].found == {"Currency": {"Chaos Orb": 8, "Orb of Alchemy": 6, "Orb of Scouring": 4}}
+
+
+def test_a_kept_stack_that_is_split_or_grows_counts_once() -> None:
+    vorher = [_item("Chaos Orb", "c", stapel=10), _item("Regal Orb", "r", stapel=4)]
+    nachher = [_item("Chaos Orb", "c", stapel=6), _item("Chaos Orb", "neu", stapel=4),
+               _item("Regal Orb", "r", stapel=9), _item("Regal Orb", "r2", stapel=2)]
+    assert v.arrived(vorher, nachher) == {"Currency": {"Regal Orb": 7}}
+
+
 def test_a_map_in_between_makes_the_last_state_useless() -> None:
     b = _besuch()
     b.zone("MapWorldsProbe", False, 600)

@@ -64,13 +64,16 @@ def _stueck(item: Item) -> int:
 def arrived(vorher: Iterable[Item], nachher: Iterable[Item],
             truhe: Iterable[str] = ()) -> dict[str, dict[str, int]]:
     """Was im Inventar dazugekommen ist: Art → Name → Stück. Stapel zählen
-    nach Menge, denn ein angefangener behält seine Kennung; ``truhe`` sind
-    Kennungen von Items, die vorher in einem Fach lagen."""
+    nach Menge, denn ein angefangener behält seine Kennung. Ist sie weg, liegt
+    er in der Truhe und zählt nicht gegen den neuen. ``truhe`` sind Kennungen
+    von Items, die vorher in einem Fach lagen."""
+    vorher, nachher = list(vorher), list(nachher)
     kannte = {i.id for i in vorher if i.id} | set(truhe)
+    noch_da = {i.id for i in nachher if i.inventoryId == INVENTORY}
     gestapelt: Counter[str] = Counter()
     fund: dict[str, Counter[str]] = {}
     for item in vorher:
-        if item.inventoryId == INVENTORY and getattr(item, "stackSize", None):
+        if item.inventoryId == INVENTORY and item.id in noch_da and getattr(item, "stackSize", None):
             gestapelt[item.typeLine] += _stueck(item)
     mengen: Counter[str] = Counter()
     muster: dict[str, Item] = {}

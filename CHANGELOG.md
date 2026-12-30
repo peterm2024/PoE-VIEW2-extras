@@ -70,6 +70,9 @@ Extras, ab Werk aus.
   statt der Prozentzahlen.
 - **ESC schließt die Hinweise** (Peter: "Ich verlasse meistens die verschiedenen
   Stationen mit 'ESC'"), wie bisher schon ein Klick.
+- **Belohnungen vollständig gezählt** (Peter: "Bis auf die Town Portal Scrolls
+  kommt alles aus dem Schiff"): Wer zwei Schiffe kurz nacheinander leerte und
+  dazwischen einlagerte, sah beim zweiten nur, was mehr war als beim ersten.
 - Hilfe zum Reiter "Shipping" freundlicher (Peter: "Baue deinen eigenen
   Spickzettel, indem du die einzelnen Häfen abfährst").
 

@@ -1348,7 +1348,12 @@ ist, bekommt es jeden weiteren; "Last trip was another ship" gibt den letzten
 zurück. Im Hideout wird dazwischen eingelagert, deshalb ist der Stand von dort
 nur ein vorläufiger Anfang, bis in Kingsmarch ein frischer kommt. Was vorher in einem Fach lag, zählt nicht, Stapel zählen
 nach Menge. Kurz nach der Ankunft kommt manchmal noch der Stand von davor,
-deshalb gilt bis 60 s der jeweils letzte als Anfang. Bestätigt wird von Hand:
+deshalb gilt bis 60 s der jeweils letzte als Anfang. Er kann auch den ganzen
+Besuch über veraltet bleiben: Am 2026-12-30 zeigte er noch die vorige Ladung,
+die schon in der Truhe lag, und von 29 neuen Stück blieben 4 übrig, weil die
+alten derselben Sorten abgezogen wurden. Abgezogen wird deshalb nur ein Stapel,
+dessen Kennung danach noch im Inventar ist. Der Preis: Wer zwei alte Stapel zu
+einem zusammenlegt, sieht einen davon als neu und klickt ihn weg. Bestätigt wird von Hand:
 Zwei in EINEM Besuch geleerte Schiffe lassen sich nicht trennen. Der
 Vergleich läuft auch ohne offenes Fenster (`live.py`). Bei Peters
 erster Fahrt (2026-12-28) war der neue Stand zwei Sekunden nach dem Verlassen
