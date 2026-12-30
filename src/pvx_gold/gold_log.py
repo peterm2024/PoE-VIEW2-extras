@@ -92,13 +92,20 @@ def _liste(roh: dict, liga: str) -> list[Entry]:
 
 
 def _staende(eintraege: list[Entry]) -> list[Reading]:
-    """Je Eintrag der Stand danach; ``gold`` ist ``None``, solange unbekannt."""
+    """Je Eintrag der Stand danach; ``gold`` ist ``None``, solange unbekannt.
+
+    Von selbst wird die Kasse nur leerer. Ist mehr darin, kam es aus dem
+    Inventar, auch wenn niemand den Klick auf "ADD" gesehen hat. Was dort seit der
+    letzten Kasse schon fehlt, ist dann bereits abgezogen."""
     staende: list[Reading] = []
-    gold, stadt, wann = None, None, None
+    gold, stadt, wann, damals = None, None, None, None
     for e in eintraege:
-        gold = gold if e.gold is None else e.gold
+        if e.gold is not None:
+            gold, damals = e.gold, e.gold if damals is None else damals
+        elif gold is not None and stadt is not None and e.town > stadt:
+            gold = max(0, gold - max(0, e.town - stadt - max(0, damals - gold)))
         if e.town is not None:
-            stadt, wann = e.town, e.at
+            stadt, wann, damals = e.town, e.at, gold
         staende.append(Reading(e.at, gold, stadt, wann))
     return staende
 
@@ -182,7 +189,9 @@ def difference(vorher: Reading, nachher: Reading) -> int:
 def change(readings: list[Reading], seit: timedelta) -> tuple[int, timedelta] | None:
     """Um wie viel sich der Stand über mindestens ``seit`` geändert hat und
     über wie lange wirklich; reicht die Liste nicht so weit zurück, seit der
-    ersten Ablesung."""
+    ersten Ablesung. Ist die Kasse bekannt, zählt nur, was auch sie kennt: Sonst
+    sähe Eingezahltes aus wie ausgegeben oder ihr Inhalt wie verdient."""
+    readings = [r for r in readings if readings[-1].town is None or r.town is not None]
     if len(readings) < 2:
         return None
     letzte = readings[-1]

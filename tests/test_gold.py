@@ -206,14 +206,14 @@ def _e(stunde: int, gold: int | None = None, town: int | None = None) -> gl.Entr
 
 
 def test_every_reading_carries_the_last_state_of_the_other_place() -> None:
-    for e in (_e(1, town=7), _e(2, 100), _e(3, town=40), _e(4, 90)):
+    for e in (_e(1, town=7), _e(2, 100), _e(3, town=5), _e(4, 90)):
         assert gl.add("A", "Covens", e)
     staende = gl.load("A")["Covens"]
-    assert [(r.gold, r.town, r.total) for r in staende] == [(100, 7, 107), (100, 40, 140), (90, 40, 130)]
+    assert [(r.gold, r.town, r.total) for r in staende] == [(100, 7, 107), (100, 5, 105), (90, 5, 95)]
     assert [r.town_at.hour for r in staende] == [1, 3, 3]
     # In der Datei steht nur, was wirklich gelesen wurde.
     assert json.loads(gl.path("A").read_text(encoding="utf-8"))["Covens"][2] == {
-        "at": "2026-12-02T03:00:00", "town": 40}
+        "at": "2026-12-02T03:00:00", "town": 5}
 
 
 def test_only_the_treasury_is_no_state_yet() -> None:
@@ -227,6 +227,23 @@ def test_moving_gold_does_not_change_the_total() -> None:
     gl.add("A", "Covens", _e(2, town=20))
     assert gl.moved("A", "Covens", 320) == 700 and gl.moved("A", "Covens", 0) == 1020
     assert gl.moved("A", "Covens", 9000) == 0       # inzwischen mehr verdient, nie unter 0
+
+
+def test_a_fuller_treasury_was_filled_from_the_inventory() -> None:
+    """Peter, 2026-12-31: Eingezahlt, aber kein Klick gesehen; bis zum nächsten Blick
+    ins Inventar zählte es doppelt (1.200.051 statt 866.733)."""
+    def staende(*eintraege: gl.Entry) -> list[tuple[int, int | None]]:
+        return [(r.gold, r.town) for r in gl._staende(list(eintraege))]
+    assert staende(_e(1, 632_167, 234_566), _e(2, town=567_884), _e(3, 298_795)) == [
+        (632_167, 234_566), (298_849, 567_884), (298_795, 567_884)]
+    # Dazwischen schon ins Inventar gesehen, nach dem Einzahlen oder davor.
+    assert staende(_e(1, 900, 10), _e(2, 800), _e(3, town=110))[-1] == (800, 110)
+    assert staende(_e(1, 900, 10), _e(2, 900), _e(3, town=110))[-1] == (800, 110)
+    assert staende(_e(1, 900, 10), _e(2, 950), _e(3, town=110))[-1] == (850, 110)
+    # Leerer sind die Löhne, und unter 0 geht es nie.
+    assert staende(_e(1, 900, 10), _e(2, town=4))[-1] == (900, 4)
+    assert staende(_e(1, 50, 10), _e(2, town=110))[-1] == (0, 110)
+    assert staende(_e(1, town=10), _e(2, 900), _e(3, town=110))[-1] == (800, 110)
 
 
 def test_thinning_never_drops_what_the_other_place_said() -> None:
@@ -273,6 +290,13 @@ def test_the_change_is_measured_over_at_least_that_long() -> None:
     assert gl.change(alle, timedelta(days=7)) == (200, timedelta(days=10))
     assert gl.change(alle[1:3], timedelta(days=30)) == (400, timedelta(days=9))
     assert gl.change(alle[:1], timedelta(0)) is None
+
+
+def test_the_change_only_compares_what_knows_the_treasury() -> None:
+    wann = datetime(2026, 12, 20, 21)
+    mit = [gl.Reading(wann, 300, 550, wann), gl.Reading(wann + timedelta(hours=1), 290, 550, wann)]
+    assert gl.change([_r(1, 860), *mit], timedelta(days=7)) == (-10, timedelta(hours=1))
+    assert gl.change([_r(1, 860), mit[0]], timedelta(0)) is None
 
 
 def test_the_tiles_say_what_changed() -> None:
@@ -549,13 +573,12 @@ def test_add_and_remove_only_move_the_gold(spiel) -> None:
     spiel.bild, spiel.maus = _karte("100.000"), _ADD
     spiel.druecke(1)
     assert _staende()[-1] == (759340, 100000) and spiel.bilder == 3
+    spiel.bild = _karte("99.999")
+    spiel.druecke(86)                               # weniger ohne Klick sind die Löhne
+    assert _staende()[-1] == (759340, 99999)
     spiel.bild, spiel.maus = _karte("0"), _REMOVE
     spiel.druecke(1)
-    assert _staende()[-1] == (859340, 0) and spiel.bilder == 4
-    # Weniger ohne Klick sind die Löhne.
-    spiel.bild = _karte("99.999")
-    spiel.druecke(86)
-    assert _staende()[-1] == (859340, 99999)
+    assert _staende()[-1] == (859339, 0) and spiel.bilder == 5
 
 
 def test_other_clicks_take_no_picture(spiel) -> None:

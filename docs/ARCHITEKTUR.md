@@ -1642,13 +1642,19 @@ dieser Stelle noch nicht gesehen.**
 wäre dann gleich falsch, und mit dem nächsten Blick ins Inventar fehlte das Gold im
 Graphen. Ist die Karte gelesen, zählt deshalb ein Klick auf diese Knöpfe wie eine Taste,
 ein Klick, ein Bild. Um wie viel die Kasse wuchs, geht vom Inventar ab
-(`gold_log.moved`), die Summe bleibt. Mit ESC geschlossen, bemerkt das der nächste
+(`gold_log.moved`), die Summe bleibt. **Der Klick allein reichte nicht:** Beim ersten Versuch
+im Spiel (2026-12-31) kam ein Einzahlen ohne gesehenen Klick, und 333.318 Gold zählten
+doppelt. Von selbst wird die Kasse aber nur leerer. Ist sie voller, kam es aus dem Inventar;
+das rechnet `_staende` beim Laden aus, in der Datei bleibt, was gelesen wurde. Hat das
+Inventar seit der letzten Kasse schon abgenommen, ist das der Teil, der bereits fehlt.
+"REMOVE" erkennt weiter nur der Klick, sonst sähe es aus wie Löhne. Mit ESC geschlossen, bemerkt das der nächste
 solche Klick: ein Bild ohne Karte, danach keins mehr.
 
 *Der letzte Stand gilt, bis neu gelesen wird.* Die Löhne laufen weiter, die Kasse kann also
 schon leerer sein; Kachel und Tooltip sagen, wann gelesen wurde. Heruntergerechnet wird nichts, im
 Graphen steht nur Gelesenes. Wie viel vor der ersten Ablesung in der Kasse lag, weiß
-niemand: Das zählt nicht als verdient (`difference`).
+niemand: Sobald die Kasse bekannt ist, vergleichen die Kacheln nur Stände, die sie auch
+kennen (`change`).
 
 **Aufheben** (`gold_log.py`): je Konto eine Datei, je Liga eine Liste.
 Gold teilen sich alle Charaktere einer Liga. Wer sein Inventar hundertmal am Tag öffnet,
