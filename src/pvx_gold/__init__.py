@@ -1,8 +1,8 @@
 """Gold: der Goldstand über die Season (ARCHITEKTUR §4.103).
 
-Peter, 2026-12-30: "Hotkey drücken und bei offenen Inventar wird der
-Goldstand gelesen - ohn Erinnerung oder sonstwas. ... Je öfter man den Stand
-holt, desto genauer wird der Graph."
+Gelesen wird er, wenn man das Inventar öffnet. Peter, 2026-12-30: "ohn
+Erinnerung oder sonstwas. ... Je öfter man den Stand holt, desto genauer wird
+der Graph."
 """
 
 from __future__ import annotations
@@ -51,7 +51,7 @@ def close_window() -> None:
 
 
 def close() -> None:
-    """Ausgeschaltet oder Programmende: Auch die Taste ist dann frei."""
+    """Ausgeschaltet oder Programmende: Dann hört auch niemand mehr mit."""
     LISTENER.stop()
     close_window()
 
@@ -63,13 +63,12 @@ def current_window():
 EXTRA = Extra(
     key="gold",
     title="🪙 Gold",
-    tooltip="Your gold over the season, read from your inventory whenever you press the hotkey",
-    description="🪙 Gold — your gold over the season as a graph, one point for every time you "
-                "press the hotkey with your inventory open",
+    tooltip="Your gold over the season, read whenever you open your inventory",
+    description="🪙 Gold — your gold over the season as a graph, read whenever you "
+                "open your inventory",
     open=open_window,
     close=close,
     help_html=HELP,
     listener=LISTENER,
-    wants_key=LISTENER.wants_key,
     window=current_window,
 )

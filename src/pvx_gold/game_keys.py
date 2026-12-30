@@ -1,0 +1,87 @@
+"""Die Inventartaste: welche es ist und ob sie eben gedrückt wurde.
+
+Welche, steht in der Einstellungsdatei des Spiels als Tastencode von Windows
+("open_inventory_panel=6" ist Maus 5). Gelesen wird nur diese eine Zeile.
+Ob sie gedrückt ist, wird Windows gefragt, statt die Taste anzumelden: Das
+Spiel bekommt sie wie sonst, und Maustasten lassen sich gar nicht anmelden.
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+import time
+from pathlib import Path
+
+from PySide6.QtCore import QStandardPaths
+
+_ZEILE = re.compile(r"^open_inventory_panel=(\d+)", re.M)
+_NACHSEHEN_S = 5.0
+_NAMEN = {1: "the left mouse button", 2: "the right mouse button", 4: "the middle mouse button",
+          5: "Mouse 4", 6: "Mouse 5", 9: "Tab", 13: "Enter", 16: "Shift", 17: "Ctrl", 18: "Alt",
+          32: "Space", **{112 + n: f"F{n + 1}" for n in range(12)},
+          **{96 + n: f"Num {n}" for n in range(10)}}
+# ALT, CTRL, SHIFT wie in PoE-VIEW2 (Bits von RegisterHotKey) → Tastencode
+_UMSCHALT = {1: 0x12, 2: 0x11, 4: 0x10}
+
+
+def config_path() -> Path:
+    ordner = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation)
+    return Path(ordner) / "My Games" / "Path of Exile" / "production_Config.ini"
+
+
+class InventoryKey:
+    """``code()`` ist 0, solange die Taste unbekannt oder im Spiel nicht belegt
+    ist. Nachgesehen wird alle paar Sekunden, gelesen nur, wenn sich die Datei
+    geändert hat."""
+
+    def __init__(self) -> None:
+        self._code, self._stand, self._naechstes = 0, None, 0.0
+
+    def code(self) -> int:
+        jetzt = time.monotonic()
+        if jetzt >= self._naechstes:
+            self._naechstes = jetzt + _NACHSEHEN_S
+            try:
+                pfad = config_path()
+                stand = pfad.stat().st_mtime_ns
+                if stand != self._stand:
+                    treffer = _ZEILE.search(pfad.read_text(encoding="utf-8-sig", errors="replace"))
+                    self._code, self._stand = int(treffer[1]) if treffer else 0, stand
+            except OSError:             # kein Spiel hier, oder es schreibt gerade
+                pass
+        return self._code if 0 < self._code < 255 else 0
+
+
+def name(code: int) -> str:
+    return _NAMEN.get(code) or (chr(code) if chr(code).isalnum() and code < 91 else "its key")
+
+
+def key_state(code: int) -> tuple[bool, bool]:
+    """(ist unten, wurde seit der letzten Frage gedrückt)"""
+    if sys.platform != "win32":
+        return False, False
+    import ctypes
+    stand = ctypes.windll.user32.GetAsyncKeyState(code)
+    return bool(stand & 0x8000), bool(stand & 1)
+
+
+class Press:
+    """Macht aus dem Zustand einer Taste einzelne Drucke: Gehalten zählt sie
+    einmal, und ein Tippen zwischen zwei Fragen geht nicht verloren."""
+
+    def __init__(self) -> None:
+        self._code, self._unten = 0, False
+
+    def forget(self) -> None:
+        """Was jetzt gedrückt wird, gilt nicht uns (das Spiel ist nicht vorn)."""
+        self._code = 0
+
+    def happened(self, code: int, umschalt: int = 0) -> bool:
+        unten, getippt = key_state(code)
+        neu, self._code = code != self._code, code
+        war_unten, self._unten = self._unten, unten
+        if neu or war_unten or not (unten or getippt):
+            return False
+        return all(key_state(taste)[0] == bool(umschalt & bit) for bit, taste in _UMSCHALT.items()
+                   ) if umschalt else True

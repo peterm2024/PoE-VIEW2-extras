@@ -6,14 +6,14 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QComboBox, QDialog, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from poe_view.extras import api
 from poe_view.extras.api import KeyCombo, Tile, TileRow
-from pvx_gold import gold_log
+from pvx_gold import game_keys, gold_log
 from pvx_gold.gold_log import Reading, Span
 from pvx_gold.graph import GoldGraph, ago, day
-from pvx_gold.live import GoldListener, key
+from pvx_gold.live import INVENTORY, KEY, GoldListener, extra_key
 
 _PLAYING = "playing"            # Auswahl: die Liga, in der gespielt wird
 _WOCHE = timedelta(days=7)
@@ -64,15 +64,25 @@ class GoldWindow(QDialog):
         reihe.addWidget(self.tiles)
         reihe.addStretch(1)
         self.graph = GoldGraph()
-        self.key_combo = KeyCombo(key())
+        self.inventory_box = QCheckBox("Read my gold when I open the inventory")
+        self.inventory_box.setToolTip(
+            "Each press of your inventory key takes one picture of the game, half a second\n"
+            "later. Only the gold is read from it, on this PC; the picture is never kept or\n"
+            "sent anywhere. Works while PoE-VIEW2 is running, this window can stay closed.\n"
+            "The key comes from the game's own settings, and the game sees it as always.")
+        self.inventory_box.setChecked(api.switch_on(INVENTORY))
+        self.inventory_box.toggled.connect(self._gewaehlt)
+        self.key_combo = KeyCombo(extra_key())
         self.key_combo.setToolTip(
-            "Works while Path of Exile is in front, this window can stay closed; the game\n"
-            "does not see the key then. It may be the same one as for Delve and Kingsmarch.\n"
-            "One press takes one picture. It is never kept or sent anywhere.")
-        self.key_combo.key_changed.connect(self._taste_neu)
+            "Not needed as long as your inventory key works. This key reads the gold too, for\n"
+            "example when the inventory opened by itself together with your stash.\n"
+            "The game still sees it, so choose one that does nothing there.")
+        self.key_combo.key_changed.connect(self._gewaehlt)
         self.note = QLabel()
         unten = QHBoxLayout()
-        unten.addWidget(QLabel("Key:"))
+        unten.addWidget(self.inventory_box)
+        unten.addSpacing(12)
+        unten.addWidget(QLabel("Extra key:"))
         unten.addWidget(self.key_combo)
         unten.addSpacing(8)
         unten.addWidget(self.note, 1)
@@ -85,9 +95,25 @@ class GoldWindow(QDialog):
         self.refresh()
         api.remember_window(self, "extras/gold")
 
-    def _taste_neu(self, name: str) -> None:
-        self._listener.set_key(name)
+    def _gewaehlt(self, _was) -> None:
+        api.settings().setValue(INVENTORY.key, "true" if self.inventory_box.isChecked() else "false")
+        api.settings().setValue(KEY, self.key_combo.key())
+        self._listener.settings_changed()
         self.refresh()
+
+    def _anleitung(self) -> str:
+        """Was im leeren Graphen steht."""
+        code, eigene = self._listener.inventory.code(), self.key_combo.key()
+        wege = []
+        if self.inventory_box.isChecked() and code:
+            wege.append(f"Open your inventory in the game with {game_keys.name(code)}.")
+        if eigene:
+            wege.append(f"With your inventory open, press {api.key_label(eigene)}.")
+        if not wege:
+            return ("PoE-VIEW2 did not find your inventory key in the game's settings.\n"
+                    "Choose an extra key below." if self.inventory_box.isChecked() else
+                    "Reading is switched off. Tick the box below or choose an extra key.")
+        return "\n".join([*wege, "Every time adds a point."])
 
     def refresh(self) -> None:
         """Nach jeder Ablesung und jedem Zonenwechsel."""
@@ -127,8 +153,5 @@ class GoldWindow(QDialog):
         self.tiles.show_tiles(tiles(ablesungen))
         self.season_label.setText(
             f"{day(span.start)} – {day(span.end)}" + (" (end is a guess)" if span.expected else ""))
-        taste = self.key_combo.key()
         self.graph.show_readings(
-            ablesungen, span, self._jetzt, gold_log.title(*auswahl),
-            f"Open your inventory in the game and press {api.key_label(taste)}.\n"
-            "Every press adds a point." if taste else "Choose a key below first.")
+            ablesungen, span, self._jetzt, gold_log.title(*auswahl), self._anleitung())

@@ -1588,10 +1588,11 @@ nur solche mit ✅ (§4.86).
 ## 4.103 Gold über die Season (`src/pvx_gold`)
 
 Peter, 2026-12-30: "Den Goldtracker machen wir wirklich am einfachsten übers
-Inventar: Hotkey drücken und bei offenen Inventar wird der Goldstand gelesen - ohn
-Erinnerung oder sonstwas. ... Je öfter man den Stand holt, desto genauer wird der
-Graph." Die API von GGG nennt den Goldstand nicht, und laufend mitlesen darf ein
-Programm nicht. Also ein Druck, ein Bild, ein Punkt.
+Inventar ... ohn Erinnerung oder sonstwas. ... Je öfter man den Stand holt, desto
+genauer wird der Graph." Und nach dem ersten Versuch mit "^": "Können wir das nicht
+abfangen? Beim Inventar öffnen einen Screen-Capture machen?" Die API von GGG nennt
+den Goldstand nicht, und laufend mitlesen darf ein Programm nicht. Also ein Druck auf
+die Inventartaste, ein Bild, ein Punkt.
 
 **Lesen** (`reading.py`): Der Kasten hängt 820 Pixel vom rechten Rand (bei 1440
 Zeilen), auch neben Kartengerät und Belohnungen. Gezählt wird nur Goldschrift auf fast
@@ -1602,25 +1603,28 @@ richtig, auf den übrigen nichts. In 2160 Zeilen ebenso; auf 1080 und 1200
 heruntergerechnet bleibt es stumm. Ob der Kasten auch neben der offenen Truhe
 steht, ist nicht gesehen.
 
-**Wem die Taste gehört** (`live.py`): Sie ist angemeldet, solange das Modul an und
-das Spiel vorn ist, auch ohne Fenster. Ab Werk ist es dieselbe wie überall, und
-Windows gibt sie nur einmal her:
+**Die Inventartaste** (`game_keys.py`) steht in `production_Config.ini` des Spiels als
+Tastencode von Windows, bei Peter `open_inventory_panel=6`, Maus 5. Nur diese eine
+Zeile wird gelesen, und neu nur, wenn sich die Datei geändert hat. Umschalttasten
+dahinter zählen nicht: Ein Bild zu viel findet nichts und schadet nicht.
 
-| Ort | Taste gehört |
-|---|---|
-| Azurite Mine | Delve |
-| Kingsmarch, Fenster offen | Kingsmarch, ein Bild ohne Liste geht an Gold weiter |
-| Karte, solange GO wartet | PoE-VIEW2 |
-| sonst | Gold |
+**Mithören** (`live.py`): Solange das Spiel vorn ist, wird Windows alle 30 ms gefragt, ob
+die Taste unten ist (`GetAsyncKeyState`), auch ohne offenes Fenster. Angemeldet wie bei
+Delve und Kingsmarch wird sie nicht: Dann bekäme das Spiel sie nicht mehr, und mit
+Maustasten geht es gar nicht. Raw Input wie beim Mausrad (§4.84) ginge, aber ein
+Programm kann sich je Gerät nur einmal anmelden, Gold und Kingsmarch nähmen es
+einander weg. Eine halbe Sekunde nach dem Druck entsteht das Bild, dann steht das
+Inventar. Beim Schließen steht nichts da, und es passiert nichts.
 
-Gold fragt dafür `api.key_wanted()` und antwortet währenddessen selbst mit nein, sonst
-fragte es sich selbst. Der Ring von Delve nimmt die Taste, wenn sonst niemand will;
-außerhalb der Mine gibt er sie jetzt her, dort braucht ihn niemand. Fürs Weiterreichen
-gibt es `api.share_picture` und `ExtraListener.picture_taken` (Schnittstelle 1.1).
-Es bleibt bei einem Bild je Druck.
+GGG erlaubt das Lesen "only once per manual key press". So ist es hier, bestätigt hat
+GGG diesen Fall aber nicht. Darum das Häkchen im Fenster, dessen Tooltip sagt, was
+geschieht. Öffnet das Spiel das Inventar selbst (Truhe), merkt es niemand; dafür die
+eigene Taste, ab Werk keine. Nach "^" fragt Gold nicht mehr.
 
-**Aufheben** (`gold_log.py`): je Konto eine Datei, je Liga eine Liste, nur angehängt.
-Gold teilen sich alle Charaktere einer Liga. Ist die Datei nicht lesbar, wird
+**Aufheben** (`gold_log.py`): je Konto eine Datei, je Liga eine Liste.
+Gold teilen sich alle Charaktere einer Liga. Wer sein Inventar hundertmal am Tag öffnet,
+soll keine Tausende Punkte bekommen: Sind drei Stände gleich oder liegen drei Ablesungen
+in fünf Minuten, ersetzt die neue die letzte. Der neueste Stand steht so immer da. Ist die Datei nicht lesbar, wird
 nicht geschrieben. Eine falsche Zeile entfernt man von Hand.
 
 **Die Zeitachse** reicht vom Beginn der Season bis zum Beginn der nächsten. Das Ende

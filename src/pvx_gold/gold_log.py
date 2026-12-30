@@ -1,7 +1,9 @@
 """Alle Ablesungen des Goldstands und die Season, in die sie fallen.
 
 Gold gehört allen Charakteren einer Liga gemeinsam, deshalb je Konto eine
-Datei und darin je Liga eine Liste. Angehängt wird nur, nie etwas geändert.
+Datei und darin je Liga eine Liste. Wer sein Inventar oft öffnet, soll keine
+Tausende Zeilen bekommen: Ändert sich nichts oder zu schnell, rückt die letzte
+Zeile nach, statt dass eine dazukommt (§_verdichtet).
 """
 
 from __future__ import annotations
@@ -17,8 +19,8 @@ from poe_view.extras.api import Season
 
 log = logging.getLogger(__name__)
 
-# Zweimal gedrückt statt einmal: kein zweiter Punkt.
-SAME_PRESS = timedelta(minutes=1)
+# Feiner als das zeigt kein Graph über eine ganze Season.
+CLOSE = timedelta(minutes=5)
 # Wie lange eine Season dauert, sagt niemand vorher. Allflame lief 16 Wochen.
 USUAL_LENGTH = timedelta(weeks=16)
 
@@ -72,14 +74,23 @@ def load(konto: str) -> dict[str, list[Reading]]:
     return {liga: gelesen for liga in roh if (gelesen := _liste(roh, liga))}
 
 
+def _verdichtet(vorletzte: Reading, letzte: Reading, neu: Reading) -> bool:
+    """Ob ``neu`` die ``letzte`` ersetzt. Dazwischen lag dann eine Gerade
+    ohne Änderung, oder weniger als ``CLOSE``; der neueste Stand steht immer da."""
+    return (vorletzte.gold == letzte.gold == neu.gold
+            or timedelta(0) <= neu.at - vorletzte.at < CLOSE)
+
+
 def add(konto: str, liga: str, neu: Reading) -> bool:
     roh = _lesen(konto)
     if roh is None or not isinstance(roh.get(liga, []), list):
         return False
     bisher = _liste(roh, liga)
-    if bisher and bisher[-1].gold == neu.gold and abs(neu.at - bisher[-1].at) < SAME_PRESS:
-        return True
-    roh.setdefault(liga, []).append({"at": neu.at.isoformat(timespec="seconds"), "gold": neu.gold})
+    zeilen = roh.setdefault(liga, [])
+    # Ersetzt wird nur, was sicher unsere letzte Zeile ist.
+    if len(bisher) > 1 and _eine(zeilen[-1]) == bisher[-1] and _verdichtet(*bisher[-2:], neu):
+        zeilen.pop()
+    zeilen.append({"at": neu.at.isoformat(timespec="seconds"), "gold": neu.gold})
     try:
         path(konto).parent.mkdir(parents=True, exist_ok=True)
         api.write_json(path(konto), roh)

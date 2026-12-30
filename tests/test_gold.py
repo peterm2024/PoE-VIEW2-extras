@@ -9,24 +9,33 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timedelta
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from PySide6.QtGui import QColor, QImage
 
 import pvx_gold as gold
-import pvx_kingsmarch as kingsmarch
-from poe_view import extras
-from poe_view.extras import api, loader
+from poe_view.extras import api
 from poe_view.services.digit_patterns import PATTERNS
 from poe_view.services.season_log import Season
 from pvx_gold import gold_log as gl
-from pvx_gold import graph, live, window
+from pvx_gold import game_keys, graph, live, window
 from pvx_gold.reading import FIELD, read_gold
 
 SEASONS = [Season("Allflame", datetime(2026, 7, 24, 22)), Season("Coven", datetime(2026, 11, 13, 20))]
 JETZT = datetime(2026, 12, 30, 2, 30)
 SCHRIFT, GRUND = "#e0c264", "#080808"
+
+
+@pytest.fixture(autouse=True)
+def ini(tmp_path, monkeypatch) -> Path:
+    """Die Einstellungen des Spiels, erfunden: Inventar auf Maus 5."""
+    datei = tmp_path / "production_Config.ini"
+    datei.write_text("[ACTION_KEYS]\nopen_options=79\nopen_inventory_panel=6\n"
+                     "open_cosmetics_inventory=75\n", encoding="utf-8-sig")
+    monkeypatch.setattr(game_keys, "config_path", lambda: datei)
+    return datei
 
 
 def _bild(text: str, schrift: str = SCHRIFT, grund: str = GRUND, rechts: int = 104,
@@ -96,11 +105,31 @@ def test_readings_are_kept_per_account_and_league() -> None:
     assert gl.load("B#2") == {"Covens": [_r(3, 7)]} and gl.load("C#3") == {}
 
 
-def test_pressing_twice_is_one_reading() -> None:
-    erste = _r(2, 200)
-    for nach, wert in ((0, 200), (30, 200), (40, 230), (130, 230)):
-        assert gl.add("A", "Covens", gl.Reading(erste.at + timedelta(seconds=nach), wert))
-    assert [r.gold for r in gl.load("A")["Covens"]] == [200, 230, 230]
+def _verlauf(*ablesungen: tuple[float, int]) -> list[tuple[float, int]]:
+    """Minuten und Stand hinein, was davon in der Datei steht, heraus."""
+    beginn = datetime(2026, 12, 2, 20)
+    for minuten, wert in ablesungen:
+        assert gl.add("A", "Covens", gl.Reading(beginn + timedelta(minutes=minuten), wert))
+    return [((r.at - beginn) / timedelta(minutes=1), r.gold) for r in gl.load("A")["Covens"]]
+
+
+def test_a_flat_stretch_keeps_only_its_two_ends() -> None:
+    assert _verlauf((0, 200), (60, 200), (120, 200), (500, 200)) == [(0, 200), (500, 200)]
+
+
+def test_after_a_flat_stretch_the_change_starts_where_it_happened() -> None:
+    assert _verlauf((0, 200), (60, 200), (120, 200), (130, 900)) == [(0, 200), (120, 200), (130, 900)]
+
+
+def test_a_flat_stretch_also_keeps_where_it_began() -> None:
+    assert _verlauf((0, 100), (60, 200), (120, 200)) == [(0, 100), (60, 200), (120, 200)]
+
+
+def test_a_burst_is_thinned_out_but_the_newest_always_stands() -> None:
+    alle = [(minute * 0.5, 100 + minute) for minute in range(121)]          # eine Stunde
+    steht = _verlauf(*alle)
+    assert steht[0] == alle[0] and steht[-1] == alle[-1] and len(steht) <= 26
+    assert _verlauf((70, 900), (80, 950))[-2:] == [(70, 900), (80, 950)]    # seltener bleibt alles
 
 
 @pytest.mark.parametrize("inhalt", ["{kaputt", "[]", '{"Covens": 5}'])
@@ -113,11 +142,12 @@ def test_a_file_we_do_not_understand_is_left_alone(inhalt) -> None:
 
 def test_a_line_we_do_not_understand_stays_in_the_file() -> None:
     gl.add("A", "Covens", _r(1, 100))
+    gl.add("A", "Covens", _r(1, 100, stunde=21))
     roh = json.loads(gl.path("A").read_text(encoding="utf-8"))
     roh["Covens"].append({"at": "gestern"})
     gl.path("A").write_text(json.dumps(roh), encoding="utf-8")
-    gl.add("A", "Covens", _r(2, 200))
-    assert [r.gold for r in gl.load("A")["Covens"]] == [100, 200]
+    gl.add("A", "Covens", _r(2, 100))               # rückte sonst an die Stelle der letzten
+    assert [r.gold for r in gl.load("A")["Covens"]] == [100, 100, 100]
     assert "gestern" in gl.path("A").read_text(encoding="utf-8")
 
 
@@ -217,141 +247,223 @@ def test_the_line_is_painted_and_the_empty_graph_has_none(bild_graph) -> None:
     assert gold_pixel() == 0
 
 
-# --- Taste ----------------------------------------------------------------- #
+# --- Die Inventartaste ------------------------------------------------------- #
 
-class _Hotkey:
-    vergeben: dict[str, object] = {}
-    fremd = False
+@pytest.fixture
+def uhr(monkeypatch):
+    stand = SimpleNamespace(jetzt=100.0)
+    monkeypatch.setattr(game_keys.time, "monotonic", lambda: stand.jetzt)
+    return stand
 
-    def __init__(self, callback, hotkey_id=0) -> None:
-        self.callback, self.id, self.name = callback, hotkey_id, None
 
-    @property
-    def active(self) -> bool:
-        return self.name is not None
+def test_the_key_comes_from_the_settings_of_the_game(ini, uhr) -> None:
+    taste = game_keys.InventoryKey()
+    assert taste.code() == 6 and game_keys.name(6) == "Mouse 5"
+    ini.write_text("[ACTION_KEYS]\nopen_inventory_panel=73 2\n", encoding="utf-8")
+    assert taste.code() == 6                        # nicht bei jeder Frage nachsehen
+    uhr.jetzt += 6
+    assert taste.code() == 73 and game_keys.name(73) == "I"
+    ini.unlink()                                    # das Spiel schreibt gerade
+    uhr.jetzt += 6
+    assert taste.code() == 73
 
-    def register(self, name) -> bool:
-        if self.fremd or name in self.vergeben:
-            return False
-        self.name = name
-        self.vergeben[name] = self
-        return True
 
-    def unregister(self) -> None:
-        self.vergeben.pop(self.name, None)
-        self.name = None
+@pytest.mark.parametrize("inhalt", ["", "open_inventory_panel=0", "open_inventory_panel=9999",
+                                    "xopen_inventory_panel=6"])
+def test_without_a_usable_key_there_is_none(ini, inhalt) -> None:
+    ini.write_text(inhalt, encoding="utf-8")
+    assert game_keys.InventoryKey().code() == 0
+
+
+def test_an_unknown_key_has_no_wrong_name() -> None:
+    assert [game_keys.name(c) for c in (112, 97, 48, 186, 200)] == ["F1", "Num 1", "0", "its key",
+                                                                    "its key"]
 
 
 @pytest.fixture
-def spiel(qapp, monkeypatch):
-    """Das Spiel ist vorn; ``spiel.gebiet``, ``.liga``, ``.bild`` sind zu ändern."""
-    stand = SimpleNamespace(gebiet="Hideout", liga="Covens", bild=_bild("859.339"), vorn=True)
-    monkeypatch.setattr(_Hotkey, "vergeben", {})
-    monkeypatch.setattr(_Hotkey, "fremd", False)
-    monkeypatch.setattr(api, "GlobalHotkey", _Hotkey)
+def tasten(monkeypatch):
+    """Wie Windows: ``unten`` hält Tasten, ``getippt`` merkt sich Drucke bis zur
+    nächsten Frage."""
+    stand = SimpleNamespace(unten=set(), getippt=set())
+
+    def zustand(code: int) -> tuple[bool, bool]:
+        getippt = code in stand.getippt
+        stand.getippt.discard(code)
+        return code in stand.unten, getippt
+    monkeypatch.setattr(game_keys, "key_state", zustand)
+
+    def tippe(code: int) -> None:
+        stand.unten.add(code)
+        stand.getippt.add(code)
+    stand.tippe, stand.los = tippe, lambda: stand.unten.clear()
+    return stand
+
+
+def test_a_held_key_is_one_press_and_a_short_tap_is_not_lost(tasten) -> None:
+    druck = game_keys.Press()
+    assert not druck.happened(6)
+    tasten.tippe(6)
+    assert [druck.happened(6) for _ in range(3)] == [True, False, False]
+    tasten.los()
+    assert not druck.happened(6)
+    tasten.getippt.add(6)                           # zwischen zwei Fragen hinunter und hinauf
+    assert [druck.happened(6) for _ in range(2)] == [True, False]
+
+
+def test_what_was_pressed_outside_the_game_does_not_count(tasten) -> None:
+    druck = game_keys.Press()
+    druck.happened(6)
+    druck.forget()
+    tasten.getippt.add(6)                           # Maus 5 im Browser
+    assert not druck.happened(6) and not druck.happened(6)
+    tasten.tippe(6)
+    assert druck.happened(6)
+
+
+def test_a_key_with_ctrl_needs_ctrl(tasten) -> None:
+    druck = game_keys.Press()
+    druck.happened(71, 2)
+    tasten.tippe(71)
+    assert not druck.happened(71, 2)
+    tasten.los()
+    druck.happened(71, 2)
+    tasten.unten.add(0x11)
+    tasten.tippe(71)
+    assert druck.happened(71, 2)
+
+
+# --- Im Hintergrund ---------------------------------------------------------- #
+
+@pytest.fixture
+def spiel(qapp, monkeypatch, tasten):
+    """Das Spiel ist vorn; ``druecke(code)`` drückt und lässt los, gelesen wird
+    ``.bild``, und ``.bilder`` zählt die Aufnahmen."""
+    stand = SimpleNamespace(liga="Covens", konto="A", bild=_bild("859.339"), vorn=True, bilder=0,
+                            gemeldet=[])
+
+    def aufnehmen():
+        stand.bilder += 1
+        return stand.bild
     monkeypatch.setattr(api, "game_is_foreground", lambda: stand.vorn)
-    monkeypatch.setattr(api, "grab_game_window", lambda: stand.bild)
-    stand.gemeldet = []
+    monkeypatch.setattr(api, "grab_game_window", aufnehmen)
     stand.gold = live.GoldListener(lambda: stand.gemeldet.append(1))
-    stand.kontext = SimpleNamespace(current_area=lambda: stand.gebiet, account_name=lambda: "A",
+    stand.kontext = SimpleNamespace(account_name=lambda: stand.konto,
                                     current_league=lambda: stand.liga)
-    stand.module = [extras.Extra("gold", "", "", "", None, None, wants_key=stand.gold.wants_key,
-                                 listener=stand.gold)]
-    monkeypatch.setattr(loader, "loaded", lambda: stand.module)
+
+    def druecke(code: int = 6) -> None:
+        stand.gold.check()
+        tasten.tippe(code)
+        stand.gold.check()
+        tasten.los()
+        stand.gold.check()
+        if stand.gold._gleich.isActive():           # die halbe Sekunde ist um
+            stand.gold._gleich.stop()
+            stand.gold.read_inventory()
+    stand.druecke = druecke
+    stand.gold.started(stand.kontext)
     yield stand
     stand.gold.stop()
 
 
-def _an(spiel) -> bool:
-    spiel.gold.check()
-    return bool(spiel.gold._hotkey.active)
+def _gelesen() -> list[int]:
+    return [r.gold for r in gl.load("A").get("Covens", [])]
 
 
-@pytest.mark.parametrize("ereignis", ["zone_changed", "items_updated", "log_lines", "switched"])
-def test_the_key_works_without_the_window(spiel, ereignis) -> None:
-    assert not spiel.gold.wants_key()                   # das Programm startet erst
-    getattr(spiel.gold, ereignis)(*[spiel.kontext, None][:1 if ereignis == "switched" else 2])
-    assert spiel.gold._timer.isActive() and _an(spiel)
-    spiel.gold.stop()
-    assert not spiel.gold._hotkey.active and not spiel.gold.wants_key()
-
-
-def test_one_press_is_one_reading_and_nothing_in_the_game(spiel) -> None:
-    spiel.gold.watch(spiel.kontext)
-    assert _an(spiel)
-    _Hotkey.vergeben["^"].callback()
-    assert [r.gold for r in gl.load("A")["Covens"]] == [859339]
+def test_opening_the_inventory_is_one_picture_and_one_reading(spiel) -> None:
+    assert spiel.gold._takt.isActive()
+    spiel.druecke()
+    assert spiel.bilder == 1 and _gelesen() == [859339]
     assert spiel.gold.note.endswith("859,339 gold read") and spiel.gemeldet
+    spiel.druecke(73)                               # eine andere Taste
+    assert spiel.bilder == 1
+
+
+def test_the_picture_waits_until_the_inventory_stands(spiel, tasten) -> None:
+    spiel.gold.check()
+    tasten.tippe(6)
+    spiel.gold.check()
+    assert spiel.bilder == 0 and spiel.gold._gleich.isActive()
+    assert spiel.gold._gleich.interval() >= 300 and spiel.gold._gleich.isSingleShot()
+
+
+def test_closing_it_says_nothing(spiel) -> None:
+    spiel.druecke()
     spiel.bild = _bild("")
-    spiel.gold.pressed()
+    spiel.druecke()
+    assert spiel.bilder == 2 and _gelesen() == [859339]
+    assert spiel.gold.note.endswith("859,339 gold read")
+
+
+def test_if_it_never_works_the_window_says_so(spiel) -> None:
     spiel.bild = None
-    spiel.gold.pressed()
-    assert len(gl.load("A")["Covens"]) == 1 and "no gold found" in spiel.gold.note
+    spiel.druecke()
+    assert "no gold seen yet" in spiel.gold.note and _gelesen() == []
+
+
+def test_only_the_game_in_front_counts(spiel, tasten) -> None:
+    spiel.vorn = False
+    spiel.druecke()
+    assert spiel.bilder == 0
+    spiel.vorn = True
+    spiel.gold.check()
+    tasten.tippe(6)
+    spiel.gold.check()
+    spiel.vorn = False                              # gleich danach weggewechselt
+    spiel.gold.read_inventory()
+    assert spiel.bilder == 0
+
+
+def test_the_same_button_in_the_browser_is_not_read_later(spiel, tasten) -> None:
+    spiel.gold.check()
+    spiel.vorn = False
+    spiel.gold.check()
+    tasten.getippt.add(6)
+    spiel.gold.check()
+    spiel.vorn = True
+    spiel.gold.check()
+    assert not spiel.gold._gleich.isActive()
+
+
+def test_switched_off_nothing_is_read(spiel) -> None:
+    api.settings().setValue(live.INVENTORY.key, "false")
+    spiel.gold.settings_changed()
+    spiel.druecke()
+    assert spiel.bilder == 0
+    api.settings().setValue(live.INVENTORY.key, "true")
+    spiel.gold.stop()
+    assert not spiel.gold._takt.isActive()
+    spiel.gold.switched(spiel.kontext)              # das Modul wieder eingeschaltet
+    spiel.druecke()
+    assert spiel.bilder == 1
+
+
+def test_the_extra_key_reads_at_once_and_says_when_there_is_nothing(spiel) -> None:
+    api.settings().setValue(live.KEY, "key:0:117:F6")
+    spiel.gold.settings_changed()
+    spiel.druecke(117)
+    assert _gelesen() == [859339]
+    spiel.bild = _bild("")
+    spiel.druecke(117)
+    assert spiel.bilder == 2 and "no gold found" in spiel.gold.note
+
+
+@pytest.mark.parametrize("fehlt", ["liga", "konto"])
+def test_without_account_or_league_nothing_is_saved(spiel, fehlt) -> None:
+    setattr(spiel, fehlt, "")
+    spiel.druecke()
+    assert "not saved" in spiel.gold.note
+    assert not list(gl.path("A").parent.glob("gold-*"))
 
 
 def test_a_reading_that_could_not_be_saved_says_so(spiel, monkeypatch) -> None:
-    spiel.gold.watch(spiel.kontext)
     monkeypatch.setattr(gl, "add", lambda *a: False)
-    spiel.gold.pressed()
-    assert "not saved" in spiel.gold.note
+    spiel.druecke()
+    assert "see the log file" in spiel.gold.note
 
 
-def test_the_key_is_only_ours_in_the_game_and_outside_the_mine(spiel) -> None:
-    spiel.gold.watch(spiel.kontext)
-    assert _an(spiel)
-    spiel.vorn = False
-    assert not _an(spiel)
-    spiel.vorn = True
-    assert _an(spiel)
-    spiel.gebiet = "Delve_Main"
-    assert not _an(spiel) and not extras.key_wanted()   # dann nimmt sie der Ring
-    spiel.gebiet = "Hideout"
-    assert extras.key_wanted() and _an(spiel)           # hier gibt er sie her
-
-
-def test_the_others_come_first(spiel, monkeypatch) -> None:
-    spiel.gold.watch(spiel.kontext)
-    assert _an(spiel)
-    monkeypatch.setattr(extras, "_reserved", True)      # die Taste für Karten
-    assert not _an(spiel)
-    monkeypatch.setattr(extras, "_reserved", False)
-    assert _an(spiel)
-    will = [True]
-    spiel.module.append(extras.Extra("k", "", "", "", None, None, wants_key=lambda: will[0]))
-    assert not _an(spiel)
-    will[0] = False
-    assert _an(spiel)
-
-
-def test_another_program_with_that_key_is_named_only_after_a_while(spiel) -> None:
-    spiel.gold.watch(spiel.kontext)
-    _Hotkey.fremd = True
-    for _ in range(live._GEDULD - 1):
-        spiel.gold.check()
-    assert spiel.gold.note == ""
-    spiel.gold.check()
-    assert "already used by another program" in spiel.gold.note
-
-
-def test_a_new_key_counts_at_once_and_none_switches_it_off(spiel) -> None:
-    spiel.gold.watch(spiel.kontext)
-    assert _an(spiel)
-    spiel.gold.set_key("key:0:117:F6")
-    assert _an(spiel) and list(_Hotkey.vergeben) == ["key:0:117:F6"]
-    spiel.gold.set_key("")
-    assert not _an(spiel) and not _Hotkey.vergeben and live.key() == ""
-
-
-def test_kingsmarch_passes_a_picture_of_the_inventory_on(spiel, monkeypatch) -> None:
-    spiel.gold.watch(spiel.kontext)
-    from pvx_kingsmarch.recruit_panel import RecruitPanel
-    panel = RecruitPanel(lambda: "Covens", lambda: "", grab=lambda: spiel.bild)
-    panel.read_now()
-    assert gl.load("A")["Covens"][0].gold == 859339 and panel.status.text() == ""
-    spiel.bild = _bild("")
-    panel.read_now()
-    assert "No list of workers found" in panel.status.text()
-    assert len(gl.load("A")["Covens"]) == 1
+def test_the_game_keeps_its_key_and_the_other_modules_theirs() -> None:
+    quelle = "".join(p.read_text(encoding="utf-8") for p in Path(gold.__file__).parent.glob("*.py"))
+    assert "GlobalHotkey" not in quelle and "wants_key" not in quelle
 
 
 # --- Fenster --------------------------------------------------------------- #
@@ -394,13 +506,23 @@ def test_the_window_follows_into_another_league(fenster) -> None:
     fenster.liga = "Standard"
     w.refresh()
     assert _eintraege(w) == ["Standard, Coven (playing now)", "Covens"]
-    assert w.tiles.tiles == [] and "Every press adds a point" in w.graph._empty
+    assert w.tiles.tiles == [] and "in the game with Mouse 5" in w.graph._empty
 
 
-def test_without_a_key_the_window_says_so(fenster) -> None:
+def test_the_empty_graph_says_how_to_begin(fenster, ini) -> None:
     w = fenster.auf()
+    w.inventory_box.setChecked(False)
+    assert not api.switch_on(live.INVENTORY) and not fenster.listener._an
+    assert "switched off" in w.graph._empty
+    w.key_combo.setCurrentIndex(1)
+    assert live.extra_key() == "^" and "press ^" in w.graph._empty and fenster.listener._taste
     w.key_combo.setCurrentIndex(0)
-    assert live.key() == "" and "Choose a key" in w.graph._empty
+    ini.unlink()
+    fenster.listener = live.GoldListener()
+    w = fenster.auf()
+    assert not w.inventory_box.isChecked()          # gemerkt
+    w.inventory_box.setChecked(True)
+    assert "did not find your inventory key" in w.graph._empty
 
 
 def test_without_known_seasons_the_first_reading_starts_the_axis(fenster, monkeypatch) -> None:
@@ -413,19 +535,17 @@ def test_without_known_seasons_the_first_reading_starts_the_axis(fenster, monkey
     assert [r.gold for r in w.graph._readings] == [100, 300]
 
 
-def test_a_reading_reaches_the_open_window(hauptfenster, monkeypatch) -> None:
+def test_it_runs_with_the_program_and_reaches_an_open_window(hauptfenster, monkeypatch) -> None:
     monkeypatch.setattr(api, "game_is_foreground", lambda: False)
     win = hauptfenster(gold.EXTRA)
+    win.ask_about_new_extras()                      # main.py ruft es nach dem Start
+    assert gold.current_window() is None and gold.LISTENER._takt.isActive()
+    monkeypatch.setattr(win, "_active_league", lambda: "Covens")
+    monkeypatch.setattr(gold.LISTENER, "_kontext", win._extra_context())
     win._extra_actions["gold"].trigger()
     w = gold.current_window()
     monkeypatch.setattr(api, "grab_game_window", lambda: _bild("12.045"))
-    gold.LISTENER.pressed()
+    gold.LISTENER.read_now()
     assert w.tiles.tiles[0].value == "12,045" and w.note.text().endswith("12,045 gold read")
     gold.close()
-    assert gold.current_window() is None and not gold.LISTENER._timer.isActive()
-
-
-def test_kingsmarch_needs_the_interface_that_passes_pictures_on() -> None:
-    from pathlib import Path
-    angaben = json.loads(Path(kingsmarch.__file__).with_name("extra.json").read_text(encoding="utf-8"))
-    assert angaben["api"] == "1.1"
+    assert gold.current_window() is None and not gold.LISTENER._takt.isActive()

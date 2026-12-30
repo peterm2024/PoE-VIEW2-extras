@@ -84,9 +84,9 @@ XP is only recorded while this extra is loaded. It cannot be filled in later.
 
 ![Gold over the season](docs/screenshots/gold.png)
 
-- In the game, open your inventory and press the hotkey (the key left of 1,
-  unless you choose another). That adds a point to the graph. The more often you
-  do it, the more exact it gets.
+- Open your inventory in the game as always. PoE-VIEW2 reads your gold and adds
+  it to the graph. The more often you do it, the more exact it gets.
+- Nothing to set up: PoE-VIEW2 knows your inventory key from the game's settings.
 - It works while PoE-VIEW2 runs, the window can stay closed.
 - The graph spans the whole season. Earlier leagues are kept.
 - Right-click saves it as a picture.
@@ -140,8 +140,9 @@ Dust values come from [poedb.tw](https://poedb.tw/us/Kingsmarch).
 
 ## Reading the screen
 
-The hotkeys in Delve, Gold and Kingsmarch take one picture of the game per key
-press, as GGG's rules allow, and read it on your computer. It is never sent
+The hotkeys in Delve and Kingsmarch, and your inventory key with Gold, take one
+picture of the game per key press, as GGG's rules allow, and read it on your
+computer. It is never sent
 anywhere. Pictures from Delve and Kingsmarch that could not be read completely
 are kept in PoE-VIEW2's log folder, the last 20 of them.
 

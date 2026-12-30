@@ -1,14 +1,10 @@
-"""Die Taste (ARCHITEKTUR §4.103): läuft, solange das Modul an ist, auch ohne
-sein Fenster. Ein Druck ist ein Bild, und im Spiel erscheint nichts.
+"""Liest das Gold, wenn man das Inventar öffnet (ARCHITEKTUR §4.103).
 
-Ab Werk ist es dieselbe Taste wie bei Delve, Kingsmarch und den Karten,
-Windows gibt sie aber nur einmal her. Gold ist der Letzte in der Reihe:
-
-- In der Mine gehört sie dem Ring. Der meldet sich nicht über ``wants_key``,
-  er nimmt sie, wenn sonst niemand will.
-- Will sie jemand anderes, lässt Gold sie los. Kingsmarch reicht ein Bild,
-  mit dem es nichts anfangen kann, weiter (``picture_taken``).
-- Überall sonst will Gold sie, und der Ring gibt sie her.
+Peter, 2026-12-30: "Können wir das nicht abfangen? Beim Inventar öffnen einen
+Screen-Capture machen?" Es läuft, solange das Modul an ist, auch ohne sein
+Fenster. Ein Druck ist höchstens ein Bild (GGG: "once per manual key press"),
+und im Spiel erscheint nichts. Beim Schließen steht kein Gold da, dann
+passiert nichts.
 """
 
 from __future__ import annotations
@@ -18,119 +14,106 @@ from collections.abc import Callable
 from datetime import datetime
 
 from PySide6.QtCore import QTimer
-from PySide6.QtGui import QImage
 
 from poe_view.extras import api
 from pvx_gold import gold_log
+from pvx_gold.game_keys import InventoryKey, Press
 from pvx_gold.reading import read_gold
 
 log = logging.getLogger(__name__)
 
-KEY = "extras/gold/key"
-_HOTKEY_ID = 0xD34          # 0xD31 Delve, 0xD32 Kingsmarch, 0xD33 Karten
-_TAKT_MS = 300
-# Bis dahin gibt der andere sie her; danach hat sie ein fremdes Programm.
-_GEDULD = 10
-_MINE = "delve_main"
+INVENTORY = api.ExtraSwitch("extras/gold/inventory", "", True)
+KEY = "extras/gold/extra_key"
+_TAKT_MS = 30
+_AUFGEHEN_MS = 500          # so lange darf das Inventar brauchen, bis es dasteht
 
 
-def key() -> str:
-    return str(api.settings().value(KEY, api.LEFT_OF_ONE))
+def extra_key() -> str:
+    return str(api.settings().value(KEY, ""))
 
 
 class GoldListener(api.ExtraListener):
     def __init__(self, changed: Callable[[], None] = lambda: None) -> None:
         self._changed = changed
         self._kontext: api.ExtraContext | None = None
-        self._timer: QTimer | None = None           # erst mit laufendem Programm
-        self._hotkey: api.GlobalHotkey | None = None
-        self._taste = ""
-        self._gescheitert = 0
-        self._frage_laeuft = False
+        self._takt: QTimer | None = None            # erst mit laufendem Programm
+        self._gleich: QTimer | None = None
+        self.inventory = InventoryKey()
+        self._inventar, self._eigene = Press(), Press()
+        self._an, self._taste = True, None
+        self._geklappt = False
         self.note = ""                              # steht im Fenster
 
-    # --- Ereignisse: Jedes sagt, dass das Programm läuft ------------------- #
+    # --- Laufen ------------------------------------------------------------ #
 
-    def zone_changed(self, context: api.ExtraContext, zone: api.ZoneChange) -> None:
-        self.watch(context)
-        self._changed()             # vielleicht eine andere Liga
-
-    def items_updated(self, context: api.ExtraContext, update: api.ItemsUpdate) -> None:
-        self.watch(context)
-
-    def log_lines(self, context: api.ExtraContext, lines: list[str]) -> None:
+    def started(self, context: api.ExtraContext) -> None:
         self.watch(context)
 
     def switched(self, context: api.ExtraContext) -> None:
-        self.watch(context)
+        self.watch(context)             # eben wieder eingeschaltet
 
-    def picture_taken(self, picture: QImage) -> bool:
-        return self._eintragen(picture)
-
-    # --- Taste ------------------------------------------------------------- #
+    def zone_changed(self, context: api.ExtraContext, zone: api.ZoneChange) -> None:
+        self._changed()                 # vielleicht eine andere Liga
 
     def watch(self, context: api.ExtraContext) -> None:
         self._kontext = context
-        if self._timer is None:
-            self._taste = key()
-            self._hotkey = api.GlobalHotkey(self.pressed, _HOTKEY_ID)
-            self._timer = QTimer()
-            self._timer.setInterval(_TAKT_MS)
-            self._timer.timeout.connect(self.check)
-        if not self._timer.isActive():
-            self._timer.start()
+        self.settings_changed()
+        if self._takt is None:
+            self._takt, self._gleich = QTimer(), QTimer()
+            self._takt.setInterval(_TAKT_MS)
+            self._takt.timeout.connect(self.check)
+            self._gleich.setSingleShot(True)
+            self._gleich.setInterval(_AUFGEHEN_MS)
+            self._gleich.timeout.connect(self.read_inventory)
+        if not self._takt.isActive():
+            self._takt.start()
 
     def stop(self) -> None:
-        if self._timer is not None:
-            self._timer.stop()
-            self._hotkey.unregister()
+        if self._takt is not None:
+            self._takt.stop()
+            self._gleich.stop()
 
-    def set_key(self, name: str) -> None:
-        api.settings().setValue(KEY, name)
-        self._taste, self._gescheitert, self.note = name, 0, ""
-        if self._hotkey is not None:
-            self._hotkey.unregister()
+    def settings_changed(self) -> None:
+        self._an, name = api.switch_on(INVENTORY), extra_key()
+        self._taste = api.virtual_key(name) if name else None
 
-    def wants_key(self) -> bool:
-        """Auch die Antwort an die anderen Module (``Extra.wants_key``)."""
-        if (self._frage_laeuft or not self._taste or self._timer is None
-                or not self._timer.isActive() or not api.game_is_foreground()
-                or self._kontext.current_area().lower() == _MINE):
-            return False
-        self._frage_laeuft = True           # sonst fragte die Frage uns selbst
-        try:
-            return not api.key_wanted()
-        finally:
-            self._frage_laeuft = False
+    # --- Tasten ------------------------------------------------------------ #
 
     def check(self) -> None:
-        if not self.wants_key():
-            self._gescheitert = 0
-            self._hotkey.unregister()
-        elif not self._hotkey.active:
-            if self._hotkey.register(self._taste):
-                self._gescheitert = 0
-                return
-            self._gescheitert += 1
-            if self._gescheitert == _GEDULD:
-                self._sagen(f"{api.key_label(self._taste)} is already used by another program.")
+        if not api.game_is_foreground():
+            self._inventar.forget()
+            self._eigene.forget()
+            return
+        code = self.inventory.code() if self._an else 0
+        if code and self._inventar.happened(code):
+            self._gleich.start()
+        if self._taste is not None and self._eigene.happened(self._taste[1], self._taste[0]):
+            self.read_now()
 
     # --- Lesen ------------------------------------------------------------- #
 
-    def pressed(self) -> None:
-        bild = api.grab_game_window()
-        if bild is None or not self._eintragen(bild):
+    def read_inventory(self) -> None:
+        if api.game_is_foreground() and not self._lesen() and not self._geklappt:
+            self._sagen(f"{datetime.now():%H:%M}: inventory key pressed, but no gold seen yet.")
+
+    def read_now(self) -> None:
+        """Die eigene Taste: Wer sie drückt, will wissen, wenn nichts da war."""
+        if not self._lesen():
             self._sagen(f"{datetime.now():%H:%M}: no gold found. Is your inventory open?")
 
-    def _eintragen(self, bild: QImage) -> bool:
-        """Ob Gold auf dem Bild stand."""
-        gold = read_gold(bild)
-        if gold is None or self._kontext is None:
+    def _lesen(self) -> bool:
+        """Ein Bild. Ob Gold darauf stand."""
+        bild = api.grab_game_window()
+        gold = read_gold(bild) if bild is not None else None
+        if gold is None:
             return False
-        jetzt = datetime.now()
-        liga = self._kontext.current_league() or api.UNKNOWN_LEAGUE
-        gut = gold_log.add(self._kontext.account_name(), liga, gold_log.Reading(jetzt, gold))
-        log.info("Gold: %s gelesen", gold)
+        self._geklappt = True
+        jetzt, konto = datetime.now(), self._kontext.account_name()
+        liga = self._kontext.current_league()
+        if not konto or not liga:
+            self._sagen(f"{gold:,} gold read but not saved, PoE-VIEW2 does not know your league yet.")
+            return True
+        gut = gold_log.add(konto, liga, gold_log.Reading(jetzt, gold))
         self._sagen(f"{jetzt:%H:%M}: {gold:,} gold read" if gut else
                     f"{gold:,} gold read but not saved, see the log file.")
         return True
