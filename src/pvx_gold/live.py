@@ -16,7 +16,7 @@ from datetime import datetime
 from PySide6.QtCore import QTimer
 
 from poe_view.extras import api
-from pvx_gold import gold_log
+from pvx_gold import game_keys, gold_log
 from pvx_gold.game_keys import InventoryKey, Press
 from pvx_gold.reading import read_gold
 
@@ -79,22 +79,29 @@ class GoldListener(api.ExtraListener):
 
     # --- Tasten ------------------------------------------------------------ #
 
+    def _gilt(self, code: int) -> bool:
+        """Ob das Spiel diese Taste gerade bekommt. Maustasten nimmt es schon, wenn
+        der Zeiger darüber steht, auch ohne das aktive Fenster zu sein (Peter,
+        2026-12-30: "ich konnte das Inventar trotzdem per Mausklick öffnen")."""
+        return api.game_is_foreground() or code in game_keys.MOUSE and game_keys.game_under_cursor()
+
     def check(self) -> None:
-        if not api.game_is_foreground():
-            self._inventar.forget()
-            self._eigene.forget()
-            return
         code = self.inventory.code() if self._an else 0
-        if code and self._inventar.happened(code):
+        if not code or not self._gilt(code):
+            self._inventar.forget()
+        elif self._inventar.happened(code):
             self._gleich.start()
-        if self._taste is not None and self._eigene.happened(self._taste[1], self._taste[0]):
+        if self._taste is None or not self._gilt(self._taste[1]):
+            self._eigene.forget()
+        elif self._eigene.happened(self._taste[1], self._taste[0]):
             self.read_now()
 
     # --- Lesen ------------------------------------------------------------- #
 
     def read_inventory(self) -> None:
-        if api.game_is_foreground() and not self._lesen() and not self._geklappt:
-            self._sagen(f"{datetime.now():%H:%M}: inventory key pressed, but no gold seen yet.")
+        if self._gilt(self.inventory.code()) and not self._lesen() and not self._geklappt:
+            self._sagen(f"{datetime.now():%H:%M}: inventory key pressed, no gold seen. "
+                        "That is normal when you close it.")
 
     def read_now(self) -> None:
         """Die eigene Taste: Wer sie drückt, will wissen, wenn nichts da war."""

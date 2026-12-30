@@ -21,6 +21,7 @@ _NAMEN = {1: "the left mouse button", 2: "the right mouse button", 4: "the middl
           5: "Mouse 4", 6: "Mouse 5", 9: "Tab", 13: "Enter", 16: "Shift", 17: "Ctrl", 18: "Alt",
           32: "Space", **{112 + n: f"F{n + 1}" for n in range(12)},
           **{96 + n: f"Num {n}" for n in range(10)}}
+MOUSE = frozenset({1, 2, 4, 5, 6})
 # ALT, CTRL, SHIFT wie in PoE-VIEW2 (Bits von RegisterHotKey) → Tastencode
 _UMSCHALT = {1: 0x12, 2: 0x11, 4: 0x10}
 
@@ -64,6 +65,22 @@ def key_state(code: int) -> tuple[bool, bool]:
     import ctypes
     stand = ctypes.windll.user32.GetAsyncKeyState(code)
     return bool(stand & 0x8000), bool(stand & 1)
+
+
+def game_under_cursor() -> bool:
+    """Ob die Maus über dem Spiel steht und kein anderes Fenster dazwischenliegt."""
+    if sys.platform != "win32":
+        return False
+    import ctypes
+    from ctypes import wintypes
+    user32 = ctypes.windll.user32
+    user32.WindowFromPoint.argtypes, user32.WindowFromPoint.restype = [wintypes.POINT], wintypes.HWND
+    stelle, name = wintypes.POINT(), ctypes.create_unicode_buffer(64)
+    if not user32.GetCursorPos(ctypes.byref(stelle)):
+        return False
+    fenster = user32.WindowFromPoint(stelle)
+    return bool(fenster and user32.GetClassNameW(wintypes.HWND(fenster), name, 64)
+                and name.value == "POEWindowClass")
 
 
 class Press:

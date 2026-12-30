@@ -339,12 +339,13 @@ def spiel(qapp, monkeypatch, tasten):
     """Das Spiel ist vorn; ``druecke(code)`` drückt und lässt los, gelesen wird
     ``.bild``, und ``.bilder`` zählt die Aufnahmen."""
     stand = SimpleNamespace(liga="Covens", konto="A", bild=_bild("859.339"), vorn=True, bilder=0,
-                            gemeldet=[])
+                            gemeldet=[], darueber=False)
 
     def aufnehmen():
         stand.bilder += 1
         return stand.bild
     monkeypatch.setattr(api, "game_is_foreground", lambda: stand.vorn)
+    monkeypatch.setattr(game_keys, "game_under_cursor", lambda: stand.darueber)
     monkeypatch.setattr(api, "grab_game_window", aufnehmen)
     stand.gold = live.GoldListener(lambda: stand.gemeldet.append(1))
     stand.kontext = SimpleNamespace(account_name=lambda: stand.konto,
@@ -397,7 +398,7 @@ def test_closing_it_says_nothing(spiel) -> None:
 def test_if_it_never_works_the_window_says_so(spiel) -> None:
     spiel.bild = None
     spiel.druecke()
-    assert "no gold seen yet" in spiel.gold.note and _gelesen() == []
+    assert "no gold seen" in spiel.gold.note and _gelesen() == []
 
 
 def test_only_the_game_in_front_counts(spiel, tasten) -> None:
@@ -410,6 +411,25 @@ def test_only_the_game_in_front_counts(spiel, tasten) -> None:
     spiel.gold.check()
     spiel.vorn = False                              # gleich danach weggewechselt
     spiel.gold.read_inventory()
+    assert spiel.bilder == 0
+
+
+def test_a_mouse_button_counts_as_soon_as_the_mouse_is_over_the_game(spiel, ini) -> None:
+    """Das Spiel öffnet das Inventar dann auch, ohne aktiv zu sein."""
+    spiel.vorn, spiel.darueber = False, True
+    spiel.druecke()
+    assert _gelesen() == [859339]
+    ini.write_text("open_inventory_panel=73", encoding="utf-8")
+    spiel.gold.inventory = game_keys.InventoryKey()
+    spiel.druecke(73)                               # die Tastatur gehört dem aktiven Fenster
+    assert spiel.bilder == 1
+
+
+def test_the_extra_key_needs_the_game_too(spiel) -> None:
+    api.settings().setValue(live.KEY, "key:0:117:F6")
+    spiel.gold.settings_changed()
+    spiel.vorn, spiel.darueber = False, True
+    spiel.druecke(117)
     assert spiel.bilder == 0
 
 

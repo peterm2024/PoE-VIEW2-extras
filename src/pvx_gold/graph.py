@@ -170,9 +170,10 @@ class GoldGraph(QWidget):
         letzter, wert = punkte[-1], f"{self._readings[-1].gold:,}"
         breite, hoch = self.fontMetrics().horizontalAdvance(wert) + 4, self.fontMetrics().height()
         links = min(max(flaeche.left() + 2, letzter.x() - breite / 2), self.width() - breite - 2)
+        schild = QRectF(links, letzter.y() - hoch - 7, breite, hoch)
+        maler.fillRect(schild, grund)           # sonst läuft die Heute-Linie hindurch
         maler.setPen(text)
-        maler.drawText(QRectF(links, letzter.y() - hoch - 7, breite, hoch),
-                       Qt.AlignmentFlag.AlignCenter, wert)
+        maler.drawText(schild, Qt.AlignmentFlag.AlignCenter, wert)
 
     # --- Maus -------------------------------------------------------------- #
 

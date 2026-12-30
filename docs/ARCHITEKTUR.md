@@ -1614,7 +1614,10 @@ Delve und Kingsmarch wird sie nicht: Dann bekäme das Spiel sie nicht mehr, und 
 Maustasten geht es gar nicht. Raw Input wie beim Mausrad (§4.84) ginge, aber ein
 Programm kann sich je Gerät nur einmal anmelden, Gold und Kingsmarch nähmen es
 einander weg. Eine halbe Sekunde nach dem Druck entsteht das Bild, dann steht das
-Inventar. Beim Schließen steht nichts da, und es passiert nichts.
+Inventar. Beim Schließen steht nichts da, und es passiert nichts. Eine Maustaste
+zählt schon, wenn der Zeiger über dem Spiel steht: Das Spiel öffnet das Inventar dann
+auch, ohne das aktive Fenster zu sein (Peter, 2026-12-30). Eine Taste der Tastatur
+bekommt nur das aktive Fenster.
 
 GGG erlaubt das Lesen "only once per manual key press". So ist es hier, bestätigt hat
 GGG diesen Fall aber nicht. Darum das Häkchen im Fenster, dessen Tooltip sagt, was
