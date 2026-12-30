@@ -565,7 +565,7 @@ class _Taste:
 @pytest.fixture
 def welt(qapp, monkeypatch):
     """Gebiet, Vordergrund, Maus und Bild von Hand."""
-    stand = {"area": rp.AREA_ID, "vorn": True, "maus": False, "bild": _bild(ZEILEN), "hafen": None, "schiffe": None,
+    stand = {"area": rp.AREA_ID, "vorn": True, "maus": False, "esc": False, "bild": _bild(ZEILEN), "hafen": None, "schiffe": None,
              "karten": None}
     monkeypatch.setattr(rp.ports, "read_port", lambda bild: stand["hafen"])
     monkeypatch.setattr(rp.ships, "read_ships", lambda bild: stand["schiffe"])
@@ -575,6 +575,7 @@ def welt(qapp, monkeypatch):
     monkeypatch.setattr(api, "game_is_foreground", lambda: stand["vorn"])
     monkeypatch.setattr(api, "game_to_screen", lambda rechteck: rechteck)
     monkeypatch.setattr(rp, "left_button_down", lambda: stand["maus"])
+    monkeypatch.setattr(rp, "escape_pressed", lambda: stand["esc"])
     monkeypatch.setattr(api, "grab_game_window", lambda bereich=None: stand["bild"])
     return stand
 
@@ -633,9 +634,9 @@ def test_at_a_station_green_marks_who_belongs_there(panel, welt) -> None:
     # 191 gegen 122 je Rang: Auch an Bord ist er zu teuer, also kein Rat dorthin.
     assert "better used" not in emelie.text() and DASH_OK not in emelie.styleSheet()
     assert "<b>Smelting IV</b> · 957/h<br>612 Bismuth/h" in emelie.text()     # was er HIER schafft
-    assert "💤 idle, 581/h is 19% cheaper" in emelie.text()
-    for passt, rat in ((arjan, "use first"), (stefaan, "use 2nd, 581/h is 2% cheaper"),
-                       (sebire, "use 3rd, 581/h is 8% cheaper")):
+    assert "💤 idle, III at 581/h is cheaper" in emelie.text()
+    for passt, rat in ((arjan, "use first"), (stefaan, "use 2nd</span>"),
+                       (sebire, "use 3rd</span>")):
         assert rat in passt.text() and DASH_OK in passt.styleSheet()
         assert "better used" not in passt.text()
     assert "461 Bismuth/h, 1,260 gold/1k" in arjan.text()
@@ -654,7 +655,7 @@ def test_who_costs_more_than_they_bring_should_idle(panel, welt) -> None:
     welt["bild"] = _fenster("Farming", [teuer, FREI[3]], ())
     panel.read_now()
     lang, gut = panel.overlay.labels
-    assert "💤 idle, 319/h is 42% cheaper" in lang.text() and DASH_OK not in lang.styleSheet()
+    assert "💤 idle, IV at 319/h is cheaper" in lang.text() and DASH_OK not in lang.styleSheet()
     assert "use first" in gut.text() and DASH_OK in gut.styleSheet()
 
 
@@ -668,7 +669,7 @@ def test_without_ore_it_still_says_who_is_too_expensive(panel, welt) -> None:
         panel.read_now()
         guenstig, lisanne = panel.overlay.labels
         assert "use first" in guenstig.text() and DASH_OK in guenstig.styleSheet()
-        assert "💤 idle, 366/h is 87% cheaper" in lisanne.text()
+        assert "💤 idle, V at 366/h is cheaper" in lisanne.text()
         assert DASH_OK not in lisanne.styleSheet()
         assert ("No ore left right now" in panel.status.text()) == sagt_es
     # Die Menge steht auch ohne Erz da, für das Erz, das zuerst drankommt.
@@ -715,11 +716,13 @@ def test_a_port_under_the_mouse_is_read_instead_of_the_list(panel, welt) -> None
     assert "3 workers read" in panel.status.text()
 
 
-def test_a_click_takes_the_labels_away(panel, welt) -> None:
+@pytest.mark.parametrize("womit", ["maus", "esc"])
+def test_a_click_or_esc_takes_the_labels_away(panel, welt, womit) -> None:
+    """Peter, 2026-12-30: "Ich verlasse meistens die verschiedenen Stationen mit 'ESC'"."""
     panel.read_now()
     panel.overlay._geklickt()
     assert not panel.overlay.isHidden()
-    welt["maus"] = True
+    welt[womit] = True
     panel.overlay._geklickt()
     assert panel.overlay.isHidden() and not panel.overlay._klick.isActive()
 
@@ -755,6 +758,52 @@ def test_pictures_are_kept_only_when_they_teach_something(panel, welt) -> None:
     [bild] = text_recognition.unread_dir().glob("*.png")
     assert bild.name.startswith("recruits-")
     assert QImage(str(bild)).width() < 700              # nur die Liste
+    bild.unlink()
+    panel.read_now()                                    # den kennt es jetzt
+    assert not list(text_recognition.unread_dir().glob("*.png"))
+
+
+def test_an_esc_from_before_does_not_count(panel, welt, monkeypatch) -> None:
+    """Windows merkt sich einen Tastendruck, bis jemand danach fragt."""
+    gefragt: list[bool] = []
+    monkeypatch.setattr(rp, "escape_pressed", lambda: not gefragt and not gefragt.append(True))
+    panel.read_now()
+    panel.overlay._geklickt()
+    assert gefragt and not panel.overlay.isHidden()
+
+
+def test_the_text_makes_room_for_the_bar(panel) -> None:
+    enden = []
+    for balken in (None, (1.0, 1.5)):
+        panel.overlay.pop([(QRect(0, 0, 175, 73), "<b>gjy</b><br>gjy<br>gjy", look.GOOD, balken)])
+        [label] = panel.overlay.labels
+        label.bar = None                                # nur der Text wird gemalt
+        bild = label.grab().toImage()
+        enden.append(max(y for y in range(3, 70) for x in range(5, 170)
+                         if bild.pixelColor(x, y).name() != "#14181d"))
+    ohne, mit = enden
+    assert mit <= ohne - 5 and mit < 73 - 3 - 2 * 4 - 4     # Rand, Strich und Dreieck
+
+
+def test_the_bar_fits_under_the_text(panel, welt) -> None:
+    """Peter, 2026-12-30: "Bau doch auch die Balken ein"."""
+    welt["bild"] = _bild(ZEILEN, eigene=EIGENE)
+    panel.read_now()
+    *raulf, emelie, farmer = panel.overlay.labels
+    assert emelie.bar == (pytest.approx(1), pytest.approx(100 / 67))        # Seeleute: ein Drittel
+    assert farmer.bar == (pytest.approx(1), pytest.approx(100 / 85))
+    welt["bild"] = _fenster("Smelting", FREI, HIER)
+    panel.read_now()
+    ohne = [label for label in panel.overlay.labels if "no rank in" in label.text()]
+    mit = [label for label in panel.overlay.labels if label not in ohne]
+    assert [label.bar for label in ohne] == [None] * 2 and all(label.bar for label in mit)
+    for label in mit:
+        assert label.sizeHint().height() <= label.height(), label.text()
+        bild = label.grab().toImage()
+        # Die Zeile mitten durch den Balken: links grün, rechts rot.
+        y = label.height() - 3 - (4 if label.height() >= 70 else 3)
+        links, rechts = bild.pixelColor(14, y), bild.pixelColor(label.width() - 14, y)
+        assert links.green() > links.red() and rechts.red() > rechts.green()
 
 
 @pytest.mark.parametrize(("area", "vorn", "gehoert_uns"), [

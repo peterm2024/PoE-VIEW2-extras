@@ -7,11 +7,12 @@ import struct
 import pytest
 from PySide6.QtCore import QPoint, QRect, Qt
 from PySide6.QtGui import QPainter
-from tests.test_kingsmarch_recruits import LINKS, ZEILEN, _bild, _grau, panel, welt  # noqa: F401
+from tests.test_kingsmarch_recruits import LINKS, ZEILEN, _bild, _fenster, _grau, panel, welt  # noqa: F401
 
 from pvx_kingsmarch import follow
 from pvx_kingsmarch import recruit_panel as rp
 from pvx_kingsmarch import recruits as r
+from pvx_kingsmarch import workers as w
 from pvx_kingsmarch.recruits import Recruit, Scroll, Skill
 
 ALLE = [((("Farming", 1 + i % 4),), 100 + i) for i in range(17)]      # 17 eigene
@@ -21,7 +22,7 @@ def _seite(oben: int, zeilen: int = len(ALLE), angebote=(), leute=ALLE):
     """Raulfs Fenster, die rechte Liste ab der Zeile ``oben``, mit Scrollbalken."""
     bild = _bild(angebote, eigene=leute[oben:oben + 7])
     maler = QPainter(bild)
-    lang = round(4401 / zeilen)
+    lang = round(4450 / zeilen) - 2
     y = 406 + round((635 - lang) * oben / (zeilen - 6))
     maler.fillRect(LINKS + 756 + 613, y, 6, lang, _grau(2))
     maler.end()
@@ -49,9 +50,9 @@ def test_without_a_clear_scroll_bar_nothing_follows(qapp) -> None:
     assert r.read_recruits(_seite(5, 60)).scroll is None                    # ein Pixel = eine Zeile
     # Steht die Zahl darüber da, geht es auch dann, und sie muss nicht genau stimmen.
     g = r._Grau(_seite(20, 60, leute=ALLE * 4))
-    assert r._scroll(g, LINKS + 756, 60) == Scroll(20, 60)
+    assert r.read_scroll(g, LINKS + 756 + r._BAHN_X, r._BAHN, 60) == Scroll(20, 60)
     g = r._Grau(_seite(9, 16))
-    assert r._scroll(g, LINKS + 756, 18) == Scroll(9, 16)                   # "Show Idle Only"
+    assert r.read_scroll(g, LINKS + 756 + r._BAHN_X, r._BAHN, 18) == Scroll(9, 16)                 # "Show Idle Only"
 
 
 def _arbeiter(i: int, zeile: int = 0) -> Recruit:
@@ -159,3 +160,89 @@ def test_a_list_without_a_scroll_bar_keeps_its_notes_in_place(panel, welt, monke
     panel._gedreht(1)
     assert [label.geometry() for label in panel.overlay.labels] == vorher and len(vorher) == 6
     assert "mouse wheel" not in panel.status.text()
+
+
+def _balken(bild, bahn: r.Track, x: int, oben: int, zeilen: int):
+    """Der Griff eines Scrollbalkens, ``x`` von der linken Kante des Bildes."""
+    maler = QPainter(bild)
+    maler.fillRect(x - 4, bahn.top - 8, 16, bahn.bottom - bahn.top + 16, _grau(150))
+    lang = round(bahn.size / zeilen) - 2
+    platz = bahn.bottom - bahn.top + 1 - lang
+    maler.fillRect(x, bahn.top + round(platz * oben / (zeilen - bahn.at_end)), 6, lang, _grau(2))
+    maler.end()
+    return bild
+
+
+MITTE = 1280
+
+
+def _station(frei: int, hier: int):
+    """11 frei, 6 auf dem Feld, beide Listen ab der genannten Zeile."""
+    bild = _fenster("Farming", ALLE[frei:frei + 6], ALLE[11 + hier:][:6])
+    _balken(bild, w._BAHN, MITTE + w._BAHN_X[False], frei, 11)
+    return _balken(bild, w._BAHN, MITTE + w._BAHN_X[True], hier, 6)
+
+
+@pytest.mark.parametrize("hoehe", [1440, 2160])
+def test_both_lists_of_a_station_have_their_own_scroll_bar(qapp, hoehe: int) -> None:
+    bild = _station(6, 1)
+    if hoehe != 1440:
+        bild = bild.scaledToHeight(hoehe, Qt.TransformationMode.SmoothTransformation)
+    assert w.read_workers(bild).scrolls() == {False: Scroll(6, 11, 5, 6), True: Scroll(1, 6, 5, 6)}
+    assert w.read_workers(_fenster("Mining", ALLE[:3])).scrolls() == {False: None, True: None}
+
+
+def test_the_list_in_the_harbour_shows_four_cards(qapp) -> None:
+    for oben in (0, 2, 4):
+        bild = _balken(_fenster("", ALLE[oben:oben + 4], hafen=True), w._HAFEN_BAHN,
+                       MITTE + w._HAFEN_MITTE + w._HAFEN_BAHN_X, oben, 8)
+        assert w.read_workers(bild).scroll == Scroll(oben, 8, 4, 4)
+    liste = follow.OwnList()
+    liste.read(Scroll(0, 8, 4, 4), [_arbeiter(i, i) for i in range(4)])
+    liste.read(Scroll(4, 8, 4, 4), [_arbeiter(4 + i, i) for i in range(4)])
+    # Die fünfte ist angeschnitten, ihr Hinweis stünde unter dem Fenster.
+    assert not liste.turn(1) and liste.turn(-2) and [a.wage for a in liste.visible()] == [2, 3, 4, 5]
+
+
+def test_at_a_station_only_the_list_under_the_mouse_moves(panel, welt, monkeypatch) -> None:  # noqa: F811
+    """Peter, 2026-12-30: "es ist überall eine Karte pro Rasten"."""
+    monkeypatch.setattr(panel.wheel, "start", lambda: None)
+    maus = {"wo": QPoint(MITTE + 250, 700)}
+    monkeypatch.setattr(rp.QCursor, "pos", lambda: maus["wo"])
+
+    def loehne(hier: bool) -> list[tuple[int, int]]:
+        ecke, blatt = panel.overlay.geometry().topLeft(), panel._sheet
+        return [(zeile, int(label.text().split("· ")[1].split("/")[0]))
+                for label in panel.overlay.labels for zeile in range(6)
+                if label.geometry().translated(ecke) == blatt.label_rect(_arbeiter(0, zeile)._replace(assigned=hier))]
+    welt["bild"] = _station(0, 0)
+    panel.read_now()
+    links = loehne(True)
+    assert "12 of 17 rows read" in panel.status.text() and len(links) == 6
+    assert loehne(False) == [(z, 100 + z) for z in range(6)]
+    panel._gedreht(2)
+    assert loehne(False) == [(z, 102 + z) for z in range(4)] and loehne(True) == links
+    maus["wo"] = QPoint(MITTE - 150, 700)
+    panel._gedreht(1)
+    assert loehne(True) == [(z - 1, lohn) for z, lohn in links[1:]] and len(loehne(False)) == 4
+    # Eine andere Station: Die Listen von vorhin gelten nicht mehr.
+    welt["bild"] = _fenster("Mining", ALLE[:3])
+    panel.read_now()
+    assert panel._lists[False].at is None and len(panel.overlay.labels) == 3
+
+
+def test_the_ore_of_a_worker_moves_along(panel, welt, monkeypatch) -> None:  # noqa: F811
+    monkeypatch.setattr(panel.wheel, "start", lambda: None)
+    monkeypatch.setattr(rp.QCursor, "pos", lambda: QPoint(MITTE - 150, 700))
+    leute = [((("Mining", 1),), 100 + i) for i in range(8)]
+    for oben in (0, 3):
+        bild = _fenster("Mining", (), leute[oben:oben + 6], vorrat=(0, 500, 0, 0, 0), erz=4)
+        welt["bild"] = _balken(bild, w._BAHN, MITTE + w._BAHN_X[True], oben, 8)
+        panel.read_now()
+    erz = panel.overlay.labels[0].text().split("<br>")[1]
+    assert "Orichalcum" in erz
+    panel._gedreht(-3)
+    assert [label.text().split("<br>")[1].split("/h")[0] for label in panel.overlay.labels] == [erz.split("/h")[0]] * 6
+    welt["bild"] = _fenster("Farming", ALLE[:3])
+    panel.read_now()
+    assert panel._ores == {}                                # dort arbeitet keiner an Erz

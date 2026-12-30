@@ -1101,8 +1101,11 @@ hoch und günstig wie möglich"): Verglichen wird ohnehin der Preis je Rang, und
 die 15 % stehen fest (`IDLE_FROM`). Statt "best −13%" steht dort ein
 Balken (`price_bar.py`; Peter: "mit links billig und rechts teuer"): von halb bis
 viermal so teuer wie der eigene Billigste, logarithmisch, der Farbwechsel an der
-Grenze des Urteils (`advice.limit`), ein Dreieck über dem eigenen Billigsten. Die Schilder im Spiel behalten die
-Zahl. Darunter je Beruf und Rang der günstigste
+Grenze des Urteils (`advice.limit`), ein Dreieck über dem eigenen Billigsten.
+Derselbe Balken steht unten in den Schildern im Spiel (Peter, 2026-12-30: "Bau
+doch auch die Balken ein"), die Prozentzahlen dort sind dafür weg. Ein Schild
+nennt den Rang des Billigeren, wenn es ein anderer ist: "idle, 129/h is cheaper"
+bei einem für 111/h war nicht zu verstehen. Darunter je Beruf und Rang der günstigste
 verlangte Lohn, fett der Rang mit dem meisten fürs Gold. Die Mitte steht nur
 im Tooltip: Bei 63 gelesenen Angeboten sind es je Feld höchstens 13, oft eins
 bis drei, und die meisten können mehrere Berufe. Willems 907/h sind der Preis
@@ -1116,14 +1119,16 @@ Farbe sagt also nie allein etwas. Die Schilder sind schmal: Mit Symbol passte
 "leave idle, 1,789/h is 23% cheaper" nicht mehr, dort heißt es "idle, …" (alle
 Schilder nativ gemessen).
 
-**Die Schilder verschwinden beim ersten Klick**, spätestens nach 30
-Sekunden: Neu würfeln und anheuern ändern die Liste, und nachsehen darf das
+**Die Schilder verschwinden beim ersten Klick und mit ESC** (Peter, 2026-12-30:
+"Ich verlasse meistens die verschiedenen Stationen mit 'ESC'"), spätestens nach
+30 Sekunden. Windows merkt sich einen Tastendruck bis zur nächsten Frage, ein ESC
+von vorher wird deshalb beim Zeigen einmal abgeholt. Der Grund: Neu würfeln und anheuern ändern die Liste, und nachsehen darf das
 Programm nicht von selbst.
 
-**Raulfs rechte Liste darf man scrollen** (`follow.py`; Peter, 2026-12-29:
+**Die Listen der eigenen Arbeiter darf man scrollen** (`follow.py`; Peter, 2026-12-29:
 "während des Mausrad-Scrollens die Infos mitwandern lassen"). Ein weiteres Bild
 gibt es dafür nicht. Der Scrollbalken auf dem gelesenen Bild sagt, wie lang die
-Liste ist (der Griff hat 4.401 Pixel geteilt durch die Zeilen: 157 bei 28, 276 bei
+Liste ist (bei Raulf hat der Griff 4.450 Pixel geteilt durch die Zeilen, minus 2: 157 bei 28, 276 bei
 16) und welche Zeile oben steht; sie rastet immer auf ganzen Zeilen ein, unten
 bleibt eine leer. Danach zählt nur das Mausrad über der Liste, eine Zeile je
 Rasten (Peter), an beiden Enden ist Schluss. Mit jeder gelesenen Seite kennt das
@@ -1132,6 +1137,13 @@ Liste anders sein, dann fängt die Reihenfolge neu an, ebenso wenn Länge oder
 Arbeiter nicht zusammenpassen. Ist der Balken nicht eindeutig, bleiben die
 Schilder stehen wie früher. Über 40 Zeilen macht ein Pixel eine Zeile aus,
 dort braucht es die gelesene Gesamtzahl ("28/90").
+
+An den Stationen und im Harbour geht es genauso, "eine Karte pro Rasten" (Peter,
+2026-12-30). Jede Liste hat ihre Maße (`Track`): Ganz unten zeigt Raulf sechs,
+eine Station fünf, der Harbour vier. An einer Station wandert nur die Liste unter
+der Maus. Nachgemessen an 15 Bildern von Peter, auch auf 1080, 1200 und 2160
+Zeilen umgerechnet. Im Harbour ist die fünfte Karte angeschnitten, sie bekommt
+kein Schild: Es stünde unter dem Fenster.
 
 Das Mausrad kommt über Raw Input (`RIDEV_INPUTSINK`), nur solange Schilder
 dastehen: Windows schreibt mit, das Spiel merkt nichts davon. Ein Haken
@@ -1277,20 +1289,17 @@ auch schmelzen kann und andere das billiger tun. Ist er in keinem Beruf
 günstig, wird auch keiner empfohlen.
 
 **Entlassen** (`dispensable`; Peter, 2026-12-27: "Infos zum Releasen der Worker
-(Warnung: zu teuer)"). Rot wird nur, wer in JEDEM seiner Berufe ersetzbar ist:
-Ein anderer eigener ist um die eingestellte Schwelle billiger. Beim Segeln und
-Kartenlaufen genügt "too costly" (Peter, 2026-12-29, zu Mapping I für 842/h:
-"Berücksichtige meine bestehenden auch. Wenn die zu teuer sind, werden die
-entlassen"), sonst müssen sechs mit mindestens seinem Rang billiger sein. Bis
-dahin galt nur das zweite, und bei fünf Kartenläufern war keiner zu teuer. Der Billigste je Beruf ist es also nie, und man
-kann allen Hinweisen auf einmal folgen. Entlassen ist endgültig, deshalb
+(Warnung: zu teuer)"). Rot wird nur, wer in JEDEM seiner Berufe zu teuer ist:
+Ein anderer eigener ist um ein Drittel billiger, in allen Berufen dieselbe
+Grenze. Der Billigste je Beruf ist es also nie, und man kann allen Hinweisen auf
+einmal folgen. Bis 2026-12-30 genügten außerhalb von Segeln und Kartenlaufen
+die 15 % von "idle". Das traf bei Peter sechs von sieben Untätigen, darunter
+Mining I für 102/h neben dem billigsten für 86 je Arbeitsstunde ("Bin mir nicht
+sicher..."). Untätige kosten nichts (seine 4.290/h waren genau die Löhne der elf,
+die an Mine, Schmelze und Entzauberung arbeiteten), ein neuer kostet wieder
+Anwerbegold. Mit einem Drittel trifft es von ihnen keinen. Entlassen ist endgültig, deshalb
 schweigt das Programm, bis so viele Arbeiter gelesen sind, wie das Spiel nennt:
-Sonst wäre der "billigere andere" womöglich schon auf See geblieben. Von Peters
-28 Arbeitern trifft es drei: 842/h und 868/h mit Mapping I (dort 47 und 48 %)
-und 957/h mit Shipping V. Bei 40 oder 45 % wären es dieselben. Mit einem Drittel ist
-auch der Seemann für 111/h auf dem Schiff zu teuer (Peter: "eigentlich schon
-teuer"), bleibt aber als billigster Farmer. Untätige
-kosten nichts; gewonnen ist also Platz und Übersicht, kein Gold. Ob das Spiel
+Sonst wäre der "billigere andere" womöglich schon auf See geblieben. Ob das Spiel
 beim Entlassen etwas verlangt oder erstattet, steht in keiner Quelle.
 
 Verglichen wird mit allen, die einmal gelesen wurden (§4.85). Ob der

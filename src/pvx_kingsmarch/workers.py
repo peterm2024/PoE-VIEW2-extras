@@ -31,7 +31,7 @@ from PySide6.QtGui import QImage
 from poe_view.extras.api import blobs, digit
 from pvx_kingsmarch import recruits as r
 from pvx_kingsmarch.output import NOTHING, ORES, UNKNOWN
-from pvx_kingsmarch.recruits import Recruit, Skill
+from pvx_kingsmarch.recruits import Recruit, Scroll, Skill, Track
 from pvx_kingsmarch.worker_patterns import (ORE_NAME_PATTERNS, ORE_TITLE_PATTERNS,
                                                              STATION_PATTERNS)
 
@@ -46,6 +46,10 @@ _KARTE_0, _KARTE_ABSTAND = 349, 136.75
 # fünften Karte sind nur Name und Symbole zu sehen, kein Lohn.
 _HAFEN_MITTE, _HAFEN_KARTE_0, _HAFEN_KARTEN = -584, 307, 4
 _HAFEN_GESAMT = (136, 263)      # x von dort, y
+# Die Scrollbalken, rechts und links der Mitte; im Harbour gibt es nur den
+# rechten. Gemessen bei 8, 11, 14, 16 und 28 Karten, im Harbour bei 8.
+_BAHN_X, _HAFEN_BAHN_X = {False: 385, True: -31}, 386
+_BAHN, _HAFEN_BAHN = Track(366, 1141, 4650, 5, MAX_CARDS), Track(324, 894, 2292, 4, _HAFEN_KARTEN)
 # Linke Kante eines einzelnen Symbols, in der linken Liste etwas weiter links
 # (Peter, 2026-12-27: Dort blieb jeder Rang III ungelesen).
 _SYMBOLE_MITTE = {False: 63.0, True: 62.3}
@@ -85,6 +89,20 @@ class Workers(NamedTuple):
     total: int | None = None    # eigene Arbeiter insgesamt ("18/90")
     top: int = _KARTE_0         # hier beginnt die erste Karte
     harbour: bool = False       # die Liste im Harbour
+    scroll: Scroll | None = None        # wo die verfügbaren stehen, ``None`` = nicht zu sagen
+    scroll_here: Scroll | None = None   # und die von hier
+
+    def scrolls(self) -> dict[bool, Scroll | None]:
+        """Je Liste, wo sie steht; ``True`` = wer hier arbeitet."""
+        return {False: self.scroll, True: self.scroll_here}
+
+    def list_rect(self, assigned: bool) -> QRect:
+        """Die Karten einer Liste mit ihrem Scrollbalken."""
+        f, bahn = self.scale, _HAFEN_BAHN if self.harbour else _BAHN
+        links = dict(_STRICHE)[assigned] + _KARTE[0]
+        rechts = (_HAFEN_BAHN_X if self.harbour else _BAHN_X[assigned]) + 12
+        return QRect(round(self.middle + links * f), round(self.top * f),
+                     round((rechts - links) * f), round((bahn.bottom - self.top) * f))
 
     def _rechteck(self, recruit: Recruit, x: int, y: int, breite: int, hoehe: int) -> QRect:
         f = self.scale
@@ -274,13 +292,18 @@ def read_workers(bild: QImage) -> Workers | None:
     liste = _karten(g, mitte, _KARTE_0, MAX_CARDS, _STRICHE)
     if any(s.job for w in liste for s in w.skills):
         station = _station(g, mitte, liste)
+        gesamt = r._zahl(g, mitte + _GESAMT[0], _GESAMT[1], *_GESAMT_FELD, True)
+        links = r.read_scroll(g, mitte + _BAHN_X[True], _BAHN)
+        hier = links.rows if links else sum(w.assigned for w in liste)
         return Workers(station, mitte * faktor, faktor, tuple(liste),
-                       _erze(g, mitte, station, liste) if station in _ERZ_AB else (),
-                       r._zahl(g, mitte + _GESAMT[0], _GESAMT[1], *_GESAMT_FELD, True))
+                       _erze(g, mitte, station, liste) if station in _ERZ_AB else (), gesamt,
+                       scroll=r.read_scroll(g, mitte + _BAHN_X[False], _BAHN,
+                                            gesamt - hier if gesamt else None),
+                       scroll_here=links)
     mitte += _HAFEN_MITTE
     liste = _karten(g, mitte, _HAFEN_KARTE_0, _HAFEN_KARTEN, _STRICHE[:1])
     if any(s.job for w in liste for s in w.skills):
         return Workers("Shipping", mitte * faktor, faktor, tuple(liste), (),
                        r._zahl(g, mitte + _HAFEN_GESAMT[0], _HAFEN_GESAMT[1], *_GESAMT_FELD, True),
-                       _HAFEN_KARTE_0, True)
+                       _HAFEN_KARTE_0, True, r.read_scroll(g, mitte + _HAFEN_BAHN_X, _HAFEN_BAHN))
     return None

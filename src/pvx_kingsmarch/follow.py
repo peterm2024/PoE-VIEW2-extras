@@ -1,4 +1,4 @@
-"""Die Hinweise wandern mit, wenn man Raulfs rechte Liste scrollt (§4.84).
+"""Die Hinweise wandern mit, wenn man eine Liste der eigenen Arbeiter scrollt (§4.84).
 
 Peter, 2026-12-29: "Können wir eigentlich während des Mausrad-Scrollens die
 Infos mitwandern lassen?" Ein neues Bild gibt es dafür nicht (GGG: eins je
@@ -15,7 +15,7 @@ from collections.abc import Callable, Iterable
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QWidget
 
-from pvx_kingsmarch.recruits import MAX_ROWS, Recruit, Scroll
+from pvx_kingsmarch.recruits import Recruit, Scroll
 
 _WM_INPUT, _RID_INPUT, _RIM_TYPEMOUSE = 0x00FF, 0x10000003, 0
 _RIDEV_REMOVE, _RIDEV_INPUTSINK = 0x0001, 0x0100
@@ -58,7 +58,7 @@ class OwnList:
         """Wer jetzt zu sehen ist, mit seiner Zeile auf dem Bildschirm."""
         if self.at is None:
             return []
-        return [self.known[self.at.top + zeile]._replace(row=zeile) for zeile in range(MAX_ROWS)
+        return [self.known[self.at.top + zeile]._replace(row=zeile) for zeile in range(self.at.shown)
                 if self.at.top + zeile in self.known]
 
 

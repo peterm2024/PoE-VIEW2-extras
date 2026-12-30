@@ -30,6 +30,32 @@ def position(vielfaches: float) -> float:
     return min(1.0, max(0.0, anteil))
 
 
+def paint_bar(painter: QPainter, flaeche: QRectF, werte: tuple[float, float], hoehe: float,
+              billig: str, teuer: str, schrift: QColor) -> None:
+    """Der Balken, ``hoehe`` hoch, in der Mitte der ``flaeche``. Mit Strich und
+    Dreieck braucht er knapp die dreifache Höhe."""
+    preis, grenze = map(position, werte)
+    balken = QRectF(flaeche.left(), flaeche.center().y() - hoehe / 2, flaeche.width(), hoehe)
+    naht = balken.left() + balken.width() * grenze
+    painter.save()
+    painter.setPen(Qt.PenStyle.NoPen)
+    for ton, links, rechts in ((billig, balken.left(), naht), (teuer, naht, balken.right())):
+        farbe = QColor(ton)
+        farbe.setAlphaF(_DECKUNG)
+        painter.fillRect(QRectF(links, balken.top(), rechts - links, hoehe), farbe)
+    x = balken.left() + (balken.width() - _STRICH) * preis
+    oben = balken.center().y() - hoehe
+    painter.fillRect(QRectF(x, oben, _STRICH, 2 * hoehe), schrift)
+    # Über dem Strich, damit man beide sieht, wenn sie aufeinander liegen.
+    x = balken.left() + (balken.width() - _STRICH) * position(1) + _STRICH / 2
+    halb = max(hoehe * _DREIECK / _HOEHE, 3.5)      # kleiner ist es nicht mehr zu sehen
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setBrush(schrift)
+    painter.drawPolygon(QPolygonF([QPointF(x - halb, oben - halb - 1), QPointF(x + halb, oben - halb - 1),
+                                   QPointF(x, oben - 1)]))
+    painter.restore()
+
+
 class PriceBar(QStyledItemDelegate):
     def sizeHint(self, option, index) -> QSize:  # noqa: N802 — Qt-Name
         return QSize(_BREITE + 16, super().sizeHint(option, index).height())
@@ -40,24 +66,6 @@ class PriceBar(QStyledItemDelegate):
         if not werte:
             return
         tabelle: QTableWidget = self.parent()
-        preis, grenze = map(position, werte)
         flaeche = QRectF(option.rect).adjusted(8, 0, -8, 0)
-        balken = QRectF(flaeche.left(), flaeche.center().y() - _HOEHE / 2, flaeche.width(), _HOEHE)
-        naht = balken.left() + balken.width() * grenze
-        painter.save()
-        painter.setPen(Qt.PenStyle.NoPen)
-        for ton, links, rechts in ((look.GOOD, balken.left(), naht), (look.BAD, naht, balken.right())):
-            farbe = QColor(tone_color(tabelle, ton))
-            farbe.setAlphaF(_DECKUNG)
-            painter.fillRect(QRectF(links, balken.top(), rechts - links, _HOEHE), farbe)
-        schrift = tabelle.palette().color(QPalette.ColorRole.Text)
-        x = balken.left() + (balken.width() - _STRICH) * preis
-        oben = balken.center().y() - _HOEHE
-        painter.fillRect(QRectF(x, oben, _STRICH, 2 * _HOEHE), schrift)
-        # Über dem Strich, damit man beide sieht, wenn sie aufeinander liegen.
-        x = balken.left() + (balken.width() - _STRICH) * position(1) + _STRICH / 2
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setBrush(schrift)
-        painter.drawPolygon(QPolygonF([QPointF(x - _DREIECK, oben - _DREIECK - 1),
-                                       QPointF(x + _DREIECK, oben - _DREIECK - 1), QPointF(x, oben - 1)]))
-        painter.restore()
+        paint_bar(painter, flaeche, werte, _HOEHE, tone_color(tabelle, look.GOOD),
+                  tone_color(tabelle, look.BAD), tabelle.palette().color(QPalette.ColorRole.Text))

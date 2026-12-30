@@ -36,13 +36,12 @@ notes until the game's risk bar suits you. Everyone aboard costs their wage for
 the whole voyage, and the game says that risk does not change the chance of
 losing crew. Workers with <i>no rank in Shipping</i> can go too: they lower the
 risk less than a sailor, but an empty ship is worse. <b>🚪 Release: too costly</b> means that for <i>every</i> job
-of theirs another of your own is that much cheaper; in Shipping and Mapping, that
-they are <i>too costly</i> or that six of at least their rank are cheaper. Releasing cannot be undone, so the note only appears once
-as many workers are read as Kingsmarch says you have. Scroll your list at Raulf's with the
-mouse wheel and the notes move along, for every row read since your last click.
+of theirs another of your own takes a third less for the same work. Releasing cannot be undone, so the note only appears once
+as many workers are read as Kingsmarch says you have. Scroll your list at Raulf's, at a
+station or in the harbour with the mouse wheel and the notes move along, for every row read since your last click.
 Check that the wage in the note is the one next to it; pressing the key again puts them right.
-In Raulf's window there is less room: <i>best −8%</i> means
-your cheapest costs 8% less. A new worker is measured against your cheapest: <i>saves 38/h, cost
+The bar in a note goes from cheap to dear: the line is this worker, ▼ your cheapest for
+the same work, and from the red part on they are too dear. A new worker is measured against your cheapest: <i>saves 38/h, cost
 back after 14 h</i> counts hours of work, and up to 24 the frame is green. A new
 sailor or mapper is measured against the last of your six; with fewer than six
 <i>crew has room</i>, unless your cheapest costs a third less per rank.
@@ -50,8 +49,8 @@ A <b>dark green</b> frame (👌) means: this one saves you nothing
 worth waiting for, but is not clearly dearer than your own. Fine if you need one more.
 A <b>red</b> frame (❌) means: in every job they have, one of yours is clearly
 cheaper. A waste of gold, better roll again.
-The tab lists Raulf's last offers with the same verdicts, best first. The bar next to each
-goes from cheap to dear, the line is the offer and ▼ your own cheapest; from the red part on, better roll again. The table below shows the lowest wage he has asked for
+The tab lists Raulf's last offers with the same verdicts, best first. The bar is the
+same as in the notes. The table below shows the lowest wage he has asked for
 per job and rank; the rank that gives you most for your gold is green.
 All your own workers read this way are listed in the tab <b>Your workers</b>,
 with the same bar: ▼ is your cheapest for the same work.
@@ -60,7 +59,7 @@ once per page. PoE-VIEW2 compares the number the game shows above the list:
 as soon as that many have been read within 15 minutes, the others count as gone.
 After you release or hire someone, read the whole list once more.
 The notes disappear with your
-next click. In Kingsmarch the key belongs to this window, everywhere else to
+next click or when you press Esc. In Kingsmarch the key belongs to this window, everywhere else to
 the Delve ring.</p>
 <p>The tab <b>Shipping</b> is your own cheat sheet. Send your ships from port to
 port: PoE-VIEW2 works out what each of the six trades for your goods and puts it

@@ -82,7 +82,7 @@ class CrewPanel(QWidget):
                           "four times as dear or more. In the red part, let the cheaper one work."),
                 (VERDICT_COL, "Who does the same work for the least gold? How long it takes does\n"
                               "not count. Shipping and Mapping: the least gold per rank, for a\n"
-                              "crew of six. Release: that is so for every job they have.\n"
+                              "crew of six. Release: in every job they have, another takes a third less.\n"
                               "Hover over a cell for the numbers and the other jobs.")):
             self.table.horizontalHeaderItem(col).setToolTip(text)
         self.table.setItemDelegateForColumn(BAR_COL, PriceBar(self.table))

@@ -35,6 +35,9 @@ Extras, ab Werk aus.
 - **Auch die eigenen Kartenläufer und Seeleute** (Peter: "Wenn die zu teuer sind,
   werden die entlassen", "überall ein Drittel"): dieselbe Grenze für "too
   costly", und 🚪 release auch dann, wenn die Mannschaft danach nicht voll ist.
+- **Release erst ab einem Drittel** (Peter: "Die rechte Seite soll ich zum Großteil
+  releasen. stimmt das?"): in jedem Beruf, bisher genügten sonst 15 %. Untätige
+  kosten nichts, das Anwerben eines neuen schon.
 - **Zahlen öfter gelesen** (Peter: "The Wage could not be read"): Ein Lohn wie
   3.807/h blieb leer, weil die Erkennung mal die 3, mal die 0 nicht las. Jetzt
   ergänzen sich ihre Durchgänge.
@@ -44,9 +47,13 @@ Extras, ab Werk aus.
   "Looking for" und "Leave idle if another is" sind weg.
 - **Hinweise wandern beim Scrollen mit** (Peter: "während des
   Mausrad-Scrollens die Infos mitwandern lassen"): in der eigenen Liste bei Raulf,
-  für jede Zeile, die seit dem letzten Klick gelesen wurde.
+  an den Stationen und im Harbour, für jede Zeile, die seit dem letzten Klick gelesen wurde.
 - **Derselbe Balken im Reiter "Your workers"** (Peter: "auch bei den eigenen
   Arbeitern"); die Prozentzahlen stehen dort im Tooltip.
+- **Und in den Hinweisen im Spiel** (Peter: "Bau doch auch die Balken ein"),
+  statt der Prozentzahlen.
+- **ESC schließt die Hinweise** (Peter: "Ich verlasse meistens die verschiedenen
+  Stationen mit 'ESC'"), wie bisher schon ein Klick.
 - Hilfe zum Reiter "Shipping" freundlicher (Peter: "Baue deinen eigenen
   Spickzettel, indem du die einzelnen Häfen abfährst").
 

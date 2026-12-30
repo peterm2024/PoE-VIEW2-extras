@@ -130,28 +130,17 @@ def _percent(billiger: float) -> int:
 
 def dispensable(recruit: Recruit, workers: Iterable[Worker]) -> bool:
     """Ob ihn niemand mehr braucht (Peter, 2026-12-27: "Infos zum Releasen der
-    Worker (Warnung: zu teuer)"): In JEDEM seiner Berufe ist ein anderer
-    eigener um mindestens ``IDLE_FROM`` Prozent billiger. Beim Segeln und
-    Kartenlaufen ist er zu teuer für die Mannschaft, auch wenn sie dann nicht
-    voll ist (Peter, 2026-12-29: "Wenn die zu teuer sind, werden die
-    entlassen"), oder sechs mit mindestens seinem Rang sind billiger. Wer für einen Beruf der Billigste ist, bleibt also immer
-    übrig, auch wenn man allen Hinweisen auf einmal folgt."""
+    Worker (Warnung: zu teuer)"): In JEDEM seiner Berufe ist ein anderer eigener
+    um ein Drittel billiger. Wer für einen Beruf der Billigste ist, bleibt also
+    immer übrig, auch wenn man allen Hinweisen auf einmal folgt."""
     workers = tuple(workers)
-    def ersetzbar(s: Skill) -> bool:
-        preis = work_price(recruit.wage, s)
-        if s.job in TEAM and _too_costly(place(recruit, s, workers).cheaper):
-            return True
-        billiger = sum(_percent(1 - p / preis) >= IDLE_FROM
-                       for p, w in _able(s, workers) if p < preis
-                       and (s.job not in TEAM or any(a.job == s.job and a.rank >= s.rank for a in w.skills)))
-        return billiger >= (CREW_SIZE if s.job in TEAM else 1)
-    return bool(recruit.skills) and recruit.complete and all(map(ersetzbar, recruit.skills))
+    return (bool(recruit.skills) and recruit.complete
+            and all(_too_costly(place(recruit, s, workers).cheaper) for s in recruit.skills))
 
 
-def advise(skill: Skill, platz: Place, kurz: bool = False) -> tuple[str, str]:
+def advise(skill: Skill, platz: Place) -> tuple[str, str]:
     """Text und Farbe (§look): grün arbeiten lassen, gelb stehen lassen. Statt des Namens steht der Lohn des
-    Billigeren da, Namen liest das Programm nicht. ``kurz`` für die schmalen
-    Schilder über der eigenen Liste bei Raulf."""
+    Billigeren da, Namen liest das Programm nicht."""
     if skill.job in TEAM:
         rest = "" if platz.best is None else f", best \N{MINUS SIGN}{_percent(platz.cheaper)}%"
         if _too_costly(platz.cheaper):
@@ -164,8 +153,7 @@ def advise(skill: Skill, platz: Place, kurz: bool = False) -> tuple[str, str]:
     prozent = _percent(platz.cheaper)
     ton = GOOD if prozent < IDLE_FROM else WARN
     was = "leave idle" if ton == WARN else f"use {_ordinal(platz.position)}"
-    return (f"{was}, best \N{MINUS SIGN}{prozent}%" if kurz else
-            f"{was}, {platz.best.wage:,}/h is {prozent}% cheaper"), ton
+    return f"{was}, {platz.best.wage:,}/h is {prozent}% cheaper", ton
 
 
 def needed_for(recruit: Recruit, usual: Skill, workers: Iterable[Worker]) -> Skill:

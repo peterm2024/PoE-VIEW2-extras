@@ -27,8 +27,8 @@ import sys
 from collections.abc import Callable
 from datetime import datetime
 
-from PySide6.QtCore import QRect, Qt, QTimer
-from PySide6.QtGui import QBrush, QColor, QCursor, QImage, QTextDocumentFragment
+from PySide6.QtCore import QRect, QRectF, Qt, QTimer
+from PySide6.QtGui import QBrush, QColor, QCursor, QImage, QPainter, QTextDocumentFragment
 from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QHBoxLayout, QLabel,
                                QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout,
                                QWidget)
@@ -38,7 +38,7 @@ from poe_view.extras.api import LEFT_OF_ONE, GlobalHotkey, KeyDialog, key_label,
 from pvx_kingsmarch import (advice, crew, look, maps, output, ports, recruit_log,
                             ships, shipping, shipping_log, stock)
 from pvx_kingsmarch.follow import OwnList, Wheel
-from pvx_kingsmarch.price_bar import BAR_ROLE, PriceBar
+from pvx_kingsmarch.price_bar import BAR_ROLE, PriceBar, paint_bar
 from pvx_kingsmarch.recruits import (JOBS, RANKS, TEAM, Recruit, Sheet, Skill, read_recruits,
                                      work_price)
 from pvx_kingsmarch.workers import Workers, read_workers
@@ -73,6 +73,30 @@ def _gold(zahl: float | None) -> str:
     return "?" if zahl is None else f"{zahl:,.0f}"
 
 
+class _Note(QLabel):
+    """Ein Schild, unten auf Wunsch mit dem Balken von billig bis teuer (Peter,
+    2026-12-30: "Bau doch auch die Balken ein")."""
+
+    def __init__(self, text: str, eltern: QWidget, balken: tuple[float, float] | None,
+                 hoehe: int) -> None:
+        """``hoehe``: so hoch wird das Schild."""
+        super().__init__(text, eltern)
+        self.bar = balken
+        self._dicke = 4 if hoehe >= 70 else 3
+        # Strich und Dreieck stehen über den Balken hinaus.
+        self.bar_space = 2 * self._dicke + 6 if balken else 0
+
+    def paintEvent(self, event) -> None:  # noqa: N802 — Qt-Name
+        super().paintEvent(event)
+        if self.bar:
+            hoch = 2 * self._dicke
+            flaeche = QRectF(9, self.height() - 3 - hoch, self.width() - 18, hoch)
+            maler = QPainter(self)
+            paint_bar(maler, flaeche, self.bar, self._dicke, look.NOTE_COLORS[look.GOOD],
+                      look.NOTE_COLORS[look.BAD], QColor("#ffffff"))
+            maler.end()
+
+
 class RecruitOverlay(QWidget):
     """Ein Schild je Arbeiter. Lässt jeden Klick durch und fehlt auf unseren
     eigenen Bildern."""
@@ -93,10 +117,10 @@ class RecruitOverlay(QWidget):
         self._klick.setInterval(40)
         self._klick.timeout.connect(self._geklickt)
 
-    def pop(self, schilder: list[tuple[QRect, str, str]], zeilen: int = 3, bleibt: int = 0,
+    def pop(self, schilder: list[tuple], zeilen: int = 3, bleibt: int = 0,
             bereich: QRect | None = None) -> None:
-        """``(Platz auf dem Bildschirm, Text, Stufe nach §look)`` je Schild;
-        ``zeilen``: so viele Textzeilen müssen hineinpassen; ``bleibt``: so
+        """``(Platz auf dem Bildschirm, Text, Stufe nach §look)`` je Schild, dazu
+        vielleicht der Balken (§price_bar); ``zeilen``: so viele Textzeilen müssen hineinpassen; ``bleibt``: so
         lange steht es da, auch wenn jemand klickt (§clock); ``bereich``: so groß
         ist die Fläche mindestens, auch ohne ein Schild (§follow)."""
         for label in self.labels:
@@ -107,18 +131,22 @@ class RecruitOverlay(QWidget):
             self.hide()
             return
         ganz = QRect(bereich or schilder[0][0])
-        for platz, _text, _ton in schilder:
+        for platz, *_rest in schilder:
             ganz = ganz.united(platz)
+        if self.isHidden():
+            escape_pressed()                # was davor war, zählt nicht
         self.setGeometry(ganz)
-        for platz, text, ton in schilder:
-            label = QLabel(text, self)
+        for platz, text, ton, *balken in schilder:
+            label = _Note(text, self, balken[0] if balken else None, platz.height())
+            unten = 1 + label.bar_space
             label.setTextFormat(Qt.TextFormat.RichText)
             for groesse in range(max(9, round(platz.height() * (0.193 if zeilen < 4 else 0.157))), 8, -1):
                 label.setStyleSheet(
-                    f"background: #14181d; color: #ffffff; padding: 1px 6px;"
+                    f"background: #14181d; color: #ffffff; padding: 1px 6px {unten}px 6px;"
                     f" font-size: {groesse}px;"
                     f" border: 2px solid {look.NOTE_BORDERS[ton]}; border-radius: 3px;")
-                if label.sizeHint().width() <= platz.width():
+                if label.sizeHint().width() <= platz.width() and (
+                        not label.bar or label.sizeHint().height() <= platz.height()):
                     break                   # "12% cheape" (Peters Foto, 2026-12-27)
             label.setGeometry(platz.translated(-ganz.topLeft()))
             label.show()
@@ -132,7 +160,8 @@ class RecruitOverlay(QWidget):
             self._klick.start()
 
     def _geklickt(self) -> None:
-        if left_button_down() or not api.game_is_foreground():
+        # Mit ESC verlässt man die Fenster des Spiels (Peter, 2026-12-30).
+        if left_button_down() or escape_pressed() or not api.game_is_foreground():
             self.hide()
 
     def hideEvent(self, event) -> None:  # noqa: N802 — Qt-Name
@@ -147,6 +176,14 @@ def left_button_down() -> bool:
         return False
     import ctypes
     return bool(ctypes.windll.user32.GetAsyncKeyState(0x01) & 0x8000)
+
+
+def escape_pressed() -> bool:
+    """Ob ESC gedrückt ist oder seit der letzten Frage kurz gedrückt war."""
+    if sys.platform != "win32":
+        return False
+    import ctypes
+    return bool(ctypes.windll.user32.GetAsyncKeyState(0x1B) & 0x8001)
 
 
 class RecruitPanel(QWidget):
@@ -172,8 +209,8 @@ class RecruitPanel(QWidget):
         self._station = ""                  # Beruf der gelesenen Station
         self._ores: dict[Recruit, int] = {} # und woran dort jeder arbeitet
         self.overlay = RecruitOverlay()
-        self._sheet: Sheet | None = None    # zu dem die Schilder gehören
-        self._own_list = OwnList()
+        self._sheet: Sheet | Workers | None = None      # zu dem die Schilder gehören
+        self._lists = {False: OwnList(), True: OwnList()}       # True = wer an der Station arbeitet
         self.wheel = Wheel(self._gedreht)
         self.overlay.on_hide = self.wheel.stop
         self._hotkey = GlobalHotkey(self.read_now, _HOTKEY_ID)
@@ -217,8 +254,7 @@ class RecruitPanel(QWidget):
             f"{advice.PAYBACK_HOURS} hours of work. Dark green means they save nothing worth waiting "
             "for, but are not clearly dearer than yours: fine if you need one more. Red means yours are "
             "clearly cheaper in every job they have: a waste of gold, better roll again.\n"
-            "Release: for every job of theirs another of your own is clearly cheaper, for Shipping and "
-            "Mapping by a third per rank. It cannot be undone, so the note only appears once as "
+            "Release: for every job of theirs another of your own is cheaper by a third. It cannot be undone, so the note only appears once as "
             "many of your workers are read as Kingsmarch says you have. The notes follow the mouse wheel, "
             "for every row read since your last click: check that the wage in the note is the one next to it.")
         self.help.setWordWrap(True)
@@ -334,7 +370,7 @@ class RecruitPanel(QWidget):
         # Wer klickt, kann die Liste ändern, und dann sind die Schilder weg:
         # Die Reihenfolge von vorher gilt nur, solange sie dastehen.
         if self.overlay.isHidden():
-            self._own_list.clear()
+            self._vergessen()
         self.overlay.hide()
         bild = self._grab()
         # Das Workers-Fenster zuerst: Es steht fest in der Mitte und ist
@@ -356,10 +392,15 @@ class RecruitPanel(QWidget):
             self.status.setText("No list of workers found. Is the Recruitment or a Workers "
                                 "window open, the harbour or a map device?")
             return
-        self._station, self._ores = "", {}
-        if isinstance(blatt, Workers):
-            self._station, self._ores = blatt.job, dict(zip(blatt.recruits, blatt.ores))
+        station = blatt.job if isinstance(blatt, Workers) else ""
+        if station != self._station:
+            self._vergessen()
+        self._station = station
+        # Auch von den Seiten davor, die Schilder wandern ja mit (§follow).
+        self._ores |= {r._replace(row=0): erz
+                       for r, erz in zip(blatt.recruits, getattr(blatt, "ores", ()))}
         self.recruits, self._read_in = blatt.recruits, self._playing()
+        schon = {(r.skills, r.wage) for _liga, r in recruit_log.load()}
         recruit_log.add(self._read_in, self.recruits)
         if not isinstance(blatt, Workers):
             self.offers = tuple(r for r in self.recruits if not r.own)
@@ -369,7 +410,7 @@ class RecruitPanel(QWidget):
         if self._station == "Mapping":
             maps.put_team(self._account(), self._read_in,
                           [r.wage if r.complete else None for r in self.recruits if r.assigned])
-        self._aufheben(bild, blatt)
+        self._aufheben(bild, blatt, schon)
         fahrten, _ok = self._eintragen(schiffe)
         unklar = sum(not r.complete for r in self.recruits)
         eigene = sum(r.own for r in self.recruits)
@@ -385,41 +426,49 @@ class RecruitPanel(QWidget):
                             + (f". {fahrten}" if fahrten else ""))
         self._on_read()                     # zeigt die gespielte Liga, auch hier
         self._zeigen()
-        if isinstance(blatt, Sheet):
-            erwartet = self._own_list.at
-            self._own_list.read(blatt.scroll, (r for r in self.recruits if r.own))
-            if erwartet and blatt.scroll and erwartet != blatt.scroll:
-                log.info("Kingsmarch: Liste steht bei %s, erwartet war %s", blatt.scroll, erwartet)
-            if blatt.scroll is not None:
-                self.status.setText(f"{self.status.text()}. The notes follow the mouse wheel, "
-                                    f"{len(self._own_list.known)} of {blatt.scroll.rows} rows read")
-                self._sheet = blatt
-                self._mitwandern()
-                self.wheel.start()
-                return
-        self._own_list.clear()
-        self.overlay.pop([(api.game_to_screen(blatt.label_rect(r)),
-                           *self._schild(r)) for r in self.recruits],
-                         zeilen=4 if isinstance(blatt, Workers) else 3)
+        self._sheet, orte = blatt, blatt.scrolls()
+        for hier, liste in self._lists.items():
+            erwartet, ort = liste.at, orte.get(hier)
+            liste.read(ort, (r for r in self.recruits if r.own and r.assigned == hier))
+            if erwartet and ort and erwartet != ort:
+                log.info("Kingsmarch: Liste steht bei %s, erwartet war %s", ort, erwartet)
+        self._mitwandern()
+        if wandernd := [liste for liste in self._lists.values() if liste.at is not None]:
+            self.status.setText(f"{self.status.text()}. The notes follow the mouse wheel, "
+                                f"{sum(len(w.known) for w in wandernd)} of "
+                                f"{sum(w.at.rows for w in wandernd)} rows read")
+            self.wheel.start()
+
+    def _vergessen(self) -> None:
+        for liste in self._lists.values():
+            liste.clear()
+        self._ores = {}
 
     def _mitwandern(self) -> None:
-        """Raulfs Schilder wie gelesen, die eigenen dort, wo die Liste jetzt steht.
+        """Raulfs Schilder wie gelesen, die eigenen dort, wo ihre Liste jetzt steht.
         Wer noch nicht gelesen wurde, hat keins."""
-        blatt = self._sheet
-        zeilen = [r for r in self.recruits if not r.own] + self._own_list.visible()
-        ganz = blatt.own_rect()
-        for r in zeilen:
-            ganz = ganz.united(blatt.label_rect(r))
-        self.overlay.pop([(api.game_to_screen(blatt.label_rect(r)), *self._schild(r)) for r in zeilen],
-                         bereich=api.game_to_screen(ganz))
+        blatt, bereich = self._sheet, None
+        zeilen = [r for r in self.recruits if not r.own or self._lists[r.assigned].at is None]
+        for hier, liste in self._lists.items():
+            if liste.at is not None:
+                zeilen += liste.visible()
+                # Immer dieselbe Fläche, sonst springt das Fenster mit.
+                for zeile in range(liste.at.shown):
+                    platz = blatt.label_rect(Recruit(zeile, (), None, None, True, hier))
+                    bereich = platz if bereich is None else bereich.united(platz)
+        self.overlay.pop([(api.game_to_screen(blatt.label_rect(r)), *self._hinweis(r)) for r in zeilen],
+                         zeilen=4 if isinstance(blatt, Workers) else 3,
+                         bereich=None if bereich is None else api.game_to_screen(bereich))
 
     def _gedreht(self, zeilen: int) -> None:
-        """Das Mausrad über der eigenen Liste, solange die Schilder dastehen."""
-        if (self.overlay.isHidden() or self._sheet is None or not api.game_is_foreground()
-                or not api.game_to_screen(self._sheet.own_rect()).contains(QCursor.pos())):
+        """Das Mausrad über einer Liste der eigenen, solange die Schilder dastehen."""
+        if self.overlay.isHidden() or self._sheet is None or not api.game_is_foreground():
             return
-        if self._own_list.turn(zeilen):
-            self._mitwandern()
+        for hier, liste in self._lists.items():
+            if (liste.at is not None
+                    and api.game_to_screen(self._sheet.list_rect(hier)).contains(QCursor.pos())
+                    and liste.turn(zeilen)):
+                self._mitwandern()
 
     def _eintragen(self, schiffe: ships.Found | None) -> tuple[str, bool]:
         """Was unterwegs ist, ins Logbuch: (Meldung, gespeichert)."""
@@ -506,13 +555,13 @@ class RecruitPanel(QWidget):
         self.overlay.pop([(api.game_to_screen(karten.note), text, ton)], zeilen=4)
 
     @staticmethod
-    def _aufheben(bild: QImage, blatt: Sheet | Workers) -> None:
-        """Was nicht zu lesen war, und jeden neuen Arbeiter mit Rang V: Dessen
-        Ring war bisher nur an zwei Symbolen zu messen."""
+    def _aufheben(bild: QImage, blatt: Sheet | Workers, schon: set) -> None:
+        """Was nicht zu lesen war, und jeden neuen Arbeiter mit Rang V (``schon``:
+        die bekannten): Dessen Ring war bisher nur an zwei Symbolen zu messen."""
         fehlt = [f"{'worker' if r.own else 'recruit'} {r.row + 1}"
                  for r in blatt.recruits if not r.complete]
         fehlt += [f"{_name(s)} ({r.row + 1})" for r in blatt.recruits for s in r.skills
-                  if s.rank == 5 and not r.own]
+                  if s.rank == 5 and not r.own and (r.skills, r.wage) not in schon]
         titel = 0
         if isinstance(blatt, Workers) and output.UNKNOWN in blatt.ores:
             # Von Amber und Bismuth fehlen die Namen noch als Vorlage.
@@ -534,8 +583,9 @@ class RecruitPanel(QWidget):
     def _ertrag(self, r: Recruit, skill: Skill) -> output.Output | None:
         """An der Station mit dem Erz, an dem der Arbeiter dort arbeitet, sonst
         (auch wenn gerade keins da ist) mit Verisium."""
-        if skill.job == self._station and self._ores.get(r, output.NOTHING) != output.NOTHING:
-            return output.output(skill.job, skill.rank, self._ores[r])
+        erz = self._ores.get(r._replace(row=0), output.NOTHING)
+        if skill.job == self._station and erz != output.NOTHING:
+            return output.output(skill.job, skill.rank, erz)
         return output.output(skill.job, skill.rank)
 
     def _menge(self, r: Recruit, skill: Skill, preis: float) -> str:
@@ -556,12 +606,19 @@ class RecruitPanel(QWidget):
     def _entbehrlich(self, r: Recruit) -> bool:
         return self._alle_da and advice.dispensable(r, self._eigene)
 
-    def _einsatz(self, r: Recruit, skill: Skill, kurz: bool = False) -> tuple[str, str]:
+    def _einsatz(self, r: Recruit, skill: Skill) -> tuple[str, str]:
         """Für einen eigenen: arbeiten lassen oder nicht, verglichen mit den
         anderen eigenen (Peter, 2026-12-27: "lieber weniger Gold ausgeben und
         dafür länger im Hintergrund arbeiten lassen"). Auch ohne Erz: Wer
         zugeteilt bleibt, arbeitet wieder, sobald welches kommt."""
-        return advice.advise(skill, advice.place(r, skill, self._eigene), kurz)
+        return advice.advise(skill, advice.place(r, skill, self._eigene))
+
+    def _billigster(self, r: Recruit, skill: Skill) -> str:
+        """Sein Lohn; der Rang dazu, wenn es ein anderer ist: Bei einem für 111/h
+        ist "129/h is cheaper" sonst nicht zu verstehen."""
+        bester = advice.place(r, skill, self._eigene).best
+        rang = next(s.rank for s in bester.skills if s.job == skill.job)
+        return f"{'' if rang == skill.rank else RANKS[rang - 1] + ' at '}{bester.wage:,}/h"
 
     def _angebot(self, r: Recruit) -> tuple[recruit_log.Verdict, str, str] | None:
         """Für einen von Raulf: Beruf, Vergleich mit dem billigsten eigenen und ob
@@ -610,14 +667,18 @@ class RecruitPanel(QWidget):
         return urteil, f"no better than yours at {_gold(spart[1].wage)}/h", look.PLAIN
 
     def _schild(self, r: Recruit) -> tuple[str, str]:
-        """Text und Stufe (§look): grün bei Raulf für einen, der Gold spart,
+        return self._hinweis(r)[:2]
+
+    def _hinweis(self, r: Recruit) -> tuple[str, str, tuple[float, float] | None]:
+        """Text, Stufe (§look) und der Balken, der den Abstand zum billigsten
+        eigenen zeigt (§price_bar): grün bei Raulf für einen, der Gold spart,
         dunkelgrün für einen, der taugt, falls man noch jemanden braucht, rot für
-        einen, der in jedem Beruf viel teurer ist als die eigenen; grün bei den eigenen für einen, der arbeiten soll; rot für einen, der gehen
-        kann. Entlassen wird bei Raulf (Tür-Knopf in der rechten Liste), an der
+        einen, der in jedem Beruf viel teurer ist als die eigenen; grün bei den
+        eigenen für einen, der arbeiten soll; rot für einen, der gehen kann. Entlassen wird bei Raulf (Tür-Knopf in der rechten Liste), an der
         Station steht es deshalb nur als Zusatz. Der gelesene Lohn steht
         immer da, daran sieht man, ob richtig gelesen wurde (Peter, 2026-12-27)."""
         if r.wage is None:
-            return "the wage could not be read", look.PLAIN
+            return "the wage could not be read", look.PLAIN, None
         lohn = f"{_gold(r.wage)}/h"
         urteil = self._urteil(r)
         hier = (recruit_log.judge(r, self._gesehen, (self._station,))
@@ -625,11 +686,14 @@ class RecruitPanel(QWidget):
         if self._station and hier is None and r.complete:
             return (f"{lohn}<br>no rank in {self._station}"
                     + ("<br>" + look.note(look.BAD, "release at Raulf's") if self._entbehrlich(r)
-                       else f"<br>best used for {_name(urteil.skill)}" if urteil else ""), look.PLAIN)
+                       else f"<br>best used for {_name(urteil.skill)}" if urteil else ""), look.PLAIN, None)
         if r.own and (hier or urteil):
             gemeint = hier or urteil
-            text, ton = self._einsatz(r, gemeint.skill, kurz=not self._station)
-            text = text.removeprefix("leave ")      # mit dem Symbol davor sonst zu breit
+            text, ton = self._einsatz(r, gemeint.skill)
+            # Wie viel billiger, zeigt der Balken, und "leave" ist mit dem Symbol zu breit.
+            text = text.partition(", ")[0].removeprefix("leave ")
+            if self._station and ton == look.WARN and gemeint.skill.job not in TEAM:
+                text += f", {self._billigster(r, gemeint.skill)} is cheaper"
             weg = self._entbehrlich(r)
             if weg and not self._station:
                 text, ton = "release: too costly", look.BAD
@@ -644,12 +708,15 @@ class RecruitPanel(QWidget):
                 platz = advice.place(r, gemeint.skill, self._eigene)
                 zeilen.append("six others are cheaper" if platz.position > advice.CREW_SIZE
                               else "better hire a replacement")
-            return "<br>".join(filter(None, zeilen)), ton
+            return ("<br>".join(filter(None, zeilen)), ton,
+                    advice.scale(gemeint.price, gemeint.skill, self._eigene))
         if angebot := self._angebot(r):
             gemeint, text, ton = angebot
             return (f"<b>{_name(gemeint.skill)}</b> · {lohn}<br>"
-                    f"{self._menge(r, gemeint.skill, gemeint.price)}<br>{look.note(ton, text)}", ton)
-        return f"{lohn}<br>a job symbol could not be read", look.PLAIN
+                    f"{self._menge(r, gemeint.skill, gemeint.price)}<br>"
+                    f"{look.note(ton, text.partition(', best ')[0])}", ton,
+                    advice.scale(gemeint.price, gemeint.skill, self._eigene))
+        return f"{lohn}<br>a job symbol could not be read", look.PLAIN, None
 
     # --- Anzeige ---------------------------------------------------------------- #
 

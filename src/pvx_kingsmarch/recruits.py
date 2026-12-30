@@ -91,15 +91,27 @@ class Recruit(NamedTuple):
 
 
 class Scroll(NamedTuple):
-    """Wo die rechte Liste steht, vom Scrollbalken abgelesen."""
+    """Wo eine Liste steht, vom Scrollbalken abgelesen."""
 
     top: int                    # so viele Arbeiter stehen darüber
     rows: int                   # so lang ist sie, ohne die von "Show Idle Only" versteckten
+    at_end: int = 6             # so viele zeigt das Spiel ganz unten, darunter bleibt es leer
+    shown: int = MAX_ROWS       # und so viele sonst, angeschnittene nicht gezählt
 
     @property
     def last_top(self) -> int:
-        """Ganz unten zeigt das Spiel sechs Zeilen und eine leere."""
-        return self.rows - MAX_ROWS + 1
+        return self.rows - self.at_end
+
+
+class Track(NamedTuple):
+    """Die helle Bahn eines Scrollbalkens. Der schwarze Griff darin ist
+    ``size / Zeilen - 2`` Pixel lang und steht auf einer von ``last_top`` + 1 Stellen."""
+
+    top: int
+    bottom: int
+    size: int
+    at_end: int
+    shown: int
 
 
 class Sheet(NamedTuple):
@@ -118,7 +130,11 @@ class Sheet(NamedTuple):
         return QRect(round(links), round((_ZEILE_0 + recruit.row * _ZEILE) * f),
                      round(_BREIT * f), round(83 * f))
 
-    def own_rect(self) -> QRect:
+    def scrolls(self) -> dict[bool, Scroll | None]:
+        """Je Liste der eigenen, wo sie steht; ``True`` = wer an der Station arbeitet."""
+        return {False: self.scroll}
+
+    def list_rect(self, _assigned: bool) -> QRect:
         """Die sieben Zeilen der eigenen Liste mit ihrem Scrollbalken."""
         f = self.scale
         return QRect(round(self.own_left), round(_ZEILE_0 * f), round((_BAHN_X + 10) * f),
@@ -372,32 +388,33 @@ def _anzahl(bild: QImage, eigene_links: int) -> int | None:
     return _zahl(_Grau(feld), 0, 0, feld.width(), feld.height(), True)
 
 
-# Der schwarze Griff in der hellen Bahn rechts neben der eigenen Liste. Er ist
-# so lang, wie das Fenster von der Liste zeigt (157 Pixel bei 28, 276 bei 16), und
-# steht genau auf einer von ``last_top`` + 1 Stellen (vier Bilder von Peter).
-_BAHN_X, _BAHN_BREIT, _BAHN_OBEN, _BAHN_UNTEN = 614, 4, 406, 1040
-_GRIFF_MAL_ZEILEN, _GRIFF, _BAHN = 4401, 35, 60
+# Rechts neben der eigenen Liste: 157 Pixel bei 28 Zeilen, 276 bei 16 (vier
+# Bilder von Peter).
+_BAHN_X, _BAHN_BREIT = 614, 4
+_BAHN = Track(406, 1040, 4450, 6, MAX_ROWS)
+_GRIFF, _HELL = 35, 60
 
 
-def _scroll(g: _Grau, eigene_links: int, anzahl: int | None) -> Scroll | None:
-    x = eigene_links + _BAHN_X
+def read_scroll(g: _Grau, x: int, bahn: Track, anzahl: int | None = None) -> Scroll | None:
+    """``x``: links am Griff; ``anzahl``: so lang müsste die Liste sein. ``None``,
+    wenn kein Griff da ist (alles passt ins Fenster) oder er nicht eindeutig ist."""
     ton = [sum(g(x + i, y) for i in range(_BAHN_BREIT)) / _BAHN_BREIT
-           for y in range(_BAHN_OBEN - 4, _BAHN_UNTEN + 5)]
+           for y in range(bahn.top - 4, bahn.bottom + 5)]
     griff = [i for i, t in enumerate(ton) if t < _GRIFF]
-    if not griff or sum(t > _BAHN for t in ton) + len(griff) < 0.95 * len(ton):
+    if not griff or sum(t > _HELL for t in ton) + len(griff) < 0.95 * len(ton):
         return None                         # keine Bahn, oder etwas liegt darüber
     oben, lang = griff[0] - 4, griff[-1] - griff[0] + 1
     if lang != len(griff) or lang < 20:
         return None
-    # Die Zahl über der Liste, wenn sie auf zwei Pixel passt, sonst sind Leute
+    # Die genannte Zahl, wenn sie auf zwei Pixel passt, sonst sind Leute
     # versteckt. Ab 40 Zeilen macht ein Pixel schon eine Zeile aus.
-    zeilen = _GRIFF_MAL_ZEILEN / lang
-    if anzahl and abs(_GRIFF_MAL_ZEILEN / anzahl - lang) <= 2:
+    zeilen = bahn.size / (lang + 2)
+    if anzahl and abs(bahn.size / anzahl - 2 - lang) <= 2:
         zeilen = anzahl
     elif zeilen > 40:
         return None
-    ort = Scroll(0, round(zeilen))
-    platz = _BAHN_UNTEN - _BAHN_OBEN + 1 - lang
+    ort = Scroll(0, round(zeilen), bahn.at_end, bahn.shown)
+    platz = bahn.bottom - bahn.top + 1 - lang
     if ort.last_top < 1 or platz < 1:
         return None
     stelle = oben / platz * ort.last_top
@@ -427,7 +444,8 @@ def read_recruits(bild: QImage) -> Sheet | None:
     if lagen[1] is None:
         return Sheet(*lagen, faktor, tuple(liste))
     anzahl = _anzahl(bild, links)
-    return Sheet(*lagen, faktor, tuple(liste), anzahl, _scroll(g, links, anzahl))
+    return Sheet(*lagen, faktor, tuple(liste), anzahl,
+                 read_scroll(g, links + _BAHN_X, _BAHN, anzahl))
 
 
 # Hier fährt oder läuft eine Gruppe, und die Ränge aller zählen zusammen
