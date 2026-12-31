@@ -8,6 +8,13 @@ Fenster auf Wunsch von selbst, wenn man ihr Gebiet betritt (Peter:
 "automatisch öffnen, falls gewünscht"); das Häkchen steht unter Settings →
 Extras, ab Werk aus.
 
+## Gold 1.2 - unveröffentlicht
+
+- **Liest auch in 1920×1080** (Peter: "wie können wir das Problem mit der Auflösung
+  beheben?"): Gold im Inventar, Kasse, Lohn und Restzeit. Vorher fand es dort meist
+  keine Zahl. Bei Fenstern unter etwa 1000 Zeilen bleibt es oft stumm. Läuft das Spiel
+  im Fenster mit Titelleiste, braucht es dazu das nächste PoE-VIEW2.
+
 ## Gold 1.1 - 2026-12-31
 
 - **Das Gold in Kingsmarch zählt mit** (Peter: "Wir könnten das Gold in Kingsmarch auch

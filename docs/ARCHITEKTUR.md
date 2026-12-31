@@ -1602,11 +1602,27 @@ die Inventartaste, ein Bild, ein Punkt.
 **Lesen** (`reading.py`): Der Kasten hängt 820 Pixel vom rechten Rand (bei 1440
 Zeilen), auch neben Kartengerät und Belohnungen. Gezählt wird nur Goldschrift auf fast
 schwarzem Grund, die rechts an der richtigen Stelle endet und so viele
-Trennzeichen hat, wie zu den Ziffern gehören; zwei von drei Helligkeitsschwellen
-müssen dasselbe ergeben. An 50 Vollbildern von Peter: sechs mit offenem Inventar alle
-richtig, auf den übrigen nichts. In 2160 Zeilen ebenso; auf 1080 und 1200
-heruntergerechnet bleibt es stumm. Ob der Kasten auch neben der offenen Truhe
-steht, ist nicht gesehen.
+Trennzeichen hat, wie zu den Ziffern gehören; zwei Helligkeitsschwellen müssen
+dasselbe ergeben. Ob der Kasten auch neben der offenen Truhe steht, ist nicht gesehen.
+
+*Andere Auflösungen* (Peter, 2026-12-31: "wie können wir das Problem mit der Auflösung
+beheben?"). In 1080 Zeilen stehen die Ziffern an derselben Stelle, ihre Striche sind aber
+dünner und damit blasser: Die festen Schwellen von 1440 zerschnitten sie, es blieb stumm.
+Jetzt gilt:
+
+- Jedes Feld wird auf das Doppelte von 1440 gebracht (`FEIN`), auch ein kleineres.
+- Die Schwellen sind Anteile zwischen dem Grund und der kräftigsten Stelle der Schrift.
+  Gold auf Schwarz braucht höhere als Tinte auf Papier, darum zwei Reihen.
+- Was sich berührt ("00", "56"), trennt `_ziffern` an der dünnsten Stelle, und nur, wenn
+  danach jeder Teil für sich eine Ziffer ist.
+
+An Peters echten Bildern in 1920×1080 sind alle vier Werte richtig, in 800×600 (Ziffern
+sieben Pixel hoch) kommt nichts. Seine 19 übrigen Bilder mit Gold oder Kasse, auf 1050 bis
+2160 Zeilen umgerechnet: richtig, bis auf wenige stumme bei künstlich verschobenem Bild.
+Dazu 5760 zufällige Werte, in Fontin gezeichnet: in 1080 Zeilen 95 bis 99 % gelesen, ab
+1440 alle. **Falsch war nirgends einer.** Diese Probe fand, was die Bilder nicht zeigten:
+In 720 Zeilen klebte "/h" aneinander, die 8 davor galt als Strich, und aus 12.518 wurde
+1.251. Der Strich muss deshalb das höchste Zeichen sein.
 
 **Die Inventartaste** (`game_keys.py`) steht in `production_Config.ini` des Spiels als
 Tastencode von Windows, bei Peter `open_inventory_panel=6`, Maus 5. Nur diese eine
@@ -1664,7 +1680,9 @@ Stunden, dafür rechnet die Kurve rund 36.600; für die ersten 8:37 davon waren 
 Drittel. Ein einzelner Arbeiter kostet dagegen bis zum Schluss gleich viel. Jeder Blick auf die Karte
 korrigiert es, und die Datei hebt alle auf: Mit mehr davon lässt sich besser schätzen.
 
-Welche Überschrift dasteht, sagt ihre Breite (185 und 215 Pixel, auf fünf Bildern in vier Größen).
+Welche Überschrift dasteht, sagt die erste Lücke zwischen zwei Wörtern: bei 46 % der Breite
+("Treasury") oder bei 11 % ("All"). Die Breite selbst hängt an der Auflösung, "All work
+complete in:" ist in 600 Zeilen so breit wie "Treasury empty in:" in 1440.
 Solche Kacheln tragen ein "≈", und der Graph geht gepunktet weiter. Steht ein "-" oder eine Zeit in
 unbekannter Form da, fehlt das Ende, und der Lohn gilt weiter.
 

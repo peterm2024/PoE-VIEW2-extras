@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
-from PySide6.QtGui import QColor, QImage, QMouseEvent, QWheelEvent
+from PySide6.QtGui import QColor, QImage, QMouseEvent, QPainter, QWheelEvent
 from PySide6.QtTest import QTest
 
 import pvx_gold as gold
@@ -22,7 +22,7 @@ from poe_view.extras import api
 from poe_view.services.digit_patterns import PATTERNS
 from poe_view.services.season_log import Season
 from pvx_gold import gold_log as gl
-from pvx_gold import game_keys, graph, live, window
+from pvx_gold import game_keys, graph, live, reading, window
 from pvx_gold.reading import FIELD, TOWN, TOWN_CONFIRM, TOWN_REMOVE, TITLE, WAGE, LEFT, read_gold, read_left, read_town, read_wage
 
 SEASONS = [Season("Allflame", datetime(2026, 7, 24, 22)), Season("Coven", datetime(2026, 11, 13, 20))]
@@ -103,17 +103,19 @@ _ZEICHEN = {".": (2, [0] * 10 + [3]), ",": (2, [0] * 10 + [3]),
             "h": (7, [96] * 6 + [126] * 2 + [99] * 6)}
 
 
-def _zeile(bild: QImage, text: str, wo, muenzen: bool = True, daneben: int = 0) -> None:
-    """Dunkle Zeichen, dahinter vielleicht Münzen, zusammen mittig."""
+def _zeile(bild: QImage, text: str, wo, muenzen: bool = True, daneben: int = 0, eng: str = "") -> None:
+    """Dunkle Zeichen, dahinter vielleicht Münzen, zusammen mittig. Nach denen in
+    ``eng`` kommt keine Lücke: Sie berühren das nächste."""
     zeichen = [_ZEICHEN.get(z) or min(PATTERNS[z], key=lambda m: abs(len(m[1]) - 11)) for z in text]
-    ganze = sum(b + 2 for b, _m in zeichen) + (28 if muenzen else 0)
+    abstand = [0 if z in eng else 2 for z in text]
+    ganze = sum(b for b, _m in zeichen) + sum(abstand) + (28 if muenzen else 0)
     x = links = wo.x() + 120 - ganze // 2 + daneben
-    for breit, zeilen in zeichen:
+    for (breit, zeilen), luecke in zip(zeichen, abstand):
         for y, bits in enumerate(zeilen):
             for dx in range(breit):
                 if bits >> (breit - 1 - dx) & 1:
                     bild.setPixelColor(x + dx, wo.y() + 9 + y, QColor("#101010"))
-        x += breit + 2
+        x += breit + luecke
     if muenzen:
         for mx in range(links + ganze - 21, links + ganze + 1):
             for my in range(wo.y() + 8, wo.y() + 18):
@@ -121,17 +123,21 @@ def _zeile(bild: QImage, text: str, wo, muenzen: bool = True, daneben: int = 0) 
 
 
 def _karte(text: str, papier: str = "#a8a69c", muenzen: bool = True, daneben: int = 0,
-           breite: int = 2560, lohn: str = "", rest: str = "", titel: int = 215) -> QImage:
-    """Die Kingsmarch-Karte: Kasse, Lohn und Restzeit, deren Überschrift ``titel`` breit ist."""
+           breite: int = 2560, lohn: str = "", rest: str = "", titel: int = 215, wort: float = .11,
+           eng: str = "", rest_daneben: int = 0) -> QImage:
+    """Die Kingsmarch-Karte: Kasse, Lohn und Restzeit. Deren Überschrift ist ``titel`` breit,
+    bei ``wort`` davon endet ihr erstes Wort."""
     bild = QImage(breite, 1440, QImage.Format.Format_RGB32)
     bild.fill(QColor(papier))
-    _zeile(bild, text, TOWN, muenzen, daneben)
+    _zeile(bild, text, TOWN, muenzen, daneben, eng)
     if lohn:
-        _zeile(bild, lohn, WAGE)
+        _zeile(bild, lohn, WAGE, eng=eng)
     if rest:
-        _zeile(bild, rest, LEFT, muenzen=False)
+        _zeile(bild, rest, LEFT, False, rest_daneben)
         for x in range(titel + 1):
-            bild.setPixelColor(TITLE.x() + 120 - titel // 2 + x, TITLE.y() + 14, QColor("#101010"))
+            if not 0 < x - wort * titel < 10:
+                for y in range(12, 16):
+                    bild.setPixelColor(TITLE.x() + 120 - titel // 2 + x, TITLE.y() + y, QColor("#101010"))
     return bild
 
 
@@ -166,9 +172,120 @@ def test_the_time_left_is_read(qapp, rest, wert) -> None:
     assert read_left(_karte("99.999", rest=rest)) == (wert if wert is None else (wert, False))
 
 
-@pytest.mark.parametrize("titel, was", [(185, (31050, True)), (215, (31050, False)), (200, None), (120, None)])
-def test_the_heading_says_what_happens_then(qapp, titel, was) -> None:
-    assert read_left(_karte("10.007", rest="08:37:30", titel=titel)) == was
+@pytest.mark.parametrize("titel, wort, was", [
+    (190, .46, (31050, True)), (214, .11, (31050, False)),
+    (178, .46, (31050, True)), (190, .10, (31050, False)),       # so breit in 600 Zeilen
+    (200, .28, None), (200, 2, None), (120, .46, None), (239, .11, None)])
+def test_the_heading_says_what_happens_then(qapp, titel, wort, was) -> None:
+    """"Treasury empty in:" oder "All work complete in:"."""
+    assert read_left(_karte("10.007", rest="08:37:30", titel=titel, wort=wort)) == was
+
+
+def _fein(zeilen: int, felder: dict, eng: str = "") -> QImage:
+    """Ein Spielfenster mit ``zeilen`` Zeilen. Jedes Feld entsteht viermal so groß und
+    wird dann verkleinert, so verlaufen die Kanten wie im Spiel: ``felder`` sind
+    Text und Höhe der Ziffern je Stelle."""
+    k = zeilen / 1440
+    bild = QImage(round(zeilen * 16 / 9), zeilen, QImage.Format.Format_RGB32)
+    bild.fill(QColor("#303030"))
+    maler = QPainter(bild)
+    for wo, (text, hoch) in felder.items():
+        gold_ist_es, muenzen = wo == FIELD, wo in (TOWN, WAGE)
+        feld = QImage(wo.size() * 4, QImage.Format.Format_RGB32)
+        feld.fill(QColor(GRUND if gold_ist_es else "#a8a69c"))
+        zeichen = []
+        for n, z in enumerate(text, 1):
+            breit, muster = _ZEICHEN.get(z) or max(PATTERNS[z], key=lambda m: len(m[1]))
+            zeichen.append((breit, muster, 4 if z in _ZEICHEN else 4 * hoch / len(muster),
+                            0 if z in eng and text[n:n + 1].isdigit() else 8))
+        ganze = sum(b * f + luecke for b, _m, f, luecke in zeichen) + (112 if muenzen else 0)
+        x = 426 - ganze if gold_ist_es else 482 - ganze / 2
+        stift, dick = QPainter(feld), 2 if gold_ist_es else 1
+        for breit, muster, f, luecke in zeichen:
+            for y, bits in enumerate(muster):
+                for i in range(breit):
+                    if bits >> (breit - 1 - i) & 1:
+                        x0, y0 = round(x + i * f), round(24 + y * f)
+                        # Die Muster kennen nur ganze Pixel, ihre dünnen Striche sind zu dünn.
+                        stift.fillRect(x0, y0, round(x + (i + 1) * f) - x0 + dick,
+                                       round(24 + (y + 1) * f) - y0 + dick,
+                                       QColor(SCHRIFT if gold_ist_es else "#101010"))
+            x += breit * f + luecke
+        if muenzen:
+            stift.fillRect(round(x + 26), 24, 86, 44, QColor("#a07820"))
+        stift.end()
+        klein = feld.scaled(round(wo.width() * k), round(wo.height() * k), Qt.AspectRatioMode.IgnoreAspectRatio,
+                            Qt.TransformationMode.SmoothTransformation)
+        maler.drawImage(round(wo.x() * k) + (bild.width() if wo.x() < 0 else 0), round(wo.y() * k), klein)
+    maler.end()
+    return bild
+
+
+@pytest.mark.parametrize("zeilen", [1080, 1200, 1440, 1600, 2160])
+def test_every_common_resolution_is_read(qapp, zeilen) -> None:
+    """Peter, 2026-12-31: "wie können wir das Problem mit der Auflösung beheben?" """
+    for text, wert in (("859.339", 859339), ("1.204.876", 1204876), ("540", 540)):
+        bild = _fein(zeilen, {FIELD: (text, 15)})
+        assert read_gold(bild) == wert and read_town(bild) is None
+    karte = _fein(zeilen, {TOWN: ("346.897", 12), WAGE: ("5.612/h", 12)})
+    assert (read_town(karte), read_wage(karte), read_gold(karte)) == (346897, 5612, None)
+
+
+@pytest.mark.parametrize("text, wert", [("100.000", 100000), ("566.897", 566897), ("88", 88)])
+def test_digits_that_touch_are_told_apart(qapp, text, wert) -> None:
+    """Bei "100.000" und "56" liefen sie in 1080 Zeilen ineinander."""
+    assert read_town(_fein(1080, {TOWN: (text, 12)}, eng="0568")) == wert
+
+
+@pytest.mark.parametrize("lohn, eng", [("12.518/h", "/"), ("1.251/h", "/"), ("12.518/h", "8")])
+def test_a_wage_never_loses_its_last_digit(qapp, lohn, eng) -> None:
+    """Klebt "/h" aneinander, galt sonst die Ziffer davor als Strich: 1.251 statt 12.518."""
+    assert read_wage(_karte("99.999", lohn=lohn, eng=eng)) in (None, int(lohn[:-2].replace(".", "")))
+
+
+def test_a_digit_stuck_to_the_stroke_is_not_dropped(qapp) -> None:
+    """"8/" ist breiter als ein Strich. Ohne diese Prüfung blieben 1.251 übrig."""
+    bild = _karte("99.999")
+    _zeile(bild, "12.518/h", WAGE)
+    zeichen = reading._flecken([[int(reading._hell(p) < 100) for p in zeile]
+                                for zeile in reading._pixel(reading._feld(bild, WAGE))])
+    assert reading._lohn(zeichen)[0] == 12518
+    acht, strich = zeichen[-3:-1]
+    ruecken = min(x for x, _y in strich) - max(x for x, _y in acht)
+    zusammen = acht + [(x - ruecken, y) for x, y in strich]
+    assert reading._lohn([*zeichen[:-3], zusammen, zeichen[-1]]) is None
+
+
+def test_a_number_counts_when_two_thresholds_agree(qapp) -> None:
+    feld = [[200] * 20 for _ in range(20)]
+    for zeile in feld[5:12]:
+        zeile[5:12] = [40] * 7
+
+    def lies(*zahlen: int | None) -> int | None:
+        rest = iter(zahlen)
+        return reading._einig(feld, 200, (.5,) * len(zahlen), lambda _flecken: next(rest))
+    assert [lies(5), lies(5, None, 7), lies(None, None), lies(5, None, 7, 7)] == [None, None, None, 7]
+    feld = [[200 if h == 200 else 160 for h in zeile] for zeile in feld]        # nur ein Schatten
+    assert lies(7, 7) is None
+
+
+def test_a_speck_is_no_separator() -> None:
+    assert [len(f) for f in reading._flecken([[1, 0, 0, 0], [0, 0, 1, 1], [0, 0, 1, 1]])] == [4]
+
+
+def test_a_time_that_is_not_centred_lost_a_digit(qapp) -> None:
+    assert read_left(_karte("99.999", rest="3:34:19")) == (3 * 3600 + 34 * 60 + 19, False)
+    assert read_left(_karte("99.999", rest="3:34:19", rest_daneben=6)) is None
+
+
+def test_the_letter_of_the_wage_may_fall_apart(qapp) -> None:
+    """Stamm und Bogen des "h" hängen in 1080 Zeilen nur an einem dünnen Strich."""
+    h = _ZEICHEN["h"]
+    _ZEICHEN["h"] = (9, [384] * 6 + [384 | 14] * 2 + [384 | 27] * 6)
+    try:
+        assert read_wage(_karte("99.999", lohn="5.610/h")) == 5610
+    finally:
+        _ZEICHEN["h"] = h
 
 
 def test_the_inventory_is_not_the_treasury(qapp) -> None:
@@ -791,7 +908,7 @@ def test_the_map_also_tells_the_wages_and_the_time(spiel) -> None:
     assert spiel.bilder == 2                        # dasselbe Bild
     spiel.druecke()                                 # das Inventar vergisst sie nicht
     assert gl.load("A")["Covens"][-1].wage == 5610
-    spiel.bild = _karte("99.999", lohn="5.610/h", rest="13:34:19", titel=185)
+    spiel.bild = _karte("99.999", lohn="5.610/h", rest="13:34:19", titel=190, wort=.46)
     spiel.druecke(86)
     assert gl.load("A")["Covens"][-1].dry
 
