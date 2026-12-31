@@ -28,7 +28,7 @@ from typing import NamedTuple
 from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QImage
 
-from poe_view.extras.api import blobs, digit
+from pvx_kingsmarch import paper
 from pvx_kingsmarch.worker_patterns import JOB_PATTERNS, RANK_PATTERNS
 
 JOBS = ("Mining", "Smelting", "Farming", "Shipping", "Disenchanting", "Mapping")
@@ -50,9 +50,8 @@ _LOHN = (485, 46, 66, 28)
 _EIGENE = 756                   # so weit rechts daneben stehen die eigenen
 _SYMBOL_X, _SYMBOL = 16, 37.3   # erstes Symbol, Abstand
 _MAX_SYMBOLE = 6
-_TINTE = 75                     # dunkler: Symbole
-_SCHWELLEN = (75, 85, 95)       # für die Zahlen: streng bis weich
-_EINS_HOECHSTENS = 12           # Zeilen; eine höhere "1" ist eine blasse 3 (13 Zeilen)
+_TINTE = 75                     # dunkler: Symbole und Titel
+_TINTE_KLEIN = 90               # Titel, aus weniger als 1440 Zeilen hochgerechnet: blasser
 _GOLD_AB = 62                   # im Feld der Kosten beginnt hier das Gold-Symbol
 # Der Kasten eines Symbols, in N x N Felder zu je 3 Pixeln, und die Ecke
 # unten rechts, in der der Rang steht (gehört nicht zum Symbol).
@@ -62,7 +61,7 @@ RANK_BOX = (22, 64, 13, 7)
 # 0,20 vom Mittel der anderen Ränge weicht es ab. Am ähnlichsten sind Spitzhacke
 # und Hammer, bis auf 0,024 (64 Bilder, je drei Auflösungen); der falsche lag nie vorn.
 _JOB_HOECHSTENS, _JOB_VORSPRUNG = 0.25, 0.02
-_RANG_MINDESTENS, _RANG_VORSPRUNG = 0.65, 0.12
+_RANG_MINDESTENS, _RANG_VORSPRUNG = 0.6, 0.12
 # Rang V erkennt man am goldenen Ring um das Symbol, nicht an der Zahl: Das "V"
 # steht je Beruf woanders, und am Schiff las sich der Rumpf daneben als das
 # "I" von "IV". Punkte auf dem Ring ohne die Ecke mit der Zahl; golden (Rot
@@ -154,7 +153,10 @@ class _Grau:
     """Graustufen eines Bilds; außerhalb ist es hell. Dazu die Farbe, soweit
     sie gebraucht wird."""
 
-    def __init__(self, bild: QImage) -> None:
+    def __init__(self, bild: QImage, quelle: QImage | None = None) -> None:
+        self._quelle = quelle or bild       # wie das Spiel es gezeichnet hat
+        self.soft = self._quelle.height() < bild.height()       # hochgerechnet, also verwaschen
+        self.ink = _TINTE_KLEIN if self.soft else _TINTE
         grau = bild.convertToFormat(QImage.Format.Format_Grayscale8)
         self.breite, self.hoehe = grau.width(), grau.height()
         self._zeile = grau.bytesPerLine()
@@ -167,17 +169,34 @@ class _Grau:
             return self._roh[y * self._zeile + x]
         return 255
 
+    def fine(self, feld: QRect, fein: int, kanal: str = "") -> list[list[int]]:
+        """Die Helligkeiten im Feld, ``fein``-mal so fein, aus dem ungerechneten Bild;
+        ``kanal``: nur "red" oder "green"."""
+        f = self._quelle.height() / self.hoehe
+        teil = self._quelle.copy(round(feld.x() * f), round(feld.y() * f), round(feld.width() * f),
+                                 round(feld.height() * f)).scaled(
+            feld.size() * fein, Qt.AspectRatioMode.IgnoreAspectRatio,
+            Qt.TransformationMode.SmoothTransformation)
+        if kanal:
+            teil = teil.convertToFormat(QImage.Format.Format_RGB888)
+            roh, zeile, ab = bytes(teil.constBits()), teil.bytesPerLine(), ("red", "green").index(kanal)
+            return [list(roh[y * zeile + ab:y * zeile + 3 * teil.width():3]) for y in range(teil.height())]
+        teil = teil.convertToFormat(QImage.Format.Format_Grayscale8)
+        roh, zeile = bytes(teil.constBits()), teil.bytesPerLine()
+        return [list(roh[y * zeile:y * zeile + teil.width()]) for y in range(teil.height())]
+
     def golden(self, x: int, y: int) -> bool:
         if not (0 <= x < self.breite and 0 <= y < self.hoehe):
             return False
         i = y * self._farbzeile + 3 * x
         return self._farben[i] - self._farben[i + 2] > _GOLDEN
 
-    def red_green(self, x: int, y: int) -> tuple[int, int]:
-        if not (0 <= x < self.breite and 0 <= y < self.hoehe):
-            return 255, 255
-        i = y * self._farbzeile + 3 * x
-        return self._farben[i], self._farben[i + 1]
+
+def grey(bild: QImage) -> _Grau:
+    """Auf 1440 Zeilen gebracht."""
+    if bild.height() == HEIGHT:
+        return _Grau(bild)
+    return _Grau(bild.scaledToHeight(HEIGHT, Qt.TransformationMode.SmoothTransformation), bild)
 
 
 def _oben(zeile: int) -> int:
@@ -221,66 +240,18 @@ def _links(g: _Grau, eigene: bool = False, ab_x: int = 0) -> int | None:
 
 
 def _zahl(g: _Grau, x: int, y: int, breite: int, hoehe: int, lohn: bool) -> int | None:
-    """Die Zahl in einem Feld, sonst nichts. Bei anderen Auflösungen als 1440
-    Zeilen ist die Schrift umgerechnet und weicher, deshalb mehrere Schwellen.
-    Widersprechen sie sich, gilt keine: Aus einer blassen 3 wurde sonst eine 1.
+    """Ein Lohn endet mit "/", Kosten enden dicht vor dem Gold. Sonst fehlt hinten
+    etwas: Aus 3.842, dessen letzte Ziffern sich berührten, wurde eine 3."""
+    return paper.read(g, QRect(x, y, breite, hoehe), paper.wage if lohn else _kosten)
 
-    Liest keine Schwelle alle Ziffern, ergänzen sie sich, Stelle für Stelle:
-    Bei 3.807 war die 3 der strengen zu dünn und die 0 der weichen zu dick
-    (Peter, 2026-12-29)."""
-    lesungen = [z for s in _SCHWELLEN
-                if (z := _ziffern(g, QRect(x, y, breite, hoehe), s, lohn)) is not None]
-    ganze = {"".join(z for _, z in ziffern) for ziffern in lesungen
-             if all(z for _, z in ziffern)}
-    if ganze or not lesungen:
-        return int(ganze.pop()) if len(ganze) == 1 else None
-    if len({len(ziffern) for ziffern in lesungen}) > 1:
+
+def _kosten(flecken: list[paper.Blob]) -> int | None:
+    davor = [f for f in flecken
+             if paper.span(f)[0] < (_GOLD_AB if paper.height(f) >= paper.DIGIT else _GOLD_AB - 10) * paper.FEIN]
+    if not davor or paper.span(davor[-1])[1] < (_GOLD_AB - 14) * paper.FEIN:
         return None
-    text = ""
-    for stelle in zip(*lesungen, strict=True):
-        orte, zeichen = [ort for ort, _ in stelle], {z for _, z in stelle if z}
-        if len(zeichen) != 1 or max(orte) - min(orte) > 2:
-            return None
-        text += zeichen.pop()
-    return int(text)
-
-
-def _ziffern(g: _Grau, feld: QRect, schwelle: int, lohn: bool) -> list[tuple[int, str]] | None:
-    """Je Ziffer (linker Rand, Zeichen), "" für eine unlesbare; ``None``, wenn
-    dort keine Zahl steht oder Ziffern zusammenhängen. Der Tausenderpunkt ist niedriger als eine Ziffer und fällt heraus.
-    Alles andere muss passen, sonst gilt die Zahl nicht: Ein Lohn endet mit
-    "/", Kosten enden dicht vor dem Gold. Ohne das wurde aus 3.842, dessen
-    letzte Ziffern sich berührten, eine 3. Und der Strich ist schmal: Breiter
-    hängt eine Ziffer daran, aus 581 wurde 58."""
-    maske = [[int(g(xx, yy) < schwelle) for xx in range(feld.left(), feld.right() + 1)]
-             for yy in range(feld.top(), feld.bottom() + 1)]
-    teile, reste = [], []
-    for fleck in blobs(maske):
-        xs, ys = [p[0] for p in fleck], [p[1] for p in fleck]
-        hoch = max(ys) - min(ys) + 1
-        if hoch >= 8:
-            teile.append((min(xs), max(xs), min(ys), max(ys), fleck))
-        elif hoch >= 5 and min(xs) < _GOLD_AB - 10:
-            reste.append(min(xs))       # Bruchstück einer Ziffer, oder schon Gold
-    ziffern, ende, strich = [], 0, False
-    for x0, x1, y0, y1, fleck in sorted(teile, key=lambda t: t[0]):
-        if ziffern and lohn and y1 - y0 + 1 > 16 and x1 - x0 + 1 <= 7:
-            strich = all(x > x0 for x in reste)
-            break
-        if not lohn and x0 >= _GOLD_AB:
-            break
-        if y1 - y0 + 1 > 16 or x1 - x0 + 1 > 15 or x0 == 0 or (ziffern and x0 - ende > 9):
-            return None
-        zeichen = [[0] * (x1 - x0 + 1) for _ in range(y1 - y0 + 1)]
-        for px, py in fleck:
-            zeichen[py - y0][px - x0] = 1
-        ziffer = digit(zeichen)
-        if ziffer is None or (ziffer == "1" and y1 - y0 + 1 > _EINS_HOECHSTENS):
-            ziffer = ""
-        ziffern.append((x0, ziffer))
-        ende = x1
-    fertig = strich if lohn else ende >= _GOLD_AB - 14 and not reste
-    return ziffern if ziffern and fertig else None
+    text = paper.number(davor)
+    return int(text) if text and len(text) > 1 else None
 
 
 def job_vector(g: _Grau, x: int, y: int) -> list[float]:
@@ -300,6 +271,21 @@ def job_vector(g: _Grau, x: int, y: int) -> list[float]:
 def rank_vector(g: _Grau, x: int, y: int) -> list[float]:
     bx, by, breite, hoehe = RANK_BOX
     return [float(g(x + bx + i, y + by + j)) for j in range(hoehe) for i in range(breite)]
+
+
+def _verwaschen(muster: bytes | tuple[int, ...]) -> list[float]:
+    """So sieht die Zahl aus, wenn das Bild hochgerechnet ist. Scharf verglichen lag
+    III bei 1080 und 1200 Zeilen nur noch 0,02 bis 0,04 vor II, so 0,08."""
+    _x, _y, b, h = RANK_BOX
+    def weich(reihe: list) -> list[float]:
+        return [(v + 2 * m + n) / 4 for v, m, n in
+                zip([reihe[0], *reihe], reihe, [*reihe[1:], reihe[-1]])]
+    zeilen = [weich(list(muster[j * b:j * b + b])) for j in range(h)]
+    spalten = [weich(list(s)) for s in zip(*zeilen)]
+    return [spalten[i][j] for j in range(h) for i in range(b)]
+
+
+_VERWASCHEN = {rang: _verwaschen(muster) for rang, muster in RANK_PATTERNS.items()}
 
 
 def _gleichlauf(a: list[float], b: list[float]) -> float:
@@ -332,7 +318,7 @@ def rank_scores(g: _Grau, x: int, y: int, weite: int = 1) -> list[tuple[float, i
     wert = {rang: -1.0 for rang in RANK_PATTERNS}
     for px, py in _umgebung(x, y, weite):
         v = rank_vector(g, px, py)
-        for rang, muster in RANK_PATTERNS.items():
+        for rang, muster in (_VERWASCHEN if g.soft else RANK_PATTERNS).items():
             wert[rang] = max(wert[rang], _gleichlauf(v, list(muster)))
     return sorted(((w, rang) for rang, w in wert.items()), reverse=True)
 
@@ -380,12 +366,9 @@ def _zeile(g: _Grau, links: int, zeile: int, eigene: bool = False) -> Recruit:
                    _zahl(g, links + _LOHN[0], y + _LOHN[1], *_LOHN[2:], True), eigene)
 
 
-def _anzahl(bild: QImage, eigene_links: int) -> int | None:
-    """Wie viele Arbeiter man hat, über der eigenen Liste ("18/90"). Die
-    Schrift ist dort größer als bei den Löhnen und wird darauf verkleinert."""
-    feld = bild.copy(eigene_links + 258, 343, 80, 26).scaled(
-        64, 21, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
-    return _zahl(_Grau(feld), 0, 0, feld.width(), feld.height(), True)
+def _anzahl(g: _Grau, eigene_links: int) -> int | None:
+    """Wie viele Arbeiter man hat, über der eigenen Liste ("18/90")."""
+    return _zahl(g, eigene_links + 258, 343, 80, 26, True)
 
 
 # Rechts neben der eigenen Liste: 157 Pixel bei 28 Zeilen, 276 bei 16 (vier
@@ -427,10 +410,8 @@ def read_scroll(g: _Grau, x: int, bahn: Track, anzahl: int | None = None) -> Scr
 def read_recruits(bild: QImage) -> Sheet | None:
     """Beide Listen auf dem Bild des ganzen Spielfensters; ``None``, wenn das
     Recruitment-Fenster nicht zu finden ist."""
+    g = grey(bild)
     faktor = bild.height() / HEIGHT
-    if bild.height() != HEIGHT:
-        bild = bild.scaledToHeight(HEIGHT, Qt.TransformationMode.SmoothTransformation)
-    g = _Grau(bild)
     links, lagen, liste = None, [], []
     for eigene, strich in ((False, _strich), (True, _halber_strich)):
         links = _links(g, eigene, 0 if links is None else links + _EIGENE - 5)
@@ -443,7 +424,7 @@ def read_recruits(bild: QImage) -> Sheet | None:
         return None
     if lagen[1] is None:
         return Sheet(*lagen, faktor, tuple(liste))
-    anzahl = _anzahl(bild, links)
+    anzahl = _anzahl(g, links)
     return Sheet(*lagen, faktor, tuple(liste), anzahl,
                  read_scroll(g, links + _BAHN_X, _BAHN, anzahl))
 

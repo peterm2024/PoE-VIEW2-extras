@@ -67,32 +67,9 @@ def _hell(p: tuple[int, int, int]) -> int:
     return (299 * p[0] + 587 * p[1] + 114 * p[2]) // 1000
 
 
-def _flecken(maske: list[list[int]]) -> list[list[tuple[int, int]]]:
-    return sorted((f for f in api.blobs(maske) if len(f) > FEIN * FEIN // 2),
-                  key=lambda f: min(p[0] for p in f))
-
-
 def _ziffern(fleck: list[tuple[int, int]]) -> str | None:
-    """Die Ziffer, oder mehrere, die sich berühren: getrennt, wo am wenigsten
-    Tinte ist, und nur, wenn dann jeder Teil für sich eine Ziffer ist."""
-    x0, y0 = min(p[0] for p in fleck), min(p[1] for p in fleck)
-    breit, hoch = _breite(fleck), _hoehe(fleck)
-    zeichen = [[0] * breit for _ in range(hoch)]
-    for x, y in fleck:
-        zeichen[y - y0][x - x0] = 1
-    if ziffer := api.digit(zeichen):
-        return ziffer
-    if breit < .9 * hoch:
-        return None
-    tinte = [sum(z[x] for z in zeichen) for x in range(breit)]
-    schmal = max(5 * FEIN, hoch // 4)               # schmaler ist keine, auch keine 1
-    # Alle Stellen, denn auch in der Mitte einer 0 ist wenig Tinte.
-    for x in sorted(range(schmal, min(breit - schmal, hoch)), key=tinte.__getitem__):
-        links = _ziffern([p for p in fleck if p[0] - x0 < x])
-        rechts = _ziffern([p for p in fleck if p[0] - x0 > x]) if links else None
-        if rechts:
-            return links + rechts
-    return None
+    """Die Ziffer, oder mehrere, die sich berühren."""
+    return api.read_blob(fleck, 5 * FEIN)
 
 
 def _hoehe(fleck: list[tuple[int, int]]) -> int:
@@ -125,19 +102,8 @@ def _einig(hell: list[list[int]], grund: int, schwellen: tuple[float, ...],
            zahl: Callable) -> int | None:
     """Was ``zahl`` bei zwei Schwellen gleich liest. ``grund`` ist die Helligkeit
     des Feldes, die Schrift weicht davon am weitesten ab."""
-    abstand = [[abs(h - grund) for h in zeile] for zeile in hell]
-    if not abstand or not abstand[0]:
-        return None
-    kraeftig = sorted(a for zeile in abstand for a in zeile)[-8 * FEIN * FEIN:][0]
-    if kraeftig < _KONTRAST:
-        return None
-    gelesen: set[int] = set()
-    for anteil in schwellen:
-        wert = zahl(_flecken([[int(a > kraeftig * anteil) for a in zeile] for zeile in abstand]))
-        if wert is not None and wert in gelesen:
-            return wert
-        gelesen.add(wert)
-    return None
+    return api.agreed([[abs(h - grund) for h in zeile] for zeile in hell], schwellen, zahl,
+                      _KONTRAST, FEIN * FEIN // 2, _ZIFFER * FEIN)
 
 
 def _brauchbar(bild: QImage) -> bool:

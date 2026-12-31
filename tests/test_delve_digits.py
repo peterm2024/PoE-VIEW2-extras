@@ -3,6 +3,7 @@ Bilder sind aus den Mustern selbst gemalt, an den gemessenen Stellen."""
 
 import pytest
 from PySide6.QtCore import QRect
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QImage
 
 from poe_view.services.digit_patterns import PATTERNS
@@ -129,6 +130,54 @@ def _vorrat(text: str, x: int = 12, davor: int | None = None) -> QImage:
             _male(bild, g, x, 10)
             x += len(g[0]) + 2
     return bild
+
+
+def _saeule(*zeilen: tuple[str, int, int], hoehe: int = 1440) -> QImage:
+    """Der Streifen neben der Säule, 116x360: je Zahl (Text, x, y)."""
+    bild = QImage(116, 360, QImage.Format.Format_RGB32)
+    bild.fill(QColor(8, 12, 22))
+    for text, x, y in zeilen:
+        for zeichen in text:
+            if zeichen == " ":
+                x += 5
+            elif zeichen in ".I":
+                _block(bild, x, y + (11 if zeichen == "." else 0), 2, 2 if zeichen == "." else 13, WEISS)
+                x += 4
+            else:
+                g = _muster(zeichen, 13)
+                _male(bild, g, x, y)
+                x += len(g[0]) + 2
+    return bild.scaledToHeight(round(360 * hoehe / 1440), Qt.TransformationMode.SmoothTransformation)
+
+
+@pytest.mark.parametrize("hoehe", [1440, 2160])
+@pytest.mark.parametrize("text", ["118", "56", "7.303", "11.931", "12.803", "0"])
+def test_the_sulphite_beside_the_gauge_is_read(qapp, text, hoehe) -> None:
+    zahl = int(text.replace(".", ""))
+    assert dd.read_gauge(_saeule((text, 50, 200), hoehe=hoehe), hoehe / 1440) == zahl
+    # Die Knoten der Karte tragen "I" und "II".
+    assert dd.read_gauge(_saeule((text, 50, 200), ("II", 10, 200), ("I", 60, 80), hoehe=hoehe),
+                         hoehe / 1440) == zahl
+
+
+def test_a_digit_in_pieces_spoils_the_whole_number(qapp) -> None:
+    """Aus 7.303, dessen dünne Striche zerfielen, wurde beim Bau eine 0."""
+    for hoehe in (900, 1000, 1080):
+        for zahl in ("7.303", "12.803", "9.702"):
+            assert dd.read_gauge(_saeule((zahl, 50, 200), hoehe=hoehe), hoehe / 1440) in (
+                None, int(zahl.replace(".", "")))
+
+
+def test_two_numbers_or_none_are_no_sulphite(qapp) -> None:
+    assert dd.read_gauge(_saeule(), 1) is None
+    assert dd.read_gauge(_saeule(("II", 50, 100)), 1) is None
+    assert dd.read_gauge(_saeule(("118", 50, 200), ("52", 50, 80)), 1) is None
+    # Eine breite Lücke gehört nur mit dem Tausenderpunkt zur Zahl.
+    assert dd.read_gauge(_saeule(("11. 931", 40, 200)), 1) == 11931
+    assert dd.read_gauge(_saeule(("12  931", 40, 200)), 1) is None
+    kratzer = _saeule(("7.303", 50, 200))
+    _block(kratzer, 50, 205, 12, 3, WEISS)
+    assert dd.read_gauge(kratzer, 1) is None
 
 
 @pytest.mark.parametrize("text", ["11/12", "11/14", "4/5", "14/14", "4.956", "41"])

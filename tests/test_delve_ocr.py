@@ -250,6 +250,18 @@ def test_a_short_number_gets_a_second_attempt_in_black_and_white(qapp) -> None:
     assert len(gefragt) == 2 * len(o._SKALEN_ZAHL) + len(o._SKALEN)
 
 
+@pytest.mark.parametrize(("windows", "eigen", "gilt"), [
+    ("118", 118, 118), ("118", None, 118), ("", 118, 118), ("17303", 7303, None), ("", None, None)])
+def test_a_second_reading_checks_the_sulphite(qapp, monkeypatch, windows, eigen, gilt) -> None:
+    """Bei 2160 Zeilen machte Windows aus 7.303 neben einem "I" 17.303."""
+    monkeypatch.setattr(o.digits, "read_gauge", lambda _teil, _faktor: eigen)
+
+    def erkennen(bild: QImage) -> list[Word]:
+        return [w(windows, 80, 300)] if windows and bild.width() in (116, 174) else []
+    assert o.read_corner(_bild().copy(o.corner_rect(2560, 1440)), erkennen).sulphite == gilt
+    assert o.read_image(_bild(), erkennen).sulphite == gilt
+
+
 def test_the_corner_alone_is_enough_for_the_sulphite() -> None:
     ecke = o.corner_rect(2560, 1440)
     assert (ecke.x(), ecke.y(), ecke.width(), ecke.height()) == (1980, 0, 580, 360)

@@ -48,7 +48,9 @@ class GameKey:
             self._naechstes = jetzt + _NACHSEHEN_S
             try:
                 pfad = config_path()
-                stand = pfad.stat().st_mtime_ns
+                datei = pfad.stat()
+                # Zweimal kurz nacheinander geschrieben ist die Zeit dieselbe.
+                stand = datei.st_mtime_ns, datei.st_size
                 if stand != self._stand:
                     treffer = self._zeile.search(pfad.read_text(encoding="utf-8-sig", errors="replace"))
                     self._code, self._stand = int(treffer[1]) if treffer else 0, stand

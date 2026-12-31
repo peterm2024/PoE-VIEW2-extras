@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
-from PySide6.QtCore import QRect
+from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QColor, QImage, QPainter
 from PySide6.QtWidgets import QPushButton
 
@@ -114,6 +114,12 @@ def test_a_bigger_screen_moves_the_note() -> None:
     fund = read_ships(bild.scaledToHeight(2160), lambda _b: woerter, T0)
     assert [s.port for s in fund.ships] == list(PORTS[:2])
     assert fund.note == QRect(1854, 366, 705, 168)
+
+
+def test_time_and_amounts_are_read_from_a_smaller_picture_too() -> None:
+    bild, woerter = _hafenbild()
+    klein = bild.scaledToHeight(1200, Qt.TransformationMode.SmoothTransformation)
+    assert read_ships(klein, lambda _b: woerter, T0).ships == _lies().ships
 
 
 def test_ships_in_the_harbour_are_not_at_sea_and_other_windows_have_none() -> None:

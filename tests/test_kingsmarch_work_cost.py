@@ -10,7 +10,7 @@ from pvx_kingsmarch import look, work_cost
 from pvx_kingsmarch import workers as w
 from pvx_kingsmarch.work_cost import Hand
 from tests.test_kingsmarch_crew import _tut
-from tests.test_kingsmarch_recruits import (TINTE, VORRAT, _fenster, _grau, _ziffer, panel,  # noqa: F401
+from tests.test_kingsmarch_recruits import (VORRAT, _fenster, _grau, _strich, _ziffer, panel,  # noqa: F401
                                             welt)
 
 SCHMELZE = (378, 1462, 1862, 490, 0)            # Peters Bild, 2026-12-27
@@ -54,8 +54,8 @@ def _mine(hier, frei, plaetze: str, vorrat=(688, 313, 0, 0, 0), untaetig=()):
     x = MITTE - 240
     for zeichen in plaetze:
         if zeichen == "/":
-            maler.fillRect(x + 2, 296, 2, 20, _grau(TINTE))
-            x += 7
+            _strich(maler, x + 1, 296, buchstabe=False)
+            x += 10
         else:
             x = _ziffer(maler, zeichen, x, 300) + 1
     maler.end()
@@ -70,7 +70,7 @@ FREI = [((("Mining", 1),), 102), ((("Mining", 1),), 104), ((("Mining", 1),), 237
 
 
 @pytest.mark.parametrize("plaetze", ["0/6", "2/12", "5/6", "8/12", "1/3"])
-@pytest.mark.parametrize("hoehe", [1440, 2160])
+@pytest.mark.parametrize("hoehe", [1080, 1440, 2160])
 def test_places_and_amounts_are_read(qapp, plaetze: str, hoehe: int) -> None:
     bild = _mine([TERJE], FREI, plaetze)
     if hoehe != 1440:

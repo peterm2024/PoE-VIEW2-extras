@@ -12,7 +12,7 @@ from poe_view.extras.api import tone_color
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage, QPainter
 from tests.test_kingsmarch_recruits import (EIGENE, FREI, HIER, LINKS, TINTE, ZEILEN, _bild, _fenster,
-                                      _grau, _muster)
+                                      _grau, _muster, _strich)
 
 from pvx_kingsmarch import crew
 from pvx_kingsmarch import crew_panel as cp
@@ -76,7 +76,7 @@ def _gross(maler, text: str, x: int, y: int) -> None:
                 if bits >> (breite - 1 - i) & 1:
                     klein.fillRect(dx + i, 3 + j, 1, 1, _grau(TINTE))
         dx += breite + 1
-    klein.fillRect(dx + 1, 1, 2, 19, _grau(TINTE))
+    _strich(klein, dx + 1, 1)
     klein.end()
     maler.drawImage(x, y, bild.scaled(80, 26, Qt.AspectRatioMode.IgnoreAspectRatio,
                                       Qt.TransformationMode.SmoothTransformation))
@@ -100,7 +100,7 @@ def test_the_number_of_workers_is_read_in_both_windows() -> None:
                 if bits >> (breite - 1 - i) & 1:
                     maler.fillRect(x + i, 300 + j, 1, 1, _grau(TINTE))
         x += breite + 1
-    maler.fillRect(x + 2, 297, 2, 20, _grau(TINTE))
+    _strich(maler, x + 2, 297)
     maler.end()
     assert w.read_workers(bild).total == 19
 

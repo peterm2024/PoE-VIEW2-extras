@@ -68,6 +68,16 @@ def _zahl(maler, zahl: int, rechts: int, y: int) -> None:
             x += 3
 
 
+def _strich(maler, x: int, y: int, buchstabe: bool = True) -> None:
+    """Der Schrägstrich, dahinter das "h" von "/h"."""
+    for j in range(20):
+        maler.fillRect(x + round(5 * (19 - j) / 19), y + j, 2, 1, _grau(TINTE))
+    if buchstabe:
+        maler.fillRect(x + 9, y + 1, 2, 15, _grau(TINTE))
+        maler.fillRect(x + 11, y + 6, 4, 2, _grau(TINTE))
+        maler.fillRect(x + 15, y + 6, 2, 10, _grau(TINTE))
+
+
 def _bild(zeilen, links: int = LINKS, breite: int = 2560, eigene=()) -> QImage:
     """``zeilen``: Raulfs Angebot, ``eigene``: (Berufe, Lohn) der rechten Liste."""
     bild = QImage(breite, 1440, QImage.Format.Format_RGB32)
@@ -86,7 +96,7 @@ def _bild(zeilen, links: int = LINKS, breite: int = 2560, eigene=()) -> QImage:
         if kosten is not None:
             _zahl(maler, kosten, rand + 545, y + 13)
         _zahl(maler, lohn, rand + 530, y + 52)
-        maler.fillRect(rand + 533, y + 49, 2, 20, _grau(TINTE))       # der Schrägstrich
+        _strich(maler, rand + 533, y + 49)
     maler.end()
     return bild
 
@@ -139,6 +149,65 @@ def test_the_own_workers_beside_it_are_read_too(zeilen) -> None:
     assert blatt.row_rect(eigene[1]).topLeft().toTuple() == (LINKS + 756, 487)
 
 
+def _klein(bild: QImage) -> QImage:
+    """Wie bei weniger Bildpunkten: blasser, und Nachbarn berühren sich. Die Muster
+    haben Striche von einem Pixel, dünner als das Spiel; in 1080 Zeilen zerfallen sie."""
+    return bild.scaledToHeight(1200, Qt.TransformationMode.SmoothTransformation)
+
+
+def test_a_smaller_picture_reads_the_same() -> None:
+    """Peter, 2026-12-31: "mit Delve und Kingsmarch bei 1080p anfangen"."""
+    blatt = r.read_recruits(_klein(_bild(ZEILEN, eigene=EIGENE)))
+    assert blatt.recruits[:3] == _als_recruits(ZEILEN)
+    assert [w.wage for w in blatt.recruits[3:]] == [957, 117]
+    fenster = w.read_workers(_klein(_fenster("Smelting", FREI, HIER, vorrat=VORRAT, erz=4)))
+    assert fenster.recruits == _eigene(FREI, False) + _eigene(HIER, True)
+    assert (fenster.job, fenster.amounts) == ("Smelting", tuple(VORRAT))
+    assert fenster.ores == w.read_workers(_fenster("Smelting", FREI, HIER, vorrat=VORRAT, erz=4)).ores
+
+
+@pytest.mark.parametrize("enger", [0, 1, 2])
+@pytest.mark.parametrize("ziffer", "0123456789")
+def test_a_digit_stuck_to_the_slash_never_becomes_another(ziffer, enger) -> None:
+    bild = QImage(66, 28, QImage.Format.Format_RGB32)
+    bild.fill(_grau(PAPIER))
+    maler, x = QPainter(bild), 6
+    for z in f"5{ziffer}":
+        x = _ziffer(maler, z, x, 6) + 1
+    _strich(maler, x - enger, 3)
+    maler.end()
+    gelesen = r._zahl(r._Grau(bild), 0, 0, 66, 28, True)
+    assert gelesen == int(f"5{ziffer}") or enger and gelesen is None
+
+
+def test_a_missing_digit_spoils_wage_and_price() -> None:
+    bild = _bild([((("Mining", 1),), 347, 581), ((("Mining", 1),), 3470, 102)])
+    maler = QPainter(bild)
+    acht = LINKS + 530 - _muster("1")[0] - 1 - _muster("8")[0] - 1
+    maler.fillRect(acht, r._oben(0) + 50, _muster("8")[0], 20, _grau(PAPIER))        # die 8 von 581
+    maler.fillRect(LINKS + 527, r._oben(1) + 8, 20, 22, _grau(PAPIER))      # die letzten von 3.470
+    maler.end()
+    assert [(w.wage, w.cost) for w in r.read_recruits(bild).recruits] == [(None, 347), (102, None)]
+
+
+def test_the_ranks_keep_their_distance_in_a_smaller_picture(monkeypatch) -> None:
+    """Mit den scharfen Vorlagen lag III dort nur knapp vor II (an Peters Bildern 0,02)."""
+    g = r.grey(_klein(_bild([((("Mining", 3),), 347, 581)])))
+
+    def vorsprung() -> float:
+        (a, rang), (b, _zweiter), *_rest = r.rank_scores(g, LINKS + 16, r._oben(0), 3)
+        assert rang == 3
+        return a - b
+    weich = vorsprung()
+    g.soft = False
+    assert weich > vorsprung() + 0.02
+
+
+def test_a_single_one_is_no_price() -> None:
+    """Auf einem fremden Fenster wurde eine Zierlinie zu Kosten von 1."""
+    assert r.read_recruits(_bild([((("Mining", 1),), 1, 102)])).recruits[0].cost is None
+
+
 def test_the_list_is_found_wherever_the_window_stands() -> None:
     assert r.read_recruits(_bild(ZEILEN, links=162)).left == 162
 
@@ -165,7 +234,7 @@ def test_a_damaged_digit_gives_no_number_instead_of_a_shorter_one() -> None:
     bild = _bild([((("Mining", 1),), 3842, 1310)])
     maler = QPainter(bild)
     maler.fillRect(LINKS + 525, r._oben(0) + 18, 20, 2, _grau(TINTE))       # verbindet 4 und 2
-    maler.fillRect(LINKS + 533, r._oben(0) + 45, 2, 30, _grau(PAPIER))      # kein "/"
+    maler.fillRect(LINKS + 533, r._oben(0) + 45, 8, 30, _grau(PAPIER))      # kein "/"
     maler.end()
     gelesen = r.read_recruits(bild).recruits[0]
     assert gelesen == Recruit(0, (Skill("Mining", 1),), None, None) and not gelesen.complete
@@ -207,40 +276,12 @@ _LOHN_3807 = (
     'mN)@&VbyfudT`Lz0<zf;4sgw{mxD?ly7nj*wE_ZpJ`S$HU1pE44')
 
 
-def test_thresholds_complete_each_other_digit_by_digit() -> None:
-    """Peter: "The Wage could not be read". Die 3 war der strengen Schwelle zu
-    dünn, die 0 der weichen zu dick; keine las alle vier Ziffern."""
+def test_a_pale_thin_digit_among_strong_ones_is_read() -> None:
+    """Peter: "The Wage could not be read". Bei festen Schwellen war die 3 der
+    strengen zu dünn und die 0 der weichen zu dick."""
     roh = zlib.decompress(base64.b85decode(_LOHN_3807))
     g = r._Grau(QImage(roh, 66, 28, 66, QImage.Format.Format_Grayscale8).copy())
-    einzeln = [r._ziffern(g, QRect(0, 0, 66, 28), s, True) for s in r._SCHWELLEN]
-    assert all(z is None or "" in [t for _, t in z] for z in einzeln)
     assert r._zahl(g, 0, 0, 66, 28, True) == 3807
-
-
-@pytest.mark.parametrize(("lesungen", "zahl"), [
-    ([[(8, "3"), (20, "")], [(9, ""), (20, "7")], None], 37),
-    ([[(8, "3"), (20, "")], [(9, "1"), (20, "7")], None], 17),          # eine ganze gilt
-    ([[(8, "3"), (20, "")], [(8, "5"), (20, "")], [(8, ""), (20, "7")]], None),     # Widerspruch
-    ([[(8, "3"), (20, "")], [(8, ""), (20, "")], None], None),          # keine liest die zweite
-    ([[(8, "3"), (20, "")], [(12, ""), (20, "7")], None], None),        # nicht dieselbe Stelle
-    ([[(8, "3"), (20, "")], [(8, ""), (20, "7"), (30, "1")], None], None),
-    ([[(8, "3")], [(8, "8")], None], None), ([None, None, None], None)])
-def test_only_what_does_not_contradict_itself_is_put_together(monkeypatch, lesungen, zahl) -> None:
-    folge = iter(lesungen)
-    monkeypatch.setattr(r, "_ziffern", lambda *_: next(folge))
-    assert r._zahl(None, 0, 0, 66, 28, True) == zahl
-
-
-def test_a_one_as_tall_as_a_three_is_none() -> None:
-    """Umgerechnet blieb von einer blassen 3 nur der senkrechte Teil."""
-    bild = _bild([((("Mining", 1),), 347, 119)])
-    assert r.read_recruits(bild).recruits[0].wage == 119
-    maler = QPainter(bild)
-    for x in range(LINKS + 485, LINKS + 530):           # jede 1 eine Zeile höher
-        if bild.pixelColor(x, r._oben(0) + 52) == _grau(TINTE):
-            maler.fillRect(x, r._oben(0) + 51, 1, 1, _grau(TINTE))
-    maler.end()
-    assert r.read_recruits(bild).recruits[0].wage is None
 
 
 def _erste_luecke(bild: QImage, y: int) -> int:
@@ -354,7 +395,7 @@ def _fenster(titel: str, frei=(), hier=(), versatz: int = 0, vorrat=(), erz: int
                 x = strich + mitte + (i - (len(skills) - 1) / 2) * 37.3
                 _symbol(maler, round(x) + versatz, y - 40, job, rang)
             _zahl(maler, lohn, strich - 59, y + 96)
-            maler.fillRect(strich - 56, y + 93, 2, 20, _grau(TINTE))
+            _strich(maler, strich - 56, y + 93)
     maler.end()
     return bild
 
@@ -406,6 +447,14 @@ def test_at_the_blacksmith_every_worker_has_an_ore_of_their_own() -> None:
     assert fenster.ores == (0, 1, 2, 0)
     assert w.read_workers(_fenster("Smelting", (), hier, vorrat=(309, 1461, 544, 92, 0), erz=0,
                                    namen=(0, 1, 4, 3))).ores == (0, 1, 3, out.UNKNOWN)
+
+
+def test_a_card_whose_ore_is_unreadable_does_not_take_the_one_in_the_title() -> None:
+    bild = _fenster("Smelting", (), [*HIER, FREI[0]], vorrat=(309, 1461, 544, 0, 0), erz=0, namen=(1, 1, 1))
+    maler = QPainter(bild)
+    maler.fillRect(946, 349 + 137 + 48, 60, 26, _grau(5))
+    maler.end()
+    assert w.read_workers(bild).ores == (1, out.UNKNOWN, 1)
 
 
 def test_no_ore_where_none_is_worked() -> None:

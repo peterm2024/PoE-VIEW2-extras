@@ -8,6 +8,7 @@ Zahl; ob die Muster dem Spiel gleichen, ist an den echten Bildern gemessen.
 from __future__ import annotations
 
 import json
+import os
 from datetime import datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -247,8 +248,8 @@ def test_a_digit_stuck_to_the_stroke_is_not_dropped(qapp) -> None:
     """"8/" ist breiter als ein Strich. Ohne diese Prüfung blieben 1.251 übrig."""
     bild = _karte("99.999")
     _zeile(bild, "12.518/h", WAGE)
-    zeichen = reading._flecken([[int(reading._hell(p) < 100) for p in zeile]
-                                for zeile in reading._pixel(reading._feld(bild, WAGE))])
+    zeichen = sorted(api.blobs([[int(reading._hell(p) < 100) for p in zeile]
+                              for zeile in reading._pixel(reading._feld(bild, WAGE))]), key=min)
     assert reading._lohn(zeichen)[0] == 12518
     acht, strich = zeichen[-3:-1]
     ruecken = min(x for x, _y in strich) - max(x for x, _y in acht)
@@ -268,9 +269,6 @@ def test_a_number_counts_when_two_thresholds_agree(qapp) -> None:
     feld = [[200 if h == 200 else 160 for h in zeile] for zeile in feld]        # nur ein Schatten
     assert lies(7, 7) is None
 
-
-def test_a_speck_is_no_separator() -> None:
-    assert [len(f) for f in reading._flecken([[1, 0, 0, 0], [0, 0, 1, 1], [0, 0, 1, 1]])] == [4]
 
 
 def test_a_time_that_is_not_centred_lost_a_digit(qapp) -> None:
@@ -732,6 +730,18 @@ def test_the_key_comes_from_the_settings_of_the_game(ini, uhr) -> None:
     ini.unlink()                                    # das Spiel schreibt gerade
     uhr.jetzt += 6
     assert taste.code() == 73
+
+
+def test_a_file_read_half_written_is_read_again(ini, uhr) -> None:
+    ganz, zeit = ini.read_text(encoding="utf-8"), ini.stat().st_mtime_ns
+    ini.write_text("", encoding="utf-8")
+    os.utime(ini, ns=(zeit, zeit))
+    taste = game_keys.GameKey(game_keys.INVENTORY_LINE)
+    assert taste.code() == 0
+    ini.write_text(ganz, encoding="utf-8")
+    os.utime(ini, ns=(zeit, zeit))                  # im selben Augenblick
+    uhr.jetzt += 6
+    assert taste.code() == 6
 
 
 @pytest.mark.parametrize("inhalt", ["", "open_inventory_panel=0", "open_inventory_panel=9999",

@@ -145,7 +145,7 @@ def read_ships(bild: QImage, erkennen: api.Recognizer | None = None,
             return None
         erkennen = api.recognize
     jetzt = jetzt or datetime.now()
-    faktor = bild.height() / r.HEIGHT
+    quelle, faktor = bild, bild.height() / r.HEIGHT
     if bild.height() != r.HEIGHT:
         bild = bild.scaledToHeight(r.HEIGHT, Qt.TransformationMode.SmoothTransformation)
     try:
@@ -167,7 +167,7 @@ def read_ships(bild: QImage, erkennen: api.Recognizer | None = None,
     zustand = [zustand_von(k) for k in range(SHIPS)]
     if not any(zustand):
         return None
-    g, farben = r._Grau(bild), Colours(bild)
+    g, farben = r._Grau(bild, quelle), Colours(bild)
     schiffe, unklar = [], []
     for k in range(SHIPS):
         if zustand[k] in (DOCKED, RETURNED):

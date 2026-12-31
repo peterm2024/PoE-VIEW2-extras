@@ -8,6 +8,18 @@ Fenster auf Wunsch von selbst, wenn man ihr Gebiet betritt (Peter:
 "automatisch öffnen, falls gewünscht"); das Häkchen steht unter Settings →
 Extras, ab Werk aus.
 
+## Unveröffentlicht
+
+Gold, Delve und Kingsmarch brauchen das nächste PoE-VIEW2 (Schnittstelle 1.2).
+
+- **Kingsmarch liest auch in 1920×1080** (Peter: "mit Delve und Kingsmarch bei 1080p
+  anfangen"): Löhne, Kosten, Zahl der Arbeiter, Vorräte, Restzeiten und Wünsche der Häfen.
+  Vorher blieb dort jedes zwölfte Feld leer. Bisher nur an umgerechneten Bildern geprüft.
+- **Gold findet die Inventartaste** auch, wenn das Spiel seine Einstellungen gerade
+  schreibt, während sie gelesen werden.
+- **Delve prüft das Sulphite nach:** Liest der eigene Ziffernvergleich etwas anderes als
+  Windows, gilt keins von beiden; liest Windows nichts, gilt der eigene.
+
 ## Gold 1.2 - 2026-12-31
 
 - **Liest auch in 1920×1080** (Peter: "wie können wir das Problem mit der Auflösung

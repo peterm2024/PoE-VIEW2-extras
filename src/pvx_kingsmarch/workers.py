@@ -25,10 +25,11 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import NamedTuple
 
-from PySide6.QtCore import QRect, Qt
+from PySide6.QtCore import QRect
 from PySide6.QtGui import QImage
 
 from poe_view.extras.api import blobs, digit
+from pvx_kingsmarch import paper
 from pvx_kingsmarch import recruits as r
 from pvx_kingsmarch.output import NOTHING, ORES, UNKNOWN
 from pvx_kingsmarch.recruits import Recruit, Scroll, Skill, Track
@@ -161,13 +162,13 @@ def _abstand(v: list[float], muster: str) -> float:
 def title_start(g: r._Grau, mitte: int) -> int | None:
     von, bis, y, hoehe = _TITEL
     return next((x for x in range(mitte + von, mitte + bis)
-                 if sum(g(x, yy) < r._TINTE for yy in range(y, y + hoehe)) >= 3), None)
+                 if sum(g(x, yy) < g.ink for yy in range(y, y + hoehe)) >= 3), None)
 
 
 def title_vector(g: r._Grau, links: int, job: str) -> list[float]:
     """Tinte je 3x3 Pixel am Anfang des Titels."""
     _von, _bis, y, hoehe = _TITEL
-    return _raster(lambda xx, yy: g(xx, yy) < r._TINTE, links, y,
+    return _raster(lambda xx, yy: g(xx, yy) < g.ink, links, y,
                    TITLE_COLUMNS.get(job, _TITEL_SPALTEN), hoehe // 3)
 
 
@@ -216,6 +217,8 @@ def _vorraete(g: r._Grau, job: str) -> tuple[list[bool | None], tuple[int, ...]]
     Fenster hervor. Ob etwas daliegt, sagt auch der, wie viel nicht."""
     for zeilen, x, breite in ((_VORRAT_KARTE, _VORRAT_X[job], 100), (_VORRAT_STADT, 828, 23)):
         texte = [_vorrat(g, x, y, breite, 28) for y in zeilen]
+        if zeilen is _VORRAT_KARTE:
+            texte = [paper.digits(g, QRect(x, y - 14, breite, 28)) or t for y, t in zip(zeilen, texte)]
         if all(texte) and any(z.isdigit() for text in texte for z in text):
             mengen = (tuple(map(int, texte)) if zeilen is _VORRAT_KARTE and all(map(str.isdigit, texte))
                       else ())
@@ -224,42 +227,22 @@ def _vorraete(g: r._Grau, job: str) -> tuple[list[bool | None], tuple[int, ...]]
 
 
 def _plaetze(g: r._Grau, mitte: int) -> tuple[int, int] | None:
-    """ "2/12" unter dem Titel. Das Papier ist dort an jeder Ecke anders hell,
-    gemessen wird deshalb gegen die hellste Stelle derselben Spalte."""
+    """ "2/12" unter dem Titel."""
+    def deuten(flecken: list[paper.Blob]) -> tuple[int, int] | None:
+        teile = paper.before_slash(flecken)
+        if teile is None:
+            return None
+        zahlen = [paper.number(t) for t in teile]
+        return (int(zahlen[0]), int(zahlen[1])) if all(zahlen) else None
     x, y, breite, hoehe = _PLAETZE
-    da = r._zahl(g, mitte + x, y, _PLAETZE_BIS, hoehe, True)
-    helle = [[g(mitte + x + i, y + j) for i in range(breite)] for j in range(hoehe)]
-    papier = [max(spalte) for spalte in zip(*helle)]
-    gelesen = []
-    for schwelle in (0.6, 0.65, 0.7):
-        text, ende = None, 0            # ``None`` = noch vor dem Schrägstrich
-        for fleck in sorted(blobs([[int(p < schwelle * q) for p, q in zip(zeile, papier)] for zeile in helle]),
-                            key=lambda f: min(p[0] for p in f)):
-            xs, ys = [p[0] for p in fleck], [p[1] for p in fleck]
-            w, h = max(xs) - min(xs) + 1, max(ys) - min(ys) + 1
-            if h < 8:
-                continue
-            if text is None:
-                if h > 15 and w <= 8 and min(xs) > 12:
-                    text, ende = "", max(xs)
-                continue
-            if min(xs) - ende > 9:
-                break
-            zeichen = [[0] * w for _ in range(h)]
-            for px, py in fleck:
-                zeichen[py - min(ys)][px - min(xs)] = 1
-            text, ende = text + (digit(zeichen) or "?"), max(xs)
-        gelesen.append(text or "")
-    haeufigster = max(gelesen, key=gelesen.count)
-    if da is None or gelesen.count(haeufigster) < 2 or not haeufigster.isdigit():
-        return None
-    return (da, int(haeufigster)) if da <= int(haeufigster) else None
+    zahlen = paper.read(g, QRect(mitte + x, y, breite, hoehe), deuten)
+    return zahlen if zahlen and zahlen[0] <= zahlen[1] else None
 
 
 def ore_title_vector(g: r._Grau, links: int, job: str) -> list[float]:
     """Tinte am Anfang des zweiten Worts im Titel; ``links``: Anfang des Titels."""
     _von, _bis, y, _hoehe = _TITEL
-    return _raster(lambda xx, yy: g(xx, yy) < r._TINTE, links + _ERZ_AB[job], y, 14, 9)
+    return _raster(lambda xx, yy: g(xx, yy) < g.ink, links + _ERZ_AB[job], y, 14, 9)
 
 
 def ore_name_vector(g: r._Grau, strich: int, oben: int) -> list[float] | None:
@@ -298,12 +281,18 @@ def _erze(g: r._Grau, mitte: int, job: str, liste: list[Recruit], da: list[bool 
     titel = (UNKNOWN if links is None else
              _erz_name([ore_title_vector(g, links + dx, job) for dx in range(-2, 3)],
                        ORE_TITLE_PATTERNS))
+    namen = {w.row: ore_name_vector(g, mitte + dict(_STRICHE)[True] - 1,
+                                    _KARTE_0 + round(w.row * _KARTE_ABSTAND)) for w in liste if w.assigned}
+    waehlbar = any(namen.values())          # dann hat jede Karte ein Auswahlfeld
     erze = []
     for w in liste:
-        name = (ore_name_vector(g, mitte + dict(_STRICHE)[True] - 1,
-                                _KARTE_0 + round(w.row * _KARTE_ABSTAND)) if w.assigned else None)
-        erze.append(_an_der_reihe(titel, ORE_TITLE_PATTERNS, da) if name is None else
-                    _an_der_reihe(_erz_name([name], ORE_NAME_PATTERNS), ORE_NAME_PATTERNS, da))
+        name = namen[w.row] if w.assigned else None
+        if name is not None:
+            erze.append(_an_der_reihe(_erz_name([name], ORE_NAME_PATTERNS), ORE_NAME_PATTERNS, da))
+        elif w.assigned and waehlbar:
+            erze.append(UNKNOWN)
+        else:
+            erze.append(_an_der_reihe(titel, ORE_TITLE_PATTERNS, da))
     return tuple(erze)
 
 
@@ -330,10 +319,8 @@ def _karten(g: r._Grau, mitte: int, oben_0: int, zeilen: int,
 def read_workers(bild: QImage) -> Workers | None:
     """Die Listen des offenen Workers-Fensters, auch im Harbour; ``None``,
     wenn keins da ist."""
-    faktor = bild.height() / r.HEIGHT
-    if bild.height() != r.HEIGHT:
-        bild = bild.scaledToHeight(r.HEIGHT, Qt.TransformationMode.SmoothTransformation)
-    g, mitte = r._Grau(bild), bild.width() // 2
+    faktor, g = bild.height() / r.HEIGHT, r.grey(bild)
+    mitte = g.breite // 2
     liste = _karten(g, mitte, _KARTE_0, MAX_CARDS, _STRICHE)
     if any(s.job for w in liste for s in w.skills):
         station = _station(g, mitte, liste)

@@ -23,7 +23,7 @@ from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QImage
 
 from poe_view.extras import api
-from pvx_kingsmarch import league_file
+from pvx_kingsmarch import league_file, paper
 from pvx_kingsmarch import recruits as r
 from pvx_kingsmarch.shipping import CONFIRMED, GOODS, PORTS, Knowledge
 
@@ -44,7 +44,6 @@ _HINWEIS = (-143, 276, 465, 92)     # unter dem Fenster
 _AEHNLICH = 0.7                 # "lanthimum" sind 0,94, die ähnlichsten zwei Waren 0,46
 # Grün auf Papier; schwarze Schrift hat höchstens 4.
 _GRUEN = 20
-_SCHWELLEN, _EINIG = (85, 95, 105, 115, 125), 2
 
 
 class Wish(NamedTuple):
@@ -78,50 +77,48 @@ def _wort(text: str, moegliche: tuple[str, ...]) -> str:
     return bestes if gleich(bestes) >= _AEHNLICH else ""
 
 
-def _zahlen_bei(g: r._Grau, x: int, y: int, schwelle: int) -> list[int | None]:
-    """"0/280.000 +80%" → [0, 280000, 80], ``None`` für jede Zahl, an der der
-    Vergleich zweifelt."""
-    _x, breite, hoehe = _ZAHLEN
-    farben = [[g.red_green(x + dx, y + dy) for dx in range(breite)] for dy in range(hoehe)]
-    # Im Rotkanal ist das Grün fast so dunkel wie das Schwarz.
-    maske = [[int(rot < schwelle) for rot, _gruen in zeile] for zeile in farben]
-    texte, teil, zweifel, prozent = ["", "", ""], 0, set(), False
-    for fleck in sorted(api.blobs(maske), key=lambda f: min(p[0] for p in f)):
-        xs, ys = [p[0] for p in fleck], [p[1] for p in fleck]
-        w, h = max(xs) - min(xs) + 1, max(ys) - min(ys) + 1
-        gruen = sum(farben[py][px][1] - farben[py][px][0] for px, py in fleck) / len(fleck) > _GRUEN
-        if h > 16 and w <= 7 and not gruen and teil == 0:
-            teil = 1                    # der Schrägstrich
-        elif gruen and teil < 2:
-            teil = 2                    # das Plus
-        elif teil == 2 and (h < 10 or w >= 12):
-            prozent = True
-            break
-        elif h >= 10:
-            zeichen = [[0] * w for _ in range(h)]
-            for px, py in fleck:
-                zeichen[py - min(ys)][px - min(xs)] = 1
-            ziffer = api.digit(zeichen)
-            if (ziffer is None or min(xs) < _RAND or gruen != (teil == 2)
-                    or ziffer == "1" and h > r._EINS_HOECHSTENS):
-                zweifel.add(teil)
-            texte[teil] += ziffer or ""
-        elif h >= 5:                    # Bruchstück einer Ziffer; der Punkt ist kleiner
-            zweifel.add(teil)
-    if teil < 2:                        # ohne Strich und Plus weiß man nicht, was was ist
-        return [None] * 3
-    zahlen = [int(t) if t and i not in zweifel else None for i, t in enumerate(texte)]
-    if prozent and zahlen[2] and zahlen[2] % 10 == 0:       # der Bonus geht in Zehnern
-        return zahlen
-    return [*zahlen[:2], None]
-
-
 def _zahlen(g: r._Grau, x: int, y: int) -> list[int | None]:
-    """Bei anderen Auflösungen ist die Schrift weicher, deshalb mehrere
-    Schwellen. Widersprechen sie sich oder zweifeln die meisten, gilt keine."""
-    je_zahl = [[z for z in zahlen if z is not None]
-               for zahlen in zip(*(_zahlen_bei(g, x, y, s) for s in _SCHWELLEN))]
-    return [z[0] if len(z) >= _EINIG and len(set(z)) == 1 else None for z in je_zahl]
+    """"0/280.000 +80%" → [0, 280000, 80], ``None`` für jede Zahl, die nicht
+    sicher zu lesen ist."""
+    feld = QRect(x, y, *_ZAHLEN[1:])
+    rot, gruen = g.fine(feld, paper.FEIN, "red"), g.fine(feld, paper.FEIN, "green")
+    # Im Rotkanal ist das Grün fast so dunkel wie das Schwarz.
+    staerke = paper.strength(rot)
+
+    def deuten(flecken: list[paper.Blob]) -> list[int | None]:
+        texte, teil, zweifel, prozent = ["", "", ""], 0, set(), False
+        for fleck in flecken:
+            (x0, x1), hoch = paper.span(fleck), paper.height(fleck)
+            breit = x1 - x0 + 1
+            ist_gruen = sum(gruen[py][px] - rot[py][px] for px, py in fleck) > _GRUEN * len(fleck)
+            if hoch > 16 * paper.FEIN and breit <= 8 * paper.FEIN and not ist_gruen and teil == 0:
+                teil = 1                    # der Schrägstrich
+            elif ist_gruen and teil < 2:
+                teil = 2                    # das Plus
+            elif teil == 2 and (hoch < paper.DIGIT or breit >= 12 * paper.FEIN):
+                prozent = True
+                break
+            elif hoch >= paper.DIGIT:
+                ziffer = api.read_blob(fleck, 5 * paper.FEIN) if hoch <= 16 * paper.FEIN else None
+                if ziffer is None or x0 < _RAND * paper.FEIN or ist_gruen != (teil == 2):
+                    zweifel.add(teil)
+                texte[teil] += ziffer or ""
+            elif hoch > paper.REST:         # Bruchstück einer Ziffer; der Punkt ist kleiner
+                zweifel.add(teil)
+        if teil < 2:                        # ohne Strich und Plus weiß man nicht, was was ist
+            return [None] * 3
+        zahlen = [int(t) if t and i not in zweifel else None for i, t in enumerate(texte)]
+        if prozent and zahlen[2] and zahlen[2] % 10 == 0:       # der Bonus geht in Zehnern
+            return zahlen
+        return [*zahlen[:2], None]
+    # Vor den Zahlen steht ein Zierstrich, kein Rest einer Ziffer (``_RAND``).
+    # Jede der drei Zahlen einigt sich für sich, gelesen wird nur einmal.
+    lesungen: list[list[int | None]] = []
+    paper.read_strength(staerke, lambda flecken: lesungen.append(deuten(flecken)), len(rot) + 1)
+
+    def einig(werte: list[int | None]) -> int | None:
+        return next((z for i, z in enumerate(werte) if z is not None and z in werte[:i]), None)
+    return [einig([zeile[i] for zeile in lesungen]) for i in range(3)]
 
 
 def read_port(bild: QImage, erkennen: api.Recognizer | None = None,
@@ -131,7 +128,7 @@ def read_port(bild: QImage, erkennen: api.Recognizer | None = None,
         if not api.can_read_text():
             return None
         erkennen = api.recognize
-    faktor = bild.height() / r.HEIGHT
+    quelle, faktor = bild, bild.height() / r.HEIGHT
     if bild.height() != r.HEIGHT:
         bild = bild.scaledToHeight(r.HEIGHT, Qt.TransformationMode.SmoothTransformation)
     def lesen(ort: QRect) -> list[api.Word]:
@@ -162,7 +159,7 @@ def read_port(bild: QImage, erkennen: api.Recognizer | None = None,
     name = zeile(*_TITEL, _FENSTER[0] + _FENSTER[2], PORTS)
     if not name:
         return None
-    g, x, y = r._Grau(bild), round(anker.x), round(anker.y)
+    g, x, y = r._Grau(bild, quelle), round(anker.x), round(anker.y)
     wuensche, vollstaendig = [], True
     for ab in _ZEILEN:
         ware = zeile(ab - 14, ab + 14, _NAME_BIS, GOODS)

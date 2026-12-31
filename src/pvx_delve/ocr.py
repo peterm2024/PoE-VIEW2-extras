@@ -452,8 +452,11 @@ def read_image(bild: QImage, erkennen: Recognizer | None = None) -> ScreenReadin
     if mitte != bild.width() / 2:
         # Oben rechts liegt jetzt das Inventar oder die Karte, nicht die Säule.
         ecke, stimmen = ScreenReading(), Counter()
-    ecke = ecke._replace(sulphite=_beide_saeulen(
-        (ecke.sulphite, stimmen), _read_chart_gauge(bild, mitte, tooltip, erkennen)))
+        eigen = None
+    else:
+        eigen = _eigene_zahl(bild.copy(rechts))
+    ecke = ecke._replace(sulphite=_dritte_meinung(_beide_saeulen(
+        (ecke.sulphite, stimmen), _read_chart_gauge(bild, mitte, tooltip, erkennen)), eigen))
     knoten = read_node(bild, tooltip, erkennen)
     try:
         karte = read_chart(bild, tooltip and (tooltip.depth.x, tooltip.depth.y),
@@ -472,7 +475,28 @@ def read_image(bild: QImage, erkennen: Recognizer | None = None) -> ScreenReadin
 
 def read_corner(bild: QImage, erkennen: Recognizer | None = None) -> ScreenReading:
     """Sulphite, Tiefe und Monsterlevel aus dem Ausschnitt ``corner_rect``."""
-    return _corner(bild, erkennen)[0]
+    gelesen = _corner(bild, erkennen)[0]
+    return gelesen._replace(sulphite=_dritte_meinung(gelesen.sulphite, _eigene_zahl(bild)))
+
+
+def _eigene_zahl(ecke: QImage) -> int | None:
+    """Das Sulphite oben rechts, mit dem Ziffernvergleich gelesen. In 400 Proben
+    (2026-12-31, 80 Bilder in fünf Auflösungen) nie falsch; auf der Karte viermal,
+    dort gilt er deshalb nicht."""
+    if ecke.isNull():
+        return None
+    faktor = ecke.height() / _SAEULE[2]
+    abstand, breite, hoehe = (round(x * faktor) for x in _SAEULE)
+    return digits.read_gauge(ecke.copy(ecke.width() - abstand, 0, breite, hoehe), faktor)
+
+
+def _dritte_meinung(windows: int | None, eigen: int | None) -> int | None:
+    """Wie ``_zweitmeinung``: Fehlt eine, gilt die andere, bei Widerspruch keine.
+    In 2160 Zeilen machte Windows aus 7.303 neben einem "I" 17.303."""
+    if windows is None or eigen is None or windows == eigen:
+        return eigen if windows is None else windows
+    log.info("Delve: Sulphite widerspricht sich (Windows %s, Ziffernvergleich %s)", windows, eigen)
+    return None
 
 
 def _corner(bild: QImage, erkennen: Recognizer | None,

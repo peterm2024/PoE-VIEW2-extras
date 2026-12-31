@@ -983,8 +983,7 @@ Strich vor den Kosten; der linke Rand taugt nicht, er leuchtet unter der Maus.
 Namen werden nicht gelesen, das Ergebnis steht ja neben der Zeile.
 
 An sieben Bildern in 2560×1440 (46 Zeilen) stimmt alles; die
-Vorlagen stammen allerdings aus denselben Bildern. Auf 1080, 1200 und 1600
-Zeilen umgerechnet bleiben einzelne Zahlen leer, falsch war keine.
+Vorlagen stammen allerdings aus denselben Bildern. Andere Auflösungen: §4.104.
 
 **Die Schranke für Berufe war zu eng.** Im ersten Versuch im Spiel
 (2026-12-27) blieben Schiff IV, Schaufel IV und Spitzhacke V unerkannt: Das
@@ -1005,14 +1004,9 @@ Gemessen ist das erst an drei Symbolen (Spitzhacke, Schiff, seit dem
 Programm Bilder von Angeboten mit Rang V auf wie die, auf denen etwas fehlte
 (`delve-unread`, Vorsilbe `recruits`).
 
-**Zahlen dürfen sich nicht widersprechen.** Jede wird mit drei
-Helligkeitsschwellen gelesen; widersprechen sie sich, bleibt das Feld leer.
-Liest keine alle Ziffern, ergänzen sie sich Stelle für Stelle (Peter,
-2026-12-29, bei 3.807/h: "The Wage could not be read"; der strengen war die 3
-zu dünn, der weichen die 0 zu dick). An 21 Bildern in je fünf Auflösungen
-kamen 24 Zahlen dazu, alle richtig, keine ging verloren.
-Umgerechnet auf 1080 Zeilen wurde sonst aus 319 eine 119. Und hängt die
-letzte Ziffer am Schrägstrich, gilt die Zahl nicht (aus 581 wurde 58).
+**Zahlen brauchen zwei gleiche Ablesungen** bei verschiedenen Schwellen (§4.104).
+Hängt die letzte Ziffer am Schrägstrich, gilt die Zahl nicht (aus 581 wurde 58), ebenso
+Kosten, die nicht bis zum Gold reichen, oder nur aus einer Ziffer bestehen.
 
 **Die eigenen Arbeiter** stehen rechts im selben Fenster, 756 Pixel weiter,
 mit denselben Zeilenmaßen; statt der Kosten zeigt das Spiel, was sie gerade
@@ -1384,16 +1378,14 @@ Taste wie für die Arbeiter liest das: ein Druck, ein Bild. Liegt das Fenster
 ein fester Kasten reicht also nicht; Ausgangspunkt ist das Wort "Favoured".
 Windows' Texterkennung liest die Namen auch von Waren, zu denen es noch kein
 Bild gibt, macht aber aus "+80%" ein "+800/6". Zahlen liest deshalb der
-Ziffernvergleich, mit fünf Helligkeitsschwellen im roten Farbkanal: Dort ist
-das Grün des Bonus so dunkel wie das Schwarz. Mindestens zwei müssen etwas
-gelesen haben, und keine darf widersprechen. Fehlt auf dem ganzen Bild ein Wort,
+Ziffernvergleich (§4.104) im roten Farbkanal: Dort ist
+das Grün des Bonus so dunkel wie das Schwarz. Jede der drei Zahlen einigt sich für
+sich. Fehlt auf dem ganzen Bild ein Wort,
 wird der Ausschnitt noch einmal gelesen. Ohne die Texterkennung geht es nicht,
 dann bleibt es bei der Liste.
 
 An Peters sechs Bildern in 2560×1440 stimmen alle 54 Felder, ebenso alle sechs
-Häfen beim ersten Versuch im Spiel (2026-12-27). Auf andere
-Auflösungen umgerechnet bleiben Felder leer (bei 1080 Zeilen 23), falsch war
-keins. **Alle gelieferten Mengen waren noch 0.** Wie das Spiel Platz für eine
+Häfen beim ersten Versuch im Spiel (2026-12-27). **Alle gelieferten Mengen waren noch 0.** Wie das Spiel Platz für eine
 größere Zahl schafft, ist nicht bekannt; was bis an den Rand des Feldes
 reicht, gilt als abgeschnitten, und ein Bonus ohne Prozentzeichen gilt nicht.
 Unvollständige Bilder hebt das Programm auf (`delve-unread`, Vorsilbe `port`).
@@ -1429,8 +1421,7 @@ einem Hafen, wird beides gelesen.
 **Das Papier wird nach rechts unten halb so hell** (135 auf 67), feste Schwellen
 lasen dort nichts mehr. Gemessen wird deshalb der Anteil an der Helligkeit des
 Papiers in derselben Spalte. An beiden Bildern in 2560×1440 stimmen alle 32
-Zahlen; auf andere Auflösungen umgerechnet bleiben höchstens drei leer, falsch
-war keine. Eine leere gilt nicht als 0, sondern als nicht lesbar, und das Bild
+Zahlen (andere Auflösungen: §4.104). Eine leere gilt nicht als 0, sondern als nicht lesbar, und das Bild
 wird aufgehoben (Vorsilbe `stock`). Gemerkt wird je Konto und Liga der letzte
 Stand (`kingsmarch-stock-<Konto>.json`); die Datei teilt sich den Code mit
 den Hafenwünschen (`league_file.py`).
@@ -1472,8 +1463,7 @@ Shipment", wo die Zeile sagt, welche Ware es ist. An Peters Bild wich die
 richtige um höchstens 3,5 ab, die nächste um mindestens 5,6. **Bisher nur an
 fünf Barrensorten auf drei Schiffen gesehen**, Erz und Früchte noch nicht, und
 auch nicht, wo eine dritte Ware steht: Zeilen werden deshalb gesucht statt
-gerechnet. Auf 1080 und 1200 Zeilen umgerechnet stimmen Hafen und Ladung, die
-Restzeit bleibt leer; falsch war nichts.
+gerechnet.
 
 **Nicht raten.** Fehlt Zustand, Hafen oder eine Ware, wird das Schiff nicht
 eingetragen, nur gemeldet und das Bild aufgehoben (Vorsilbe `ship`). Fehlt nur
@@ -1580,9 +1570,8 @@ unterdessen dazukommt, fehlt; dann drückt man noch einmal.
 **Gelesen** werden die Mengen unter "Town Resources", also nur auf der Karte von
 Kingsmarch: In der Stadt schaut hinter dem Fenster nur die erste Ziffer hervor.
 Dazu die Plätze unter dem Titel ("2/12"), auf einem Papier, das links dunkler ist,
-deshalb gegen die hellste Stelle jeder Spalte gemessen, zwei von drei Schwellen
-müssen sich einig sein. An sechs Bildern in 1440 und 2160 Zeilen alles richtig;
-auf 1080 heruntergerechnet fehlt der Hinweis meist, falsch war keiner.
+deshalb gegen die hellste Stelle jeder Spalte gemessen. An sechs Bildern in 1440
+und 2160 Zeilen alles richtig (1080: §4.104).
 
 **Lieber nichts als etwas Falsches:** Ist nicht jeder gelesen, der dort arbeitet
 (mehr als sechs, noch nicht gescrollt), steht nichts da. Untätig ist nur, bei wem
@@ -1613,8 +1602,8 @@ Jetzt gilt:
 - Jedes Feld wird auf das Doppelte von 1440 gebracht (`FEIN`), auch ein kleineres.
 - Die Schwellen sind Anteile zwischen dem Grund und der kräftigsten Stelle der Schrift.
   Gold auf Schwarz braucht höhere als Tinte auf Papier, darum zwei Reihen.
-- Was sich berührt ("00", "56"), trennt `_ziffern` an der dünnsten Stelle, und nur, wenn
-  danach jeder Teil für sich eine Ziffer ist.
+- Was sich berührt ("00", "56"), wird an der dünnsten Stelle getrennt, und nur, wenn
+  danach jeder Teil für sich eine Ziffer ist (`api.read_blob`, `api.agreed`, §4.104).
 
 An Peters echten Bildern in 1920×1080 sind alle vier Werte richtig, in 800×600 (Ziffern
 sieben Pixel hoch) kommt nichts. Seine 19 übrigen Bilder mit Gold oder Kasse, auf 1050 bis
@@ -1716,3 +1705,39 @@ nicht geschrieben. Eine falsche Zeile entfernt man von Hand.
 der laufenden nennt niemand: angenommen wird die Länge der vorigen, ohne sie 16
 Wochen, und das Fenster sagt "end is a guess". Ablesungen in Standard fallen in die
 Season, die gerade lief, und bekommen je Season einen eigenen Eintrag in der Liste.
+
+## 4.104 Kleinere Auflösungen (`paper.py`, `pvx_delve/digits.py`)
+
+Peter, 2026-12-31: "mit Delve und Kingsmarch bei 1080p anfangen". Auf 1080 Zeilen
+umgerechnet blieben von Peters Bildern in Kingsmarch 141 Felder leer, vor allem Löhne,
+"18/90", Vorräte und Restzeiten der Schiffe. Die Ursache war dieselbe wie beim Gold
+(§4.103): Die Tinte ist blasser, Nachbarn berühren sich, die Schwellen waren fest.
+
+- **Eine Lesart für alle Zahlen auf Papier** (`paper.py`): Gemessen wird, wie viel dunkler
+  ein Pixel ist als das Papier daneben, aus dem Bild, wie das Spiel es gezeichnet hat.
+  Trennen und Einigen stehen in PoE-VIEW2 (`services/digits`), Gold benutzt dieselben.
+- **Eine blasse erste Ziffer darf nicht verschwinden:** Aus 310 wurde beim Bau eine 10.
+  Steht bei der weichsten Schwelle links noch etwas Hohes, gilt die Zahl nicht.
+- **Eine Ziffer am Schrägstrich wird nicht abgetrennt.** Versucht: Ein Rest vom Strich
+  machte aus 0 eine 9 und aus 2 eine 7. Das Feld bleibt leer.
+- **Ränge:** Hochgerechnet lag III nur noch 0,02 bis 0,04 vor II. Verglichen wird dann mit
+  weichgezeichneten Vorlagen, der Vorsprung ist mindestens 0,08.
+- **Titel** (Station, Erz) brauchen eine weichere Schwelle, die Symbole der Berufe nicht:
+  Dort verschlechterte sie alles.
+- **Delve** las auch in 1080 Zeilen fast alles, das Sulphite aber nur Windows. Ein eigener
+  Leser prüft es oben rechts nach (`digits.read_gauge`), wie die Zahlen im Tooltip. In 2160
+  Zeilen verhindert er eine 17.303, wo 7.303 stand. Auf der Karte gilt er nicht, dort
+  verlas er sich viermal.
+
+Gemessen an 80 Bildern von Peter in 2560×1440, umgerechnet (2026-12-31):
+
+| Zeilen | Kingsmarch | Delve |
+|---|---|---|
+| 1440 | wie vorher | wie vorher |
+| 1200 | 1 Feld leer | keins leer |
+| 1080 | 4 Felder leer von 1.975 | 2 leer von 281 |
+
+**Falsch war keins**, auch nicht unter 8.400 gezeichneten Löhnen in fünf Auflösungen (in
+1080 Zeilen 88 % gelesen, ab 1200 fast alle). In 900 Zeilen bleibt vieles leer. **Echte
+Bilder von Delve und den Listen in 1080 Zeilen fehlen noch**, die Hilfe nennt deshalb
+weiter nur 2560×1440.

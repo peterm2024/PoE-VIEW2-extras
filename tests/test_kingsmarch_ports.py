@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import datetime
 
 import pytest
-from PySide6.QtCore import QRect
+from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QColor, QImage, QPainter
 
 from poe_view.extras.api import Word
@@ -44,7 +44,7 @@ def _schreibe(maler: QPainter, zahl: int, x: int, y: int, farbe: QColor) -> int:
     return x
 
 
-def _hafen(waren=WARE, prozent: bool = True) -> QImage:
+def _hafen(waren=WARE, prozent: bool = True, bonus_farbe: QColor = GRUEN) -> QImage:
     bild = QImage(2560, 1440, QImage.Format.Format_RGB32)
     bild.fill(_grau(PAPIER))
     maler = QPainter(bild)
@@ -57,7 +57,7 @@ def _hafen(waren=WARE, prozent: bool = True) -> QImage:
         x = _schreibe(maler, soll, x + 5, y, schwarz) + 6
         maler.fillRect(x, y + 6, 8, 2, GRUEN)                   # das Plus
         maler.fillRect(x + 3, y + 3, 2, 8, GRUEN)
-        x = _schreibe(maler, bonus, x + 10, y, GRUEN)
+        x = _schreibe(maler, bonus, x + 10, y, bonus_farbe)
         if prozent:
             maler.fillRect(x + 1, y, 13, 13, GRUEN)
     maler.end()
@@ -83,6 +83,14 @@ def test_name_goods_amounts_and_bonus_are_read() -> None:
     assert fund.port == Port("Pondium", tuple(Wish(*w) for w in WARE), T0)
     assert fund.complete
     assert (fund.box, fund.note) == (QRect(857, 200, 465, 372), QRect(857, 576, 465, 92))
+
+
+def test_the_amounts_are_read_from_a_smaller_picture_too() -> None:
+    klein = _hafen().scaledToHeight(1200, Qt.TransformationMode.SmoothTransformation)
+    wuensche = ports.read_port(klein, _leser(), T0).port.wishes
+    assert [w[:3] for w in wuensche] == [w[:3] for w in WARE]
+    # Das dünn gezeichnete Prozentzeichen zerfällt in Punkte; falsch ist kein Bonus.
+    assert all(w.bonus in (None, soll[3]) for w, soll in zip(wuensche, WARE))
 
 
 def test_no_port_under_the_mouse() -> None:
@@ -137,6 +145,8 @@ def test_a_bonus_comes_in_tens_and_with_its_percent_sign() -> None:
     """Fehlt das Zeichen, kann auch eine Ziffer fehlen."""
     ohne = ports.read_port(_hafen(prozent=False), _leser(), T0)
     assert [w[1:] for w in ohne.port.wishes] == [(da, soll, None) for _w, da, soll, _b in WARE]
+    schwarz = ports.read_port(_hafen(bonus_farbe=_grau(20)), _leser(), T0)        # der Bonus ist grün
+    assert [w.bonus for w in schwarz.port.wishes] == [None] * 3
     fund = ports.read_port(_hafen([("Corn", 0, 70000, 86)]), _leser(waren=("Corn",)), T0)
     assert fund.port.wishes == (Wish("Corn", 0, 70000, None),) and not fund.complete
 

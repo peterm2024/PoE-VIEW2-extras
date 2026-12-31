@@ -8,11 +8,11 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 import pytest
-from PySide6.QtCore import QRect
+from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QImage, QPainter
 
 from poe_view.services import text_recognition
-from pvx_kingsmarch import league_file, ports, shipping, shipping_log, stock
+from pvx_kingsmarch import league_file, paper, ports, shipping, shipping_log, stock
 from pvx_kingsmarch import shipping_panel as sp
 from pvx_kingsmarch.window import DustWindow
 from pvx_kingsmarch.shipping import (AT_SEA, BACK, CANCELLED, CROPS, GOODS, METALS, MIN_VALUE, PORTS,
@@ -64,12 +64,21 @@ def _wert(auftrag: Order) -> int:
 
 # --- Lesen -------------------------------------------------------------------- #
 
-@pytest.mark.parametrize("hoehe", (1440, 2160))
+@pytest.mark.parametrize("hoehe", (1200, 1440, 2160))
 def test_every_row_is_read_even_where_the_paper_is_dark(hoehe) -> None:
-    fund = stock.read_stock(_lager() if hoehe == 1440 else _lager().scaledToHeight(hoehe), T0)
+    fund = stock.read_stock(_lager() if hoehe == 1440 else _lager().scaledToHeight(
+        hoehe, Qt.TransformationMode.SmoothTransformation), T0)
     assert fund.stock == Stock(T0, ZAHLEN[:15], 31) and fund.complete
     f = hoehe / 1440
     assert fund.box == QRect(*(round(v * f) for v in (690, 190, 540, 760)))
+
+
+def test_something_taller_than_the_digits_is_no_one() -> None:
+    def balken(breit: int, hoch: int):
+        return [(x + 1, y) for x in range(breit) for y in range(hoch)]
+
+    assert paper.number([balken(5, 30)]) == "1"
+    assert paper.number([balken(10, 60)]) is None
 
 
 def test_other_windows_are_no_stock() -> None:

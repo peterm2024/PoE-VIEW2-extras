@@ -14,7 +14,7 @@ import logging
 from datetime import datetime
 from typing import NamedTuple
 
-from PySide6.QtCore import QRect, Qt
+from PySide6.QtCore import QRect
 from PySide6.QtGui import QImage
 
 from pvx_kingsmarch import league_file, paper
@@ -41,20 +41,22 @@ class Found(NamedTuple):
     note: QRect
 
 
-def _zahl(g: r._Grau, y: int) -> int | None:
+def _feld(zeile: int) -> QRect:
     x, breite, hoehe = _FELD
-    text = paper.digits(g, QRect(x, y - hoehe // 2, breite, hoehe))
-    return int(text) if text else None
+    return QRect(x, round(_ZEILE_0 + zeile * _ZEILE) - hoehe // 2, breite, hoehe)
 
 
 def read_stock(bild: QImage, jetzt: datetime | None = None) -> Found | None:
     """``None``, wenn "Prepare Shipment" nicht offen ist."""
     faktor = bild.height() / r.HEIGHT
-    if bild.height() != r.HEIGHT:
-        bild = bild.scaledToHeight(r.HEIGHT, Qt.TransformationMode.SmoothTransformation)
-    g = r._Grau(bild)
-    zahlen = [_zahl(g, round(_ZEILE_0 + k * _ZEILE)) for k in range(_ANZAHL)]
-    if sum(z is not None for z in zahlen) < _MINDESTENS:
+    g = r.grey(bild)
+    fehlt = 0
+    for k in range(_ANZAHL):                # meist ist das Fenster gar nicht offen
+        fehlt += not paper.may_be_number(g, _feld(k))
+        if fehlt > _ANZAHL - _MINDESTENS:
+            return None
+    zahlen = [int(t) if (t := paper.digits(g, _feld(k))) else None for k in range(_ANZAHL)]
+    if zahlen.count(None) > _ANZAHL - _MINDESTENS:
         return None
 
     def platz(ort: tuple[int, int, int, int]) -> QRect:

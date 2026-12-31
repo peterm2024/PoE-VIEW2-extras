@@ -17,10 +17,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QRect
+from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QImage
 
-from poe_view.extras.api import blobs, digit, mask, read_number
+from poe_view.extras.api import blobs, digit, mask, read_blob, read_number
 
 if TYPE_CHECKING:
     from pvx_delve.ocr import Tooltip
@@ -61,6 +61,77 @@ def read_supply(bild: QImage, faktor: float) -> str | None:
             return None
         text += ziffer
     return text
+
+
+# Die Zahl neben einer Sulphite-Säule, bei 1440 Bildzeilen; gelesen wird sie
+# doppelt so fein. An 28 Bildern in drei Auflösungen (2026-12-31) waren 170 und
+# mehr bei 1080 Zeilen zu streng, 130 las fast jede.
+_SAEULE_SCHWELLEN = (130, 120, 140, 110, 150, 100)
+_SAEULE_ZIFFER = (9, 17)     # Höhe von, bis
+_SAEULE_LUECKE = 8           # zwischen zwei Ziffern
+_SAEULE_PUNKT = 14           # wenn dazwischen der Tausenderpunkt steht
+
+
+def read_gauge(teil: QImage, faktor: float) -> int | None:
+    """Die eine weiße Zahl neben der Säule, wenn zwei Schwellen sie gleich lesen.
+    "I", "II" und "III" sind Knoten der Karte, keine Zahlen; eine Zahl nur aus
+    Einsen gilt deshalb auch nicht."""
+    gross = teil.scaled(round(teil.width() * 2 / faktor), round(teil.height() * 2 / faktor),
+                        Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation
+                        ).convertToFormat(QImage.Format.Format_RGB32)
+    roh, zeile = bytes(gross.constBits()), gross.bytesPerLine()     # im Speicher BGRX
+    hell = [[min(roh[i:i + 3]) for i in range(y * zeile, y * zeile + 4 * gross.width(), 4)]
+            for y in range(gross.height())]
+    gelesen: set[int] = set()
+    leer = 0
+    for schwelle in _SAEULE_SCHWELLEN:
+        zahlen = _reihen(blobs([[h > schwelle for h in z] for z in hell]))
+        leer += not zahlen
+        if leer == 2:               # da steht keine, meist ist die Mine gar nicht offen
+            return None
+        if len(zahlen) == 1 and zahlen[0] is not None:
+            if zahlen[0] in gelesen:
+                return zahlen[0]
+            gelesen.add(zahlen[0])
+    return None
+
+
+def _reihen(flecken: list[list[tuple[int, int]]]) -> list[int | None]:
+    """Jede Reihe von Ziffern auf einer Grundlinie, ``None``, wenn eine davon zweifelt."""
+    ziffern, punkte, reste = [], [], []
+    for fleck in flecken:
+        xs, ys = [p[0] for p in fleck], [p[1] for p in fleck]
+        ort = (min(xs), max(xs), max(ys))
+        hoch = max(ys) - min(ys) + 1
+        if 2 * _SAEULE_ZIFFER[0] <= hoch <= 2 * _SAEULE_ZIFFER[1] and ort[1] - ort[0] <= 90:
+            ziffern.append((*ort, fleck))
+        elif hoch <= 8 and ort[1] - ort[0] <= 8:
+            punkte.append(ort)
+        else:
+            reste.append((ort[0], ort[1], min(ys), ort[2]))
+    reihen: list[list] = []
+    for z in sorted(ziffern, key=lambda t: t[0]):
+        for reihe in reihen:
+            davor = reihe[-1]
+            punkt = any(davor[1] < x0 and x1 < z[0] and abs(y - z[2]) <= 5 for x0, x1, y in punkte)
+            if (abs(z[2] - davor[2]) <= 5
+                    and 0 < z[0] - davor[1] <= 2 * (_SAEULE_PUNKT if punkt else _SAEULE_LUECKE)):
+                reihe.append(z)
+                break
+        else:
+            reihen.append([z])
+    zahlen = []
+    for reihe in reihen:
+        texte = [read_blob(z[3], 10) for z in reihe]
+        # Daneben ein Bruchstück einer Ziffer: Aus 7.303 blieb sonst die 0 übrig.
+        von, bis = reihe[0][0] - 2 * _SAEULE_PUNKT, reihe[-1][1] + 2 * _SAEULE_PUNKT
+        unten = reihe[0][2]
+        if None in texte or any(x1 >= von and x0 <= bis and y0 <= unten and y1 > unten - 2 * _SAEULE_ZIFFER[0]
+                                for x0, x1, y0, y1 in reste):
+            zahlen.append(None)
+        elif set(text := "".join(texte)) != {"1"}:
+            zahlen.append(int(text))
+    return zahlen
 
 
 # Zeilenhöhe der Tooltip-Schrift bei 1440 Bildzeilen. Die Oberfläche des
