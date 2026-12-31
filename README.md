@@ -94,7 +94,7 @@ XP is only recorded while this extra is loaded. It cannot be filled in later.
 - Nothing to set up: PoE-VIEW2 knows both keys from the game's settings.
 - It works while PoE-VIEW2 runs, the window can stay closed.
 - The graph spans the whole season. Earlier leagues are kept.
-- So far tried at 2560×1440. At 1920×1080 it usually finds no number.
+- Tried at 2560×1440 and 1920×1080. In much smaller windows it often finds no number.
 - Right-click saves it as a picture.
 
 ## ⚓ Kingsmarch
@@ -153,8 +153,8 @@ sent anywhere.
 Pictures that could not be read completely are kept in PoE-VIEW2's log folder,
 the last 20 of them.
 
-So far this has only been tried at 2560×1440 with the English client, in
-windowed or windowed fullscreen mode. If it reads something wrong for you,
+So far this has only been tried at 2560×1440, Gold also at 1920×1080, with the
+English client in windowed fullscreen mode. If it reads something wrong for you,
 please open an issue.
 
 ## Development

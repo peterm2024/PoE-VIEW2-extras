@@ -8,7 +8,7 @@ Fenster auf Wunsch von selbst, wenn man ihr Gebiet betritt (Peter:
 "automatisch öffnen, falls gewünscht"); das Häkchen steht unter Settings →
 Extras, ab Werk aus.
 
-## Gold 1.2 - unveröffentlicht
+## Gold 1.2 - 2026-12-31
 
 - **Liest auch in 1920×1080** (Peter: "wie können wir das Problem mit der Auflösung
   beheben?"): Gold im Inventar, Kasse, Lohn und Restzeit. Vorher fand es dort meist
