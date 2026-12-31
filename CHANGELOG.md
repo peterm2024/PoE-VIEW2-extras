@@ -8,13 +8,18 @@ Fenster auf Wunsch von selbst, wenn man ihr Gebiet betritt (Peter:
 "automatisch öffnen, falls gewünscht"); das Häkchen steht unter Settings →
 Extras, ab Werk aus.
 
-## Gold - unveröffentlicht
+## Gold 1.1 - 2026-12-31
 
 - **Das Gold in Kingsmarch zählt mit** (Peter: "Wir könnten das Gold in Kingsmarch auch
   noch im Gold-Modul berücksichtigen", "beim Drücken der Kingsmarch-Karten-Taste ('v') kurz
   danach die Werte lesen"): Wer die Karte mit ihrer Taste öffnet, dessen Kasse wird
   mitgelesen, danach auch nach einem Klick auf ADD oder REMOVE. Die Linie zeigt alles
-  zusammen, der blaue Teil der Fläche liegt in Kingsmarch.
+  zusammen, der blaue Teil der Fläche liegt in Kingsmarch. Inventar und Kingsmarch haben
+  eigene Kacheln.
+- **Löhne und Restzeit** (Peter: "den momentanen Verbrauch irgendwie berücksichtigen und
+  einzeichnen sowie auch das 'All work complete in:'"): aus demselben Bild. Eine gepunktete
+  Linie zeigt, wie das Gold bis zum Ende der Arbeit oder bis zur leeren Kasse abnimmt.
+- **Zoom** mit dem Mausrad, Ziehen verschiebt, Doppelklick zeigt wieder die ganze Season.
 
 ## Atlas 1.1 - 2026-12-31
 

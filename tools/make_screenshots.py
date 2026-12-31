@@ -340,14 +340,17 @@ def _delve_window() -> None:
 # --- Gold --------------------------------------------------------------------- #
 
 def _gold() -> None:
-    zufall, seasons = random.Random(11), [Season("Demo", JETZT - timedelta(days=51))]
+    jetzt = datetime.now()                  # die Löhne laufen bis zur echten Uhrzeit
+    zufall, seasons = random.Random(11), [Season("Demo", jetzt - timedelta(days=51))]
     api.load_seasons = lambda: seasons
     zeit, stand, kasse = seasons[0].start + timedelta(hours=5), 3_000, 0
-    while zeit < JETZT:
+    while zeit < jetzt:
         kasse = max(0, kasse - zufall.randint(15_000, 45_000)) or min(120_000, stand // 3)
         gold_log.add("TestAccount#1234", LIGA, gold_log.Entry(zeit, stand - min(kasse, stand), kasse))
         zeit += timedelta(hours=zufall.randint(20, 70))
         stand = max(2_000, stand + zufall.randint(-70_000, 120_000))
+    gold_log.add("TestAccount#1234", LIGA, gold_log.Entry(
+        jetzt - timedelta(hours=2), None, 96_400, 3_480, 11 * 3600))
     fenster = GoldWindow(GoldListener(), lambda: "TestAccount#1234", lambda: LIGA)
     _bild(fenster, "gold.png", 980, 520)
     fenster.close()

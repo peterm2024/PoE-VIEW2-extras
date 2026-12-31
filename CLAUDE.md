@@ -48,7 +48,8 @@ Eine andere PoE-VIEW2-Fassung: Umgebungsvariable `POEVIEW2` setzen.
    `docs/README-naechstes-release.md` in die README, dann diese gegen den
    Changelog lesen.
 4. `tools/build.py`, die `.pvx` in einer echten PoE-VIEW2-.exe öffnen.
-5. Ein Release je Datum (Tag `2026-12-27`) mit ALLEN `.pvx`, auch den
+5. Ein Release je Datum (Tag `2026-12-27`, ein zweites am selben Tag
+   `2026-12-27-2`) mit ALLEN `.pvx`, auch den
    unveränderten: So stehen auf der neuesten Seite immer alle aktuellen
    Dateien. Text auf Englisch.
 6. Den Tag auf den Commit mit den neuen Versionen setzen: PoE-VIEW2 liest am
