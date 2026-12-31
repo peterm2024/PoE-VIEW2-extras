@@ -25,6 +25,7 @@ FIELD = QRect(-820, 735, 112, 26)       # x vom rechten Rand
 _SCHWELLEN = (90, 105, 120)
 TOWN = QRect(100, 244, 240, 31)         # x vom linken Rand
 WAGE, LEFT = QRect(100, 428, 240, 31), QRect(100, 514, 240, 31)     # "5.610/h", "13:34:19"
+TITLE = QRect(100, 475, 240, 28)        # was in dieser Zeit geschieht
 # Dazwischen "ADD | REMOVE"; nach dem ersten Klick steht links der gewählte zum
 # Bestätigen und rechts "CANCEL". Gold bewegt nur der linke.
 TOWN_CONFIRM, TOWN_REMOVE = QRect(55, 333, 163, 40), QRect(228, 333, 163, 40)
@@ -173,10 +174,17 @@ def _dauer(flecken: list[list[tuple[int, int]]]) -> int | None:
     return int("".join(str(z[0]) for z in stunden)) * 3600 + zahlen[0][0] * 60 + zahlen[1][0]
 
 
-def read_left(bild: QImage) -> int | None:
-    """Sekunden, bis alle Arbeit getan oder die Kasse leer ist, was das Spiel eben
-    nennt. ``None`` auch beim Strich: Dann arbeitet niemand."""
+def read_left(bild: QImage) -> tuple[int, bool] | None:
+    """Sekunden, bis die Arbeit fertig ist oder (``True``) die Kasse leer. ``None``
+    auch beim Strich: Dann arbeitet niemand."""
     if not _brauchbar(bild):
         return None
+    # "Treasury empty in:" oder "All work complete in:", 185 und 215 breit.
+    schrift = [x for zeile in _pixel(_feld(bild, TITLE)) for x, p in enumerate(zeile) if _hell(p) < 80]
+    breit = max(schrift) - min(schrift) if schrift else 0
+    leer = 175 <= breit <= 195
+    if not leer and not 205 <= breit <= 225:
+        return None
     pixel = _pixel(_feld(bild, LEFT))
-    return _einig([_dauer(_dunkel(pixel, s)) for s in _TINTE])
+    dauer = _einig([_dauer(_dunkel(pixel, s)) for s in _TINTE])
+    return None if dauer is None else (dauer, leer)

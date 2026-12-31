@@ -7,7 +7,8 @@ Zeile nach, statt dass eine dazukommt (§_verdichtet).
 
 In der Datei steht nur, was wirklich gelesen wurde: "gold" im Inventar, "town" in
 der Kasse von Kingsmarch, nach dem Abheben beides; mit der Kasse "wage", der Lohn je
-Stunde, und "left", die Sekunden, bis die Arbeit fertig oder die Kasse leer ist. Erst beim Laden bekommt jeder
+Stunde, und "left", die Sekunden, bis die Arbeit fertig ist, mit "dry", bis die Kasse
+leer ist. Erst beim Laden bekommt jeder
 Zeitpunkt den letzten Stand des anderen dazu.
 """
 
@@ -38,12 +39,15 @@ class Entry(NamedTuple):
     town: int | None = None
     wage: int | None = None
     left: int | None = None
+    dry: bool | None = None
 
 
 class Reading(NamedTuple):
     """Der Stand zu einer Zeit. ``town`` ist ``None``, solange die Kasse noch nie
     gelesen wurde. ``gold_at`` und ``town_at`` sagen, von wann beides ist.
-    ``wage`` und ``done_at`` standen neben der Kasse."""
+    ``wage`` und ``done_at`` standen neben der Kasse. ``read`` ist, was dort
+    stand; ``guess`` heißt, ``town`` ist seither um die Löhne heruntergerechnet. ``dry``:
+    Bei ``done_at`` ist die Kasse leer, nicht die Arbeit fertig."""
 
     at: datetime
     gold: int
@@ -52,6 +56,9 @@ class Reading(NamedTuple):
     gold_at: datetime | None = None
     wage: int | None = None
     done_at: datetime | None = None
+    dry: bool = False
+    read: int | None = None
+    guess: bool = False
 
     @property
     def total(self) -> int:
@@ -106,7 +113,7 @@ def _staende(eintraege: list[Entry]) -> list[Reading]:
     letzten Kasse schon fehlt, ist dann bereits abgezogen."""
     staende: list[Reading] = []
     gold, stadt, wann, damals, inventar = None, None, None, None, None
-    lohn, fertig = None, None
+    lohn, fertig, leer, gelesen = None, None, False, None
     for e in eintraege:
         if e.gold is not None:
             gold, damals, inventar = e.gold, e.gold if damals is None else damals, e.at
@@ -115,15 +122,36 @@ def _staende(eintraege: list[Entry]) -> list[Reading]:
             inventar = e.at
         if e.town is not None:
             stadt, wann, damals, lohn = e.town, e.at, gold, e.wage
+            leer, gelesen = bool(e.dry), e.town
             fertig = None if e.left is None else e.at + timedelta(seconds=e.left)
-        staende.append(Reading(e.at, gold, stadt, wann, inventar, lohn, fertig))
+        staende.append(Reading(e.at, gold, stadt, wann, inventar, lohn, fertig, leer, gelesen))
+    return staende
+
+
+def _mit_loehnen(eintraege: list[Entry]) -> list[Reading]:
+    """Die Stände, dazwischen fließt die Kasse ab. Am 2026-12-31 lag das Inventar
+    zwei Sekunden vor der Karte: Mit der Kasse von vor 26 Minuten lief die Linie
+    waagerecht und stürzte dann um 2.309 Gold ab (Peter: "Schaut komisch aus")."""
+    staende, naechste = _staende(eintraege), None
+    for i in reversed(range(len(staende))):
+        r = staende[i]
+        if eintraege[i].town is not None:
+            naechste = i
+        elif r.town:
+            weg = r.town - town_at(r, r.at)
+            # Weniger beim nächsten Blick, ohne Abheben: So viel ist sicher geflossen.
+            if naechste is not None and eintraege[naechste].gold is None and staende[naechste].town < r.town:
+                bis, ganz = staende[naechste].at, r.town - staende[naechste].town
+                gerechnet = r.town - town_at(r, bis)
+                weg = round(ganz * (weg / gerechnet if gerechnet else (r.at - r.town_at) / (bis - r.town_at)))
+            staende[i] = r._replace(town=r.town - weg, guess=weg > 0)
     return staende
 
 
 def load(konto: str) -> dict[str, list[Reading]]:
     """Je Liga die Stände, ältester zuerst; ohne Inventar keiner."""
     roh = _lesen(konto) or {}
-    alle = {liga: [r for r in _staende(_liste(roh, liga)) if r.gold is not None] for liga in roh}
+    alle = {liga: [r for r in _mit_loehnen(_liste(roh, liga)) if r.gold is not None] for liga in roh}
     return {liga: staende for liga, staende in alle.items() if staende}
 
 
@@ -153,7 +181,7 @@ def add(konto: str, liga: str, neu: Entry) -> bool:
     if len(bisher) > 1 and _eine(zeilen[-1]) == bisher[-1] and _verdichtet(bisher, neu):
         zeilen.pop()
     zeilen.append({"at": neu.at.isoformat(timespec="seconds"),
-                   **{k: w for k, w in neu._asdict().items() if k != "at" and w is not None}})
+                   **{k: w for k, w in neu._asdict().items() if k != "at" and w is not None and w is not False}})
     try:
         path(konto).parent.mkdir(parents=True, exist_ok=True)
         api.write_json(path(konto), roh)
@@ -197,22 +225,25 @@ def moved(konto: str, liga: str, town: int) -> int | None:
 
 
 def town_at(r: Reading, zeit: datetime) -> int:
-    """Was zu ``zeit`` noch in der Kasse ist, wenn niemand etwas ändert: der Stand
-    weniger die Löhne, bis die Arbeit fertig oder die Kasse leer ist. Werden
-    unterwegs Arbeiter fertig, zahlt man weniger, es ist also eher mehr."""
-    if not r.town or not r.wage:
+    """Was zu ``zeit`` noch in der Kasse ist, wenn niemand etwas ändert.
+
+    Der Lohn auf der Karte gilt nur im Moment: Wer fertig ist, kostet nichts mehr.
+    Am 2026-12-31 reichten 10.007 Gold bei 5.610/h laut Spiel 8:37:30 statt 1:47.
+    Bekannt sind also Anfang, Ende und, wenn die Kasse leer wird, auch die ganze
+    Menge; die Kurve trifft alle drei. Wird die Arbeit fertig, sagt niemand, was sie
+    noch kostet: Dann sinkt der Lohn angenommen gleichmäßig auf null."""
+    if not r.wage or not r.read:
         return r.town or 0
-    bis = zeit if r.done_at is None else min(zeit, r.done_at)
-    return max(0, r.town - round(r.wage * max(0.0, (bis - r.town_at) / timedelta(hours=1))))
-
-
-def runs_dry(r: Reading) -> bool:
-    """Ob das Spiel "Treasury empty in:" sagte statt "All work complete in:":
-    Dann ist die Restzeit genau die, für die das Gold reicht."""
-    if not r.wage or r.done_at is None:
-        return False
-    reicht, rest = timedelta(hours=r.town / r.wage), r.done_at - r.town_at
-    return abs(reicht - rest) <= max(timedelta(minutes=1), rest / 50)
+    stunden = max(0.0, (zeit - r.town_at) / timedelta(hours=1))
+    weg = r.wage * stunden
+    if r.done_at is not None:
+        dauer = (r.done_at - r.town_at) / timedelta(hours=1)
+        voll = r.wage * dauer
+        if not voll:
+            return r.read
+        menge = r.read if r.dry else min(r.read, voll / 2)
+        weg = menge * (1 - (1 - min(1.0, stunden / dauer)) ** (voll / menge))
+    return max(0, r.read - round(weg))
 
 
 def difference(vorher: Reading, nachher: Reading) -> int:

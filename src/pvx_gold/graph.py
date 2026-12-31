@@ -12,7 +12,7 @@ from PySide6.QtGui import QColor, QPainter, QPalette, QPen, QPolygonF
 from PySide6.QtWidgets import QMenu, QToolTip, QWidget
 
 from poe_view.extras import api
-from pvx_gold.gold_log import Reading, Span, difference, runs_dry, town_at
+from pvx_gold.gold_log import Reading, Span, difference, town_at
 
 # Je (dunkles Windows?), gerechnet gegen palette(base): 6,9 und 5,3 : 1.
 LINE = {True: "#d9b44a", False: "#8a6500"}
@@ -20,6 +20,7 @@ TOWN = {True: "#3fa7d6", False: "#1f6f96"}      # der Teil in Kingsmarch, oben a
 _FLAECHE = 0.12                 # Deckkraft unter der Linie
 _FLAECHE_STADT = 0.40
 _PUNKTE_AB = 9.0                # im Schnitt so viele Pixel Abstand, sonst nur die Linie
+_BOGEN = 40                     # Stücke der gepunkteten Linie
 _ENGSTER = timedelta(hours=1)   # weiter hinein geht es nicht
 _STUNDE, _TAG = timedelta(hours=1), timedelta(days=1)
 _SCHRITTE = [timedelta(minutes=m) for m in (10, 30)] + [n * _STUNDE for n in (1, 3, 6, 12)] + [
@@ -98,9 +99,13 @@ class GoldGraph(QWidget):
         if letzte is None or not letzte.town or not letzte.wage or not (
                 self._span.start <= self._jetzt < self._span.end):
             return []
-        leer = letzte.town_at + timedelta(hours=letzte.town / letzte.wage)
-        ende = min(leer, letzte.done_at or max(self._jetzt, letzte.at), self._span.end)
-        zeiten = sorted({t for t in (ende, self._jetzt) if t > letzte.at and t >= ende})
+        ende = letzte.done_at or min(max(self._jetzt, letzte.at),
+                                     letzte.town_at + timedelta(hours=letzte.read / letzte.wage))
+        ende, zeiten = min(ende, self._span.end), []
+        if ende > letzte.at:                    # eine Kurve, die erst steil fällt
+            zeiten = [letzte.at + (ende - letzte.at) * (n / _BOGEN) for n in range(1, _BOGEN + 1)]
+        if self._jetzt > max(ende, letzte.at):
+            zeiten.append(self._jetzt)
         return [(letzte.at, letzte.total), *((t, letzte.gold + town_at(letzte, t)) for t in zeiten)
                 ] if zeiten else []
 
@@ -265,15 +270,20 @@ class GoldGraph(QWidget):
         flaeche, punkte = self.plot(), self.points()
         unten = flaeche.bottom()
         inventar = self._punkte([(r.at, r.gold) for r in self._readings])
-        if any(r.town is not None for r in self._readings):
+        # Beginnt die Skala nicht bei 0, ist das Inventar abgeschnitten, und die
+        # Fläche sähe aus, als läge alles in Kingsmarch.
+        flaechen = self._werte[0] == 0
+        kasse = flaechen and any(r.town is not None for r in self._readings)
+        if kasse:
             self._legende(maler, gold, stadt, text)
         maler.save()
         maler.setClipRect(flaeche.adjusted(-7 if self._blick is None else 0, -20, 7, 1))
         maler.setPen(Qt.PenStyle.NoPen)
         maler.setBrush(QColor.fromRgbF(gold.redF(), gold.greenF(), gold.blueF(), _FLAECHE))
-        maler.drawPolygon(QPolygonF([QPointF(punkte[0].x(), unten), *inventar,
-                                     QPointF(punkte[-1].x(), unten)]))
-        if any(r.town is not None for r in self._readings):
+        if flaechen:
+            maler.drawPolygon(QPolygonF([QPointF(punkte[0].x(), unten), *inventar,
+                                         QPointF(punkte[-1].x(), unten)]))
+        if kasse:
             maler.setBrush(QColor.fromRgbF(stadt.redF(), stadt.greenF(), stadt.blueF(), _FLAECHE_STADT))
             maler.drawPolygon(QPolygonF([*punkte, *reversed(inventar)]))
         weiter = self._punkte(self.forecast())
@@ -316,8 +326,9 @@ class GoldGraph(QWidget):
         weiter, letzte = self.forecast(), self._readings[-1]
         if not weiter or letzte.done_at is None or letzte.done_at <= letzte.at:
             return None
-        was = "treasury empty" if runs_dry(letzte) else "all work complete"
-        return self._punkte([weiter[1]])[0], f"{was} {when(weiter[1][0], self._jetzt)}"
+        was = "treasury empty" if letzte.dry else "all work complete"
+        ende = weiter[_BOGEN]
+        return self._punkte([ende])[0], f"{was} {when(ende[0], self._jetzt)}"
 
     def _schild(self, punkt: QPointF, was: str, daneben: bool = False) -> tuple[QRectF, str]:
         breite, hoch = self.fontMetrics().horizontalAdvance(was) + 4, self.fontMetrics().height()
@@ -330,9 +341,10 @@ class GoldGraph(QWidget):
 
     def tooltip(self, i: int) -> str:
         diese = self._readings[i]
-        text = f"{diese.total:,} gold\n{day(diese.at)}, {diese.at:%H:%M}"
+        ca = "≈" if diese.guess else ""
+        text = f"{ca}{diese.total:,} gold\n{day(diese.at)}, {diese.at:%H:%M}"
         if diese.town is not None:
-            text += f"\n{diese.gold:,} in your inventory\n{diese.town:,} in Kingsmarch"
+            text += f"\n{diese.gold:,} in your inventory\n{ca}{diese.town:,} in Kingsmarch"
             if diese.town_at != diese.at:
                 text += f", read {day(diese.town_at)}, {diese.town_at:%H:%M}"
         if i:

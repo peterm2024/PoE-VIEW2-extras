@@ -155,6 +155,8 @@ class GoldListener(api.ExtraListener):
         """Ein Bild. Ob Gold darauf stand, im Inventar oder in der Kasse."""
         bild = api.grab_game_window()
         gold, stadt = (read_gold(bild), read_town(bild)) if bild is not None else (None, None)
+        # Am 2026-12-31 fehlte eine Ablesung, und nichts sagte, ob der Druck oder das Lesen ausblieb.
+        log.info("Gold: gelesen Inventar %s, Kasse %s%s", gold, stadt, "" if bild is not None else ", kein Bild")
         if gold is None and stadt is None:
             return False
         if gold is not None:
@@ -170,7 +172,7 @@ class GoldListener(api.ExtraListener):
             return True
         if abgehoben and gold is None:
             gold = gold_log.moved(konto, liga, stadt)
-        arbeit = (None, None) if stadt is None else (read_wage(bild), read_left(bild))
+        arbeit = () if stadt is None else (read_wage(bild), *(read_left(bild) or ()))
         gut = gold_log.add(konto, liga, gold_log.Entry(jetzt, gold, stadt, *arbeit))
         self._sagen(f"{jetzt:%H:%M}: {was} read" if gut else f"{was} read but not saved, see the log file.")
         return True

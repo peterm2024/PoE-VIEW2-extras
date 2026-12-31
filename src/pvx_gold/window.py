@@ -22,7 +22,7 @@ _NEU_MS = 30_000                # so oft rücken Löhne und "now" nach, solange 
 
 def _work(r: Reading, jetzt: datetime) -> Tile:
     """Der Lohn und wie lange noch, so wie es neben der Kasse stand."""
-    leer = gold_log.runs_dry(r)
+    leer = r.dry
     if r.done_at is not None and r.done_at <= jetzt:
         return Tile("Empty" if leer else "Done",
                     f"{'treasury' if leer else 'all work complete'} since {when(r.done_at, jetzt)}",
@@ -31,8 +31,8 @@ def _work(r: Reading, jetzt: datetime) -> Tile:
     ende = "" if r.done_at is None else (
         f", {'treasury empty' if leer else 'work complete'} {when(r.done_at, jetzt)}")
     return Tile(f"{r.wage:,}/h", f"wages{ende}", tone="warn" if leer else "",
-                tip="As it was on the Kingsmarch map. When some of your workers finish early,\n"
-                    "you pay less from then on")
+                tip="As it was on the Kingsmarch map. Workers who are finished cost nothing,\n"
+                    "so it gets less and less until then")
 
 
 def tiles(readings: list[Reading], jetzt: datetime | None = None) -> list[Tile]:
@@ -42,17 +42,17 @@ def tiles(readings: list[Reading], jetzt: datetime | None = None) -> list[Tile]:
     letzte = readings[-1]
     kasse, heute = letzte.town is not None, jetzt or datetime.min
     rest = gold_log.town_at(letzte, jetzt) if jetzt and kasse else letzte.town or 0
-    ca = kasse and rest != letzte.town
+    ca = kasse and (letzte.guess or rest != letzte.town)
     kacheln = [Tile(f"{'≈' if ca else ''}{letzte.gold + rest:,}",
-                    "all your gold now" if ca else
+                    "all your gold now" if ca and jetzt else
                     f"{'all your ' if kasse else ''}gold on {day(letzte.at)}, {letzte.at:%H:%M}")]
     if kasse:
         gelesen = when(letzte.town_at, heute)
         kacheln += [
             Tile(f"{letzte.gold:,}", f"in your inventory, {when(letzte.gold_at, heute)}",
                  tip="As of the time below. Open your inventory to read it again"),
-            Tile(f"≈{rest:,}", "in Kingsmarch now",
-                 tip=f"{letzte.town:,} at {gelesen}, minus the wages since then") if ca else
+            Tile(f"≈{rest:,}", "in Kingsmarch now" if jetzt else "in Kingsmarch",
+                 tip=f"From your look at the map at {gelesen}, minus the wages since then") if ca else
             Tile(f"{letzte.town:,}", f"in Kingsmarch, {gelesen}",
                  tip="Wages come out of it while your workers work, so it may be less by now")]
         if jetzt and letzte.wage:

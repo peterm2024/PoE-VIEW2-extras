@@ -1653,18 +1653,33 @@ solche Klick: ein Bild ohne Karte, danach keins mehr.
 
 *Der Verbrauch* (Peter, 2026-12-31: "den momentanen Verbrauch irgendwie berücksichtigen und
 einzeichnen sowie auch das 'All work complete in:'"): Unter der Kasse stehen Lohn je Stunde und
-Restzeit, sie kommen aus demselben Bild (`read_wage`, `read_left`). An den vier echten Karten richtig, auf
-69 weiteren Vollbildern nichts gefunden, wo nichts ist. `gold_log.town_at` zieht den Lohn seit der
-Ablesung ab, höchstens bis zum Ende; solche Kacheln tragen ein "≈", und der Graph geht
-gepunktet weiter. Es ist eine Schätzung nach unten: Wird ein Arbeiter früher fertig, kostet er
-nichts mehr. Statt "All work complete in:" nennt das Spiel "Treasury empty in:", wenn das Gold
-nicht reicht. Die Überschrift wird nicht gelesen: Ist die Restzeit genau Kasse durch Lohn, geht das
-Gold aus (`runs_dry`). Steht ein "-" oder eine Zeit in unbekannter Form da, fehlt das Ende, sonst nichts.
+Restzeit, sie kommen aus demselben Bild (`read_wage`, `read_left`). An den fünf echten Karten richtig, auf
+69 weiteren Vollbildern nichts gefunden, wo nichts ist. Der Lohn gilt aber nur im Moment, wer fertig ist, kostet nichts mehr. Peters fünftes Bild (2026-12-31) zeigte
+es: 10.007 Gold, 5.610/h und trotzdem "Treasury empty in: 08:37:30" statt 1:47. Eine gerade Linie zöge
+über Nacht das Sechsfache ab. `gold_log.town_at` rechnet deshalb mit einer Kurve, die mit dem gelesenen Lohn
+beginnt und immer flacher wird. Geht das Gold aus, kennt man auch die Menge und trifft Anfang und Ende
+genau. Wird die Arbeit fertig, sagt das Spiel nicht, was sie noch kostet; angenommen wird, dass der Lohn
+gleichmäßig auf null sinkt. **Das ist geraten.** Eine Minute vor jenem Bild reichte die Kasse 13:02
+Stunden, dafür rechnet die Kurve rund 36.600; für die ersten 8:37 davon waren es laut Spiel 10.007, also ein
+Drittel. Ein einzelner Arbeiter kostet dagegen bis zum Schluss gleich viel. Jeder Blick auf die Karte
+korrigiert es, und die Datei hebt alle auf: Mit mehr davon lässt sich besser schätzen.
+
+Welche Überschrift dasteht, sagt ihre Breite (185 und 215 Pixel, auf fünf Bildern in vier Größen).
+Solche Kacheln tragen ein "≈", und der Graph geht gepunktet weiter. Steht ein "-" oder eine Zeit in
+unbekannter Form da, fehlt das Ende, und der Lohn gilt weiter.
+
+*Zwischen zwei Blicken* fließt die Kasse gleichmäßig ab (`_mit_loehnen`). Beim ersten Einsatz lag das
+Inventar zwei Sekunden vor der Karte und bekam noch die Kasse von vor 26 Minuten: erst waagerecht,
+dann ein Absturz um 2.309 Gold (Peter: "Schaut komisch aus, stimmt das?"). Ist beim nächsten Blick weniger da,
+ohne dass abgehoben wurde, verteilt sich genau das; ist der Lohn bekannt, in dieser Kurve. Nach dem letzten
+Blick zählt der Lohn. In der Datei bleibt, was gelesen wurde, `guess` sagt es dem Fenster. Gemessen
+wurden 5.363/h bei angezeigten 5.610/h, die Schätzung liegt also knapp darunter.
 
 *Zoom:* Rad, Ziehen, Doppelklick wie beim Atlas. 13 Stunden Arbeit sind über die ganze Season
 fünf Pixel, erst gezoomt sieht man sie. Gezoomt wird nur die Zeit; die Höhe passt sich dem Sichtbaren an
 und beginnt nicht mehr bei 0, sobald das Tiefste mehr als die Hälfte des Höchsten ist, sonst wären
-5.000 Gold bei 900.000 ein Strich.
+5.000 Gold bei 900.000 ein Strich. Dann entfallen die Flächen: Das Inventar läge unter dem
+Rand, und es sähe aus, als wäre alles in Kingsmarch.
 
 *In der Datei steht nur Gelesenes.* Kachel und Tooltip sagen, wann. Ist die Kasse bekannt, hat auch
 das Inventar eine eigene Kachel mit eigener Zeit (Peter, 2026-12-31). Wie viel vor der ersten Ablesung in der Kasse lag, weiß

@@ -16,9 +16,12 @@ If you change them in the game, PoE-VIEW2 follows.</li>
 <li>Click <b>ADD</b> or <b>REMOVE</b> after you opened the map with its key, and the gold
 moves from one part to the other. Your total stays the same until wages are paid.</li>
 <li>The wages keep running, so numbers with an ≈ are worked out from the last look at the
-map. When some of your workers finish early, you pay less and a bit more is left.</li>
+map. Workers who are finished cost nothing, so the line falls less and less. The game does not
+say what the remaining work will cost: if the treasury lasts, this is a rough guess until you
+open the map again.</li>
 <li>The mouse wheel zooms the graph, down to a single hour. Drag to move it, double-click to
-see the whole season again. Zoomed in, the scale on the left may not start at 0.</li>
+see the whole season again. Zoomed in, the scale on the left may not start at 0. Then only the line is
+drawn, the point under the mouse still tells what lies where.</li>
 <li>An inventory that opens by itself, for example together with your stash, is not
 noticed. For that you can choose an <b>extra key</b> in the window.</li>
 <li>All characters of a league share their gold, so there is one graph per league.
