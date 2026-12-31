@@ -6,7 +6,8 @@ Tausende Zeilen bekommen: Ändert sich nichts oder zu schnell, rückt die letzte
 Zeile nach, statt dass eine dazukommt (§_verdichtet).
 
 In der Datei steht nur, was wirklich gelesen wurde: "gold" im Inventar, "town" in
-der Kasse von Kingsmarch, nach dem Umlagern beides. Erst beim Laden bekommt jeder
+der Kasse von Kingsmarch, nach dem Abheben beides; mit der Kasse "wage", der Lohn je
+Stunde, und "left", die Sekunden, bis die Arbeit fertig oder die Kasse leer ist. Erst beim Laden bekommt jeder
 Zeitpunkt den letzten Stand des anderen dazu.
 """
 
@@ -35,16 +36,22 @@ class Entry(NamedTuple):
     at: datetime
     gold: int | None = None
     town: int | None = None
+    wage: int | None = None
+    left: int | None = None
 
 
 class Reading(NamedTuple):
     """Der Stand zu einer Zeit. ``town`` ist ``None``, solange die Kasse noch nie
-    gelesen wurde, ``town_at`` wann zuletzt."""
+    gelesen wurde. ``gold_at`` und ``town_at`` sagen, von wann beides ist.
+    ``wage`` und ``done_at`` standen neben der Kasse."""
 
     at: datetime
     gold: int
     town: int | None = None
     town_at: datetime | None = None
+    gold_at: datetime | None = None
+    wage: int | None = None
+    done_at: datetime | None = None
 
     @property
     def total(self) -> int:
@@ -79,8 +86,8 @@ def _lesen(konto: str) -> dict | None:
 
 def _eine(zeile: object) -> Entry | None:
     try:
-        gold, stadt = (None if zeile.get(k) is None else int(zeile[k]) for k in ("gold", "town"))
-        return None if gold is stadt is None else Entry(datetime.fromisoformat(zeile["at"]), gold, stadt)
+        werte = [None if zeile.get(k) is None else int(zeile[k]) for k in Entry._fields[1:]]
+        return None if werte[0] is werte[1] is None else Entry(datetime.fromisoformat(zeile["at"]), *werte)
     except (AttributeError, KeyError, TypeError, ValueError):
         return None
 
@@ -98,15 +105,18 @@ def _staende(eintraege: list[Entry]) -> list[Reading]:
     Inventar, auch wenn niemand den Klick auf "ADD" gesehen hat. Was dort seit der
     letzten Kasse schon fehlt, ist dann bereits abgezogen."""
     staende: list[Reading] = []
-    gold, stadt, wann, damals = None, None, None, None
+    gold, stadt, wann, damals, inventar = None, None, None, None, None
+    lohn, fertig = None, None
     for e in eintraege:
         if e.gold is not None:
-            gold, damals = e.gold, e.gold if damals is None else damals
+            gold, damals, inventar = e.gold, e.gold if damals is None else damals, e.at
         elif gold is not None and stadt is not None and e.town > stadt:
             gold = max(0, gold - max(0, e.town - stadt - max(0, damals - gold)))
+            inventar = e.at
         if e.town is not None:
-            stadt, wann, damals = e.town, e.at, gold
-        staende.append(Reading(e.at, gold, stadt, wann))
+            stadt, wann, damals, lohn = e.town, e.at, gold, e.wage
+            fertig = None if e.left is None else e.at + timedelta(seconds=e.left)
+        staende.append(Reading(e.at, gold, stadt, wann, inventar, lohn, fertig))
     return staende
 
 
@@ -120,12 +130,17 @@ def load(konto: str) -> dict[str, list[Reading]]:
 def _verdichtet(bisher: list[Entry], neu: Entry) -> bool:
     """Ob ``neu`` die letzte Zeile ersetzt. Dazwischen lag dann eine Gerade
     ohne Änderung, oder weniger als ``CLOSE``; der neueste Stand steht immer da.
-    Nur, wenn beide dasselbe gelesen haben, sonst ginge das andere verloren."""
+    Nur, wenn beide dasselbe gelesen haben, sonst ginge das andere verloren, und
+    nur, wenn ohne die letzte Zeile derselbe Stand herauskommt: An der Kasse
+    davor hängt, wie viel eingezahlt wurde."""
     letzte = bisher[-1]
     if (letzte.gold is None, letzte.town is None) != (neu.gold is None, neu.town is None):
         return False
-    werte = {(r.gold, r.town) for r in _staende([*bisher, neu])[-3:]}
-    return len(werte) == 1 or timedelta(0) <= neu.at - bisher[-2].at < CLOSE
+    ohne = _staende([*bisher[:-1], neu])[-1]
+    werte = [(r.gold, r.town) for r in _staende([*bisher, neu])[-3:]]
+    if werte[-1] != (ohne.gold, ohne.town):
+        return False
+    return len(set(werte)) == 1 or timedelta(0) <= neu.at - bisher[-2].at < CLOSE
 
 
 def add(konto: str, liga: str, neu: Entry) -> bool:
@@ -138,7 +153,7 @@ def add(konto: str, liga: str, neu: Entry) -> bool:
     if len(bisher) > 1 and _eine(zeilen[-1]) == bisher[-1] and _verdichtet(bisher, neu):
         zeilen.pop()
     zeilen.append({"at": neu.at.isoformat(timespec="seconds"),
-                   **{k: w for k, w in (("gold", neu.gold), ("town", neu.town)) if w is not None}})
+                   **{k: w for k, w in neu._asdict().items() if k != "at" and w is not None}})
     try:
         path(konto).parent.mkdir(parents=True, exist_ok=True)
         api.write_json(path(konto), roh)
@@ -173,12 +188,31 @@ def title(liga: str, span: Span) -> str:
 
 
 def moved(konto: str, liga: str, town: int) -> int | None:
-    """Was im Inventar bleibt, wenn die Kasse eben durch "ADD" oder "REMOVE" auf
-    ``town`` kam: Das Gold hat nur den Platz gewechselt. ``None`` ohne Stand davor."""
+    """Was im Inventar ist, wenn die Kasse eben durch "REMOVE" auf ``town`` kam: Das
+    Gold hat nur den Platz gewechselt. ``None`` ohne Stand davor."""
     letzte = (load(konto).get(liga) or [None])[-1]
-    if letzte is None or letzte.town is None:
+    if letzte is None or letzte.town is None or town >= letzte.town:
         return None
-    return max(0, letzte.gold - (town - letzte.town))
+    return letzte.gold + letzte.town - town
+
+
+def town_at(r: Reading, zeit: datetime) -> int:
+    """Was zu ``zeit`` noch in der Kasse ist, wenn niemand etwas ändert: der Stand
+    weniger die Löhne, bis die Arbeit fertig oder die Kasse leer ist. Werden
+    unterwegs Arbeiter fertig, zahlt man weniger, es ist also eher mehr."""
+    if not r.town or not r.wage:
+        return r.town or 0
+    bis = zeit if r.done_at is None else min(zeit, r.done_at)
+    return max(0, r.town - round(r.wage * max(0.0, (bis - r.town_at) / timedelta(hours=1))))
+
+
+def runs_dry(r: Reading) -> bool:
+    """Ob das Spiel "Treasury empty in:" sagte statt "All work complete in:":
+    Dann ist die Restzeit genau die, für die das Gold reicht."""
+    if not r.wage or r.done_at is None:
+        return False
+    reicht, rest = timedelta(hours=r.town / r.wage), r.done_at - r.town_at
+    return abs(reicht - rest) <= max(timedelta(minutes=1), rest / 50)
 
 
 def difference(vorher: Reading, nachher: Reading) -> int:

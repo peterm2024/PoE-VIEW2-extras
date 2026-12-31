@@ -13,8 +13,9 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from PySide6.QtCore import QPoint
-from PySide6.QtGui import QColor, QImage
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+from PySide6.QtGui import QColor, QImage, QMouseEvent, QWheelEvent
+from PySide6.QtTest import QTest
 
 import pvx_gold as gold
 from poe_view.extras import api
@@ -22,7 +23,7 @@ from poe_view.services.digit_patterns import PATTERNS
 from poe_view.services.season_log import Season
 from pvx_gold import gold_log as gl
 from pvx_gold import game_keys, graph, live, window
-from pvx_gold.reading import FIELD, TOWN, TOWN_BUTTONS, read_gold, read_town
+from pvx_gold.reading import FIELD, TOWN, TOWN_CONFIRM, TOWN_REMOVE, WAGE, LEFT, read_gold, read_left, read_town, read_wage
 
 SEASONS = [Season("Allflame", datetime(2026, 7, 24, 22)), Season("Coven", datetime(2026, 11, 13, 20))]
 JETZT = datetime(2026, 12, 30, 2, 30)
@@ -92,31 +93,43 @@ def test_anything_else_gives_nothing(qapp, text, wie) -> None:
 
 
 def test_a_tiny_picture_gives_nothing(qapp) -> None:
-    assert read_gold(QImage()) is None and read_town(QImage()) is None
+    assert {lesen(QImage()) for lesen in (read_gold, read_town, read_wage, read_left)} == {None}
 
 
-def _karte(text: str, papier: str = "#a8a69c", muenzen: bool = True, daneben: int = 0,
-           breite: int = 2560) -> QImage:
-    """Die Kingsmarch-Karte: dunkle Ziffern und Münzen, zusammen mittig."""
-    bild = QImage(breite, 1440, QImage.Format.Format_RGB32)
-    bild.fill(QColor(papier))
-    zeichen = [("", 2, ()) if z in ".," else (z, *min(PATTERNS[z], key=lambda m: abs(len(m[1]) - 11)))
-               for z in text]
-    ganze = sum(b + 2 for _z, b, _m in zeichen) + 6 + 22
-    x = links = TOWN.x() + 120 - ganze // 2 + daneben
-    for z, breit, zeilen in zeichen:
-        if not z:
-            for dx in (0, 1):
-                bild.setPixelColor(x + dx, TOWN.y() + 19, QColor("#101010"))
+# Was neben den Ziffern vorkommt, Zeile für Zeile, höchstens so breit wie angegeben.
+_ZEICHEN = {".": (2, [0] * 10 + [3]), ",": (2, [0] * 10 + [3]),
+            ":": (2, [0] * 3 + [3, 3] + [0] * 4 + [3, 3]),
+            "/": (6, [1 << n // 3 for n in range(18)]), "-": (5, [0] * 6 + [31]),
+            "h": (7, [96] * 6 + [126] * 2 + [99] * 6)}
+
+
+def _zeile(bild: QImage, text: str, wo, muenzen: bool = True, daneben: int = 0) -> None:
+    """Dunkle Zeichen, dahinter vielleicht Münzen, zusammen mittig."""
+    zeichen = [_ZEICHEN.get(z) or min(PATTERNS[z], key=lambda m: abs(len(m[1]) - 11)) for z in text]
+    ganze = sum(b + 2 for b, _m in zeichen) + (28 if muenzen else 0)
+    x = links = wo.x() + 120 - ganze // 2 + daneben
+    for breit, zeilen in zeichen:
         for y, bits in enumerate(zeilen):
             for dx in range(breit):
                 if bits >> (breit - 1 - dx) & 1:
-                    bild.setPixelColor(x + dx, TOWN.y() + 9 + y, QColor("#101010"))
+                    bild.setPixelColor(x + dx, wo.y() + 9 + y, QColor("#101010"))
         x += breit + 2
     if muenzen:
         for mx in range(links + ganze - 21, links + ganze + 1):
-            for my in range(TOWN.y() + 8, TOWN.y() + 18):
+            for my in range(wo.y() + 8, wo.y() + 18):
                 bild.setPixelColor(mx, my, QColor("#a07820"))
+
+
+def _karte(text: str, papier: str = "#a8a69c", muenzen: bool = True, daneben: int = 0,
+           breite: int = 2560, lohn: str = "", rest: str = "") -> QImage:
+    """Die Kingsmarch-Karte: Kasse, Lohn und Restzeit."""
+    bild = QImage(breite, 1440, QImage.Format.Format_RGB32)
+    bild.fill(QColor(papier))
+    _zeile(bild, text, TOWN, muenzen, daneben)
+    if lohn:
+        _zeile(bild, lohn, WAGE)
+    if rest:
+        _zeile(bild, rest, LEFT, muenzen=False)
     return bild
 
 
@@ -138,6 +151,19 @@ def test_anything_else_is_not_the_treasury(qapp, text, wie) -> None:
     assert read_town(_karte(text, **wie)) is None
 
 
+@pytest.mark.parametrize("lohn, wert", [("5.610/h", 5610), ("102/h", 102), ("0/h", 0), ("12,345/h", 12345),
+                                        ("5610/h", None), ("5.610", None), ("1020h", None), ("", None)])
+def test_the_wages_are_read(qapp, lohn, wert) -> None:
+    assert read_wage(_karte("99.999", lohn=lohn)) == wert
+
+
+@pytest.mark.parametrize("rest, wert", [
+    ("13:34:19", 13 * 3600 + 34 * 60 + 19), ("0:05:00", 300), ("123:00:59", 123 * 3600 + 59),
+    ("-", None), ("34:19", None), ("13:61:19", None), ("13:34:1", None), (":34:19", None), ("", None)])
+def test_the_time_left_is_read(qapp, rest, wert) -> None:
+    assert read_left(_karte("99.999", rest=rest)) == wert
+
+
 def test_the_inventory_is_not_the_treasury(qapp) -> None:
     assert read_town(_bild("859.339")) is None
 
@@ -149,17 +175,20 @@ def _r(tag: int, wert: int, monat: int = 12, stunde: int = 20) -> gl.Reading:
 
 
 def test_readings_are_kept_per_account_and_league() -> None:
-    assert gl.add("A#1", "Covens", _r(2, 200)) and gl.add("A#1", "Covens", _r(1, 100))
-    assert gl.add("A#1", "Standard", _r(3, 5)) and gl.add("B#2", "Covens", _r(3, 7))
-    assert gl.load("A#1") == {"Covens": [_r(1, 100), _r(2, 200)], "Standard": [_r(3, 5)]}
-    assert gl.load("B#2") == {"Covens": [_r(3, 7)]} and gl.load("C#3") == {}
+    assert gl.add("A#1", "Covens", _e(2, 200)) and gl.add("A#1", "Covens", _e(1, 100))
+    assert gl.add("A#1", "Standard", _e(3, 5)) and gl.add("B#2", "Covens", _e(3, 7))
+    def stand(konto):
+        return {liga: [(r.at.hour, r.gold) for r in staende] for liga, staende in gl.load(konto).items()}
+
+    assert stand("A#1") == {"Covens": [(1, 100), (2, 200)], "Standard": [(3, 5)]}
+    assert stand("B#2") == {"Covens": [(3, 7)]} and stand("C#3") == {}
 
 
 def _verlauf(*ablesungen: tuple[float, int]) -> list[tuple[float, int]]:
     """Minuten und Stand hinein, was davon in der Datei steht, heraus."""
     beginn = datetime(2026, 12, 2, 20)
     for minuten, wert in ablesungen:
-        assert gl.add("A", "Covens", gl.Reading(beginn + timedelta(minutes=minuten), wert))
+        assert gl.add("A", "Covens", gl.Entry(beginn + timedelta(minutes=minuten), wert))
     return [((r.at - beginn) / timedelta(minutes=1), r.gold) for r in gl.load("A")["Covens"]]
 
 
@@ -186,17 +215,17 @@ def test_a_burst_is_thinned_out_but_the_newest_always_stands() -> None:
 def test_a_file_we_do_not_understand_is_left_alone(inhalt) -> None:
     gl.path("A").parent.mkdir(parents=True, exist_ok=True)
     gl.path("A").write_text(inhalt, encoding="utf-8")
-    assert not gl.add("A", "Covens", _r(2, 200)) and gl.load("A") == {}
+    assert not gl.add("A", "Covens", _e(2, 200)) and gl.load("A") == {}
     assert gl.path("A").read_text(encoding="utf-8") == inhalt
 
 
 def test_a_line_we_do_not_understand_stays_in_the_file() -> None:
-    gl.add("A", "Covens", _r(1, 100))
-    gl.add("A", "Covens", _r(1, 100, stunde=21))
+    gl.add("A", "Covens", _e(1, 100))
+    gl.add("A", "Covens", gl.Entry(datetime(2026, 12, 1, 21), 100))
     roh = json.loads(gl.path("A").read_text(encoding="utf-8"))
     roh["Covens"].append({"at": "gestern"})
     gl.path("A").write_text(json.dumps(roh), encoding="utf-8")
-    gl.add("A", "Covens", _r(2, 100))               # rückte sonst an die Stelle der letzten
+    gl.add("A", "Covens", _e(2, 100))               # rückte sonst an die Stelle der letzten
     assert [r.gold for r in gl.load("A")["Covens"]] == [100, 100, 100]
     assert "gestern" in gl.path("A").read_text(encoding="utf-8")
 
@@ -225,8 +254,8 @@ def test_moving_gold_does_not_change_the_total() -> None:
     gl.add("A", "Covens", _e(1, 1000))
     assert gl.moved("A", "Covens", 50) is None      # die Kasse kennt noch niemand
     gl.add("A", "Covens", _e(2, town=20))
-    assert gl.moved("A", "Covens", 320) == 700 and gl.moved("A", "Covens", 0) == 1020
-    assert gl.moved("A", "Covens", 9000) == 0       # inzwischen mehr verdient, nie unter 0
+    assert gl.moved("A", "Covens", 0) == 1020
+    assert gl.moved("A", "Covens", 320) is None     # voller: Das rechnet das Laden
 
 
 def test_a_fuller_treasury_was_filled_from_the_inventory() -> None:
@@ -248,9 +277,16 @@ def test_a_fuller_treasury_was_filled_from_the_inventory() -> None:
 
 def test_thinning_never_drops_what_the_other_place_said() -> None:
     beginn = datetime(2026, 12, 2, 20)
-    for sekunden, gold, town in ((0, 100, None), (10, None, 5), (20, 90, None), (30, None, 6), (40, None, 7)):
+    for sekunden, gold, town in ((0, 100, None), (10, None, 5), (20, 90, None), (30, None, 4), (40, None, 3)):
         gl.add("A", "Covens", gl.Entry(beginn + timedelta(seconds=sekunden), gold, town))
-    assert [(r.gold, r.town) for r in gl.load("A")["Covens"]] == [(100, None), (100, 5), (90, 5), (90, 7)]
+    assert [(r.gold, r.town) for r in gl.load("A")["Covens"]] == [(100, None), (100, 5), (90, 5), (90, 3)]
+
+
+def test_thinning_keeps_the_treasury_from_before_adding() -> None:
+    beginn = datetime(2026, 12, 2, 20)
+    for sekunden, gold, town in ((0, 900, None), (10, None, 1), (20, None, 101), (30, None, 100), (40, None, 99)):
+        gl.add("A", "Covens", gl.Entry(beginn + timedelta(seconds=sekunden), gold, town))
+    assert [(r.gold, r.town) for r in gl.load("A")["Covens"]] == [(900, None), (900, 1), (800, 101), (800, 99)]
 
 
 def test_the_first_look_into_the_treasury_is_not_earned() -> None:
@@ -312,9 +348,49 @@ def test_the_tiles_say_what_changed() -> None:
 
 def test_the_tiles_count_kingsmarch_in() -> None:
     wann = datetime(2026, 12, 19, 23, 56)
-    kacheln = window.tiles([gl.Reading(wann, 5000, 100, wann), gl.Reading(datetime(2026, 12, 20, 20), 4000, 100, wann)])
-    assert [k.value for k in kacheln] == ["4,100", "100", "-1,000", "5,100"]
-    assert kacheln[1].caption == "of it in Kingsmarch, read 19 Dec, 23:56"
+    abend = datetime(2026, 12, 20, 20)
+    kacheln = window.tiles([gl.Reading(wann, 5000, 100, wann), gl.Reading(abend, 4000, 100, wann, abend)])
+    assert [k.value for k in kacheln] == ["4,100", "4,000", "100", "-1,000", "5,100"]
+    assert [k.caption for k in kacheln[:3]] == [
+        "all your gold on 20 Dec, 20:00", "in your inventory, 20 Dec, 20:00", "in Kingsmarch, 19 Dec, 23:56"]
+
+
+def _arbeit(town: int, wage: int | None, left: int | None, gold: int = 5000) -> gl.Reading:
+    return gl._staende([gl.Entry(datetime(2026, 12, 29, 20), gold, town, wage, left)])[0]
+
+
+def test_the_wages_run_until_the_work_is_done() -> None:
+    r, std = _arbeit(1000, 100, 3 * 3600), timedelta(hours=1)
+    assert [gl.town_at(r, r.at + n * std) for n in (-1, 0, 1, 2.5, 3, 9)] == [1000, 1000, 900, 750, 700, 700]
+    assert not gl.runs_dry(r) and gl.runs_dry(_arbeit(1000, 100, 10 * 3600))
+    offen = _arbeit(150, 100, None)                 # Ende nicht lesbar: bis die Kasse leer ist
+    assert [gl.town_at(offen, r.at + n * std) for n in (1, 9)] == [50, 0] and not gl.runs_dry(offen)
+    assert gl.town_at(_arbeit(150, None, None), JETZT) == 150 == gl.town_at(_arbeit(150, 0, None), JETZT)
+
+
+def test_the_tiles_count_the_wages_since(qapp) -> None:
+    def werte(r, jetzt=datetime(2026, 12, 29, 22)):
+        return [(k.value, k.caption, k.tone) for k in window.tiles([r], jetzt)]
+    assert werte(_arbeit(1000, 100, 9 * 3600)) == [
+        ("≈5,800", "all your gold now", ""), ("5,000", "in your inventory, 20:00", ""),
+        ("≈800", "in Kingsmarch now", ""), ("100/h", "wages, work complete 30 Dec, 05:00", "")]
+    assert werte(_arbeit(1000, 100, 10 * 3600))[3] == ("100/h", "wages, treasury empty 30 Dec, 06:00", "warn")
+    assert werte(_arbeit(1000, 100, 3600))[2:] == [
+        ("≈900", "in Kingsmarch now", ""), ("Done", "all work complete since 21:00", "")]
+    assert werte(_arbeit(100, 100, 3600))[2:] == [
+        ("≈0", "in Kingsmarch now", ""), ("Empty", "treasury since 21:00", "warn")]
+    assert werte(_arbeit(1000, 100, None))[3] == ("100/h", "wages", "")
+    assert werte(_arbeit(1000, 0, None))[2:] == [("1,000", "in Kingsmarch, 20:00", "")]
+    assert werte(_arbeit(1000, 100, 3600), None)[2:] == [("1,000", "in Kingsmarch, 29 Dec, 20:00", "")]
+
+
+def test_every_part_knows_its_own_time() -> None:
+    beginn = datetime(2026, 12, 2, 20)
+    for stunde, gold, town in ((0, 900, None), (1, None, 50), (2, 800, None), (3, None, 40), (4, None, 240)):
+        gl.add("A", "Covens", gl.Entry(beginn + timedelta(hours=stunde), gold, town))
+    staende = gl.load("A")["Covens"]
+    assert [r.gold_at.hour for r in staende] == [20, 20, 22, 22, 0]      # zuletzt eingezahlt
+    assert [k.value for k in window.tiles(staende)][:3] == ["840", "600", "240"]
 
 
 @pytest.mark.parametrize("wert", [0, 7, 540, 98214, 859339, 1000000, 3539289, 99999999])
@@ -349,6 +425,74 @@ def test_the_graph_runs_from_the_first_to_the_last_day(bild_graph) -> None:
     assert flaeche.top() < punkte[2].y() < punkte[1].y() < punkte[0].y() < flaeche.bottom()
     tage = bild_graph.days()
     assert tage[0] == span.start and len(tage) >= 4 and tage[-1] <= span.end
+
+
+def test_the_wheel_zooms_and_what_is_under_the_mouse_stays(bild_graph) -> None:
+    g, x = bild_graph, bild_graph.points()[2].x()
+    for _ in range(9):
+        g.zoom_at(x, 1.4)
+        assert g.points()[2].x() == pytest.approx(x, abs=0.01)
+    von, bis = g.view()
+    assert timedelta(days=2) < bis - von < timedelta(days=8) and len(g.days()) >= 3
+    assert g.reading_at(x) == 2 and g.reading_at(g.points()[1].x()) is None     # der liegt außerhalb
+    assert g._skala()[0] > 0 and g._skala()[-1] > 859_339
+    for _ in range(30):
+        g.zoom_at(x, 1.4)
+    von, bis = g.view()
+    assert bis - von == timedelta(hours=1) and {t.minute for t in g.days()} <= {0, 10, 20, 30, 40, 50}
+    for _ in range(40):
+        g.zoom_at(x, 0.7)
+    assert g.view() == (g._span.start, g._span.end) and g._skala()[0] == 0
+
+
+def test_the_view_stays_in_the_season_and_with_the_league(bild_graph) -> None:
+    g, tag = bild_graph, timedelta(days=1)
+    g._schauen(g._span.start - 5 * tag, 7 * tag)
+    assert g.view() == (g._span.start, g._span.start + 7 * tag)
+    g._schauen(g._span.end, 7 * tag)
+    assert g.view() == (g._span.end - 7 * tag, g._span.end)
+    g.show_readings([*g._readings, _r(29, 870_000)], g._span, JETZT, "Covens", "leer")
+    assert g.view()[1] == g._span.end and g._blick          # eine neue Ablesung lässt den Blick stehen
+    g.show_readings(g._readings, g._span, JETZT, "HC Covens", "leer")
+    assert g._blick is None
+
+
+def test_wheel_drag_and_double_click_work_with_the_mouse(bild_graph) -> None:
+    g = bild_graph
+    mitte = QPointF(g.x_of(JETZT), 100)
+    def rad(schritte):
+        g.wheelEvent(QWheelEvent(mitte, mitte, QPoint(), QPoint(0, 120 * schritte), Qt.MouseButton.NoButton,
+                                 Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False))
+    rad(5)
+    von, bis = g.view()
+    QTest.mousePress(g, Qt.MouseButton.LeftButton, pos=QPoint(300, 100))
+    QTest.mouseMove(g, QPoint(400, 100))
+    QTest.mouseRelease(g, Qt.MouseButton.LeftButton, pos=QPoint(400, 100))
+    assert g.view()[0] == pytest.approx(von - (bis - von) * (100 / g.plot().width()), abs=timedelta(seconds=1))
+    danach = g.view()
+    # Losgelassen: nur noch schauen. Ohne Taste kommt QTest.mouseMove hier nicht an.
+    g.mouseMoveEvent(QMouseEvent(QEvent.Type.MouseMove, QPointF(500, 100), QPointF(500, 100),
+                                 Qt.MouseButton.NoButton, Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier))
+    assert g.view() == danach and danach[1] - danach[0] == pytest.approx(bis - von, abs=timedelta(seconds=1))
+    QTest.mouseDClick(g, Qt.MouseButton.LeftButton, pos=QPoint(300, 100))
+    assert g._blick is None
+    rad(-3)
+    assert g._blick is None
+
+
+def test_the_dotted_line_goes_on_until_the_work_is_done(bild_graph) -> None:
+    def weiter(r, jetzt=datetime(2026, 12, 29, 22)):
+        bild_graph.show_readings([_r(20, 6000), r], bild_graph._span, jetzt, "Covens", "leer")
+        ende = bild_graph._ende()
+        return [((t - r.at) / timedelta(hours=1), wert) for t, wert in bild_graph.forecast()], ende and ende[1]
+    assert weiter(_arbeit(1000, 100, 9 * 3600)) == ([(0, 6000), (9, 5100)], "all work complete 30 Dec, 05:00")
+    assert weiter(_arbeit(1000, 100, 10 * 3600)) == ([(0, 6000), (10, 5000)], "treasury empty 30 Dec, 06:00")
+    assert weiter(_arbeit(1000, 100, 3600))[0] == [(0, 6000), (1, 5900), (2, 5900)]     # fertig, bis jetzt gleich
+    assert weiter(_arbeit(1000, 100, None)) == ([(0, 6000), (2, 5800)], None)
+    for r in (_arbeit(1000, 0, None), _arbeit(0, 100, 0), _r(29, 7000)):
+        assert weiter(r) == ([], None)
+    vorbei = bild_graph._span.end + timedelta(days=9)
+    assert weiter(_arbeit(1000, 100, 3600), vorbei)[0] == []      # frühere Season
 
 
 def test_the_mouse_finds_the_nearest_reading(bild_graph) -> None:
@@ -566,6 +710,17 @@ def test_opening_the_kingsmarch_map_reads_the_treasury(spiel) -> None:
     assert spiel.gold.note.endswith("99,999 gold in Kingsmarch read")
 
 
+def test_the_map_also_tells_the_wages_and_the_time(spiel) -> None:
+    spiel.druecke()
+    spiel.bild = _karte("99.999", lohn="5.610/h", rest="13:34:19")
+    spiel.druecke(86)
+    r = gl.load("A")["Covens"][-1]
+    assert r.wage == 5610 and r.done_at - r.town_at == timedelta(hours=13, minutes=34, seconds=19)
+    assert spiel.bilder == 2                        # dasselbe Bild
+    spiel.druecke()                                 # das Inventar vergisst sie nicht
+    assert gl.load("A")["Covens"][-1].wage == 5610
+
+
 def test_add_and_remove_only_move_the_gold(spiel) -> None:
     spiel.druecke()
     spiel.bild = _karte("1")
@@ -576,9 +731,24 @@ def test_add_and_remove_only_move_the_gold(spiel) -> None:
     spiel.bild = _karte("99.999")
     spiel.druecke(86)                               # weniger ohne Klick sind die Löhne
     assert _staende()[-1] == (759340, 99999)
-    spiel.bild, spiel.maus = _karte("0"), _REMOVE
+    # Zwei Klicks: rechts öffnen, links bestätigen. Bis dahin sind es Löhne.
+    spiel.bild, spiel.maus = _karte("99.990"), _REMOVE
     spiel.druecke(1)
-    assert _staende()[-1] == (859339, 0) and spiel.bilder == 5
+    assert _staende()[-1] == (759340, 99990)
+    spiel.bild, spiel.maus = _karte("0"), _ADD
+    spiel.druecke(1)
+    assert _staende()[-1] == (859330, 0) and spiel.bilder == 6
+
+
+def test_wages_paid_before_adding_stay_wages(spiel) -> None:
+    spiel.druecke()
+    spiel.bild, spiel.maus = _karte("99.999"), _REMOVE
+    spiel.druecke(86)
+    spiel.druecke(1)
+    spiel.druecke(86)                               # zu und wieder auf: wieder "ADD | REMOVE"
+    spiel.bild, spiel.maus = _karte("99.000"), _ADD
+    spiel.druecke(1)
+    assert _staende()[-1] == (859339, 99000)
 
 
 def test_other_clicks_take_no_picture(spiel) -> None:
@@ -604,9 +774,10 @@ def test_other_clicks_take_no_picture(spiel) -> None:
 
 def test_the_buttons_are_found_in_every_window_size(spiel) -> None:
     spiel.gold._offen, spiel.maus = 1.5, QPoint(202, 528)
-    assert spiel.gold._auf_knopf() and TOWN_BUTTONS.contains(_ADD) and TOWN_BUTTONS.contains(_REMOVE)
+    assert spiel.gold._auf(TOWN_CONFIRM) and not spiel.gold._auf(TOWN_REMOVE)
+    assert TOWN_CONFIRM.contains(_ADD) and TOWN_REMOVE.contains(_REMOVE)
     spiel.gold._offen = 1.0
-    assert not spiel.gold._auf_knopf()
+    assert not spiel.gold._auf(TOWN_CONFIRM)
 
 
 def test_the_map_gets_its_time_to_open_and_stops_with_the_rest(spiel, tasten) -> None:
@@ -721,8 +892,8 @@ def _eintraege(w) -> list[str]:
 
 
 def test_the_league_being_played_is_shown_first(fenster) -> None:
-    gl.add("A", "Allflame", _r(1, 40_000, 8))
-    gl.add("A", "Covens", _r(1, 859_339, 12))
+    gl.add("A", "Allflame", gl.Entry(datetime(2026, 8, 1, 20), 40_000))
+    gl.add("A", "Covens", gl.Entry(datetime(2026, 12, 1, 20), 859_339))
     w = fenster.auf()
     assert _eintraege(w) == ["Covens (playing now)", "Allflame"]
     assert [k.value for k in w.tiles.tiles] == ["859,339"]
@@ -730,17 +901,17 @@ def test_the_league_being_played_is_shown_first(fenster) -> None:
     w.league_combo.setCurrentIndex(1)
     assert [k.value for k in w.tiles.tiles] == ["40,000"]
     assert w.season_label.text() == "24 Jul – 13 Nov"
-    gl.add("A", "Covens", _r(2, 900_000, 12))
+    gl.add("A", "Covens", gl.Entry(datetime(2026, 12, 2, 20), 900_000))
     w.refresh()                             # eine Ablesung wirft die Auswahl nicht um
     assert w.league_combo.currentIndex() == 1 and [k.value for k in w.tiles.tiles] == ["40,000"]
-    gl.add("A", "HC Covens", _r(3, 70, 12))
+    gl.add("A", "HC Covens", gl.Entry(datetime(2026, 12, 3, 20), 70))
     w.refresh()                             # auch nicht, wenn eine Liga dazukommt
     assert _eintraege(w) == ["Covens (playing now)", "HC Covens", "Allflame"]
     assert [k.value for k in w.tiles.tiles] == ["40,000"]
 
 
 def test_the_window_follows_into_another_league(fenster) -> None:
-    gl.add("A", "Covens", _r(1, 859_339, 12))
+    gl.add("A", "Covens", gl.Entry(datetime(2026, 12, 1, 20), 859_339))
     w = fenster.auf()
     fenster.liga = "Standard"
     w.refresh()
@@ -767,8 +938,8 @@ def test_the_empty_graph_says_how_to_begin(fenster, ini) -> None:
 def test_without_known_seasons_the_first_reading_starts_the_axis(fenster, monkeypatch) -> None:
     monkeypatch.setattr(api, "load_seasons", list)
     heute = datetime.now().replace(microsecond=0)
-    gl.add("A", "Covens", gl.Reading(heute - timedelta(days=5), 100))
-    gl.add("A", "Covens", gl.Reading(heute, 300))
+    gl.add("A", "Covens", gl.Entry(heute - timedelta(days=5), 100))
+    gl.add("A", "Covens", gl.Entry(heute, 300))
     w = fenster.auf()
     assert _eintraege(w) == ["Covens (playing now)"]
     assert [r.gold for r in w.graph._readings] == [100, 300]

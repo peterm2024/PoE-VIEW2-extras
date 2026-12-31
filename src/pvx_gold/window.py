@@ -5,29 +5,58 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import datetime, timedelta
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from poe_view.extras import api
 from poe_view.extras.api import KeyCombo, Tile, TileRow
 from pvx_gold import game_keys, gold_log
 from pvx_gold.gold_log import Reading, Span
-from pvx_gold.graph import GoldGraph, ago, day
+from pvx_gold.graph import GoldGraph, ago, day, when
 from pvx_gold.live import INVENTORY, KEY, GoldListener, extra_key
 
 _PLAYING = "playing"            # Auswahl: die Liga, in der gespielt wird
 _WOCHE = timedelta(days=7)
+_NEU_MS = 30_000                # so oft rücken Löhne und "now" nach, solange es offen ist
 
 
-def tiles(readings: list[Reading]) -> list[Tile]:
+def _work(r: Reading, jetzt: datetime) -> Tile:
+    """Der Lohn und wie lange noch, so wie es neben der Kasse stand."""
+    leer = gold_log.runs_dry(r)
+    if r.done_at is not None and r.done_at <= jetzt:
+        return Tile("Empty" if leer else "Done",
+                    f"{'treasury' if leer else 'all work complete'} since {when(r.done_at, jetzt)}",
+                    tone="warn" if leer else "",
+                    tip="Worked out from the last look at the Kingsmarch map.\nOpen it again to see how it really is")
+    ende = "" if r.done_at is None else (
+        f", {'treasury empty' if leer else 'work complete'} {when(r.done_at, jetzt)}")
+    return Tile(f"{r.wage:,}/h", f"wages{ende}", tone="warn" if leer else "",
+                tip="As it was on the Kingsmarch map. When some of your workers finish early,\n"
+                    "you pay less from then on")
+
+
+def tiles(readings: list[Reading], jetzt: datetime | None = None) -> list[Tile]:
+    """``jetzt`` nur für die laufende Season: Dann zählen die Löhne seither mit."""
     if not readings:
         return []
     letzte = readings[-1]
-    kacheln = [Tile(f"{letzte.total:,}", f"gold on {day(letzte.at)}, {letzte.at:%H:%M}")]
-    if letzte.town is not None:
-        kacheln.append(Tile(f"{letzte.town:,}",
-                            f"of it in Kingsmarch, read {day(letzte.town_at)}, {letzte.town_at:%H:%M}",
-                            tip="Wages come out of it while your workers work, so it may be less by now"))
+    kasse, heute = letzte.town is not None, jetzt or datetime.min
+    rest = gold_log.town_at(letzte, jetzt) if jetzt and kasse else letzte.town or 0
+    ca = kasse and rest != letzte.town
+    kacheln = [Tile(f"{'≈' if ca else ''}{letzte.gold + rest:,}",
+                    "all your gold now" if ca else
+                    f"{'all your ' if kasse else ''}gold on {day(letzte.at)}, {letzte.at:%H:%M}")]
+    if kasse:
+        gelesen = when(letzte.town_at, heute)
+        kacheln += [
+            Tile(f"{letzte.gold:,}", f"in your inventory, {when(letzte.gold_at, heute)}",
+                 tip="As of the time below. Open your inventory to read it again"),
+            Tile(f"≈{rest:,}", "in Kingsmarch now",
+                 tip=f"{letzte.town:,} at {gelesen}, minus the wages since then") if ca else
+            Tile(f"{letzte.town:,}", f"in Kingsmarch, {gelesen}",
+                 tip="Wages come out of it while your workers work, so it may be less by now")]
+        if jetzt and letzte.wage:
+            kacheln.append(_work(letzte, jetzt))
     seit = gold_log.change(readings, timedelta(0))
     woche = gold_log.change(readings, _WOCHE)
     if seit is not None:
@@ -63,6 +92,9 @@ class GoldWindow(QDialog):
         kopf.addWidget(self.league_combo)
         kopf.addSpacing(12)
         kopf.addWidget(self.season_label, 1)
+        zoom = QLabel("Wheel zooms, drag moves, double-click shows the whole season")
+        zoom.setEnabled(False)
+        kopf.addWidget(zoom)
         self.tiles = TileRow()
         reihe = QHBoxLayout()
         reihe.addWidget(self.tiles)
@@ -72,8 +104,8 @@ class GoldWindow(QDialog):
         self.inventory_box.setToolTip(
             "Each press of your inventory key or of the key for the Kingsmarch map takes one\n"
             "picture of the game, less than a second later. So does a click on ADD or REMOVE\n"
-            "on that map. Only the gold is read from it, on this PC; the picture is never kept\n"
-            "or sent anywhere. Works while PoE-VIEW2 is running, this window can stay closed.\n"
+            "on that map. Only gold, wages and the time beside them are read, on this PC; the\n"
+            "picture is never kept or sent anywhere. Works while PoE-VIEW2 is running, this window can stay closed.\n"
             "The keys come from the game's own settings, and the game sees them as always.")
         self.inventory_box.setChecked(api.switch_on(INVENTORY))
         self.inventory_box.toggled.connect(self._gewaehlt)
@@ -98,6 +130,9 @@ class GoldWindow(QDialog):
         aufbau.addLayout(unten)
         self.resize(980, 520)
         self.refresh()
+        self._uhr = QTimer(self, interval=_NEU_MS)
+        self._uhr.timeout.connect(lambda: self.isVisible() and self.refresh())
+        self._uhr.start()
         api.remember_window(self, "extras/gold")
 
     def _gewaehlt(self, _was) -> None:
@@ -155,7 +190,8 @@ class GoldWindow(QDialog):
         auswahl = self._spielt if daten in (None, _PLAYING) else next(
             k for k in self._alle if (k[0], k[1].start.isoformat()) == tuple(daten))
         ablesungen, span = self._alle.get(auswahl, []), auswahl[1]
-        self.tiles.show_tiles(tiles(ablesungen))
+        laeuft = span.start <= self._jetzt < span.end
+        self.tiles.show_tiles(tiles(ablesungen, self._jetzt if laeuft else None))
         self.season_label.setText(
             f"{day(span.start)} – {day(span.end)}" + (" (end is a guess)" if span.expected else ""))
         self.graph.show_readings(

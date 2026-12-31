@@ -1635,31 +1635,48 @@ ausgegeben; weg ist es erst mit den Löhnen. Inventar und Karte gehen nicht zugl
 deshalb löst die Taste der Karte ("v", `generic_league_key`) ein eigenes Bild aus, 0,8 s
 nach dem Druck. Zahl und Münzen stehen dort zusammen mittig; stimmt die Mitte nicht,
 fehlt eine Ziffer, und es gilt nichts. An Peters drei Bildern (1, 99.999, 100.000) richtig, auf 69
-weiteren Vollbildern keine Kasse gefunden, wo keine ist. **Die Ziffern 2 bis 8 sind an
-dieser Stelle noch nicht gesehen.**
+weiteren Vollbildern keine Kasse gefunden, wo keine ist. Im Spiel stimmten auch 96.724, 234.566 und 566.897.
 
 *ADD und REMOVE:* Meist öffnet man die Karte, um einzuzahlen. Der eben gelesene Stand
 wäre dann gleich falsch, und mit dem nächsten Blick ins Inventar fehlte das Gold im
 Graphen. Ist die Karte gelesen, zählt deshalb ein Klick auf diese Knöpfe wie eine Taste,
-ein Klick, ein Bild. Um wie viel die Kasse wuchs, geht vom Inventar ab
-(`gold_log.moved`), die Summe bleibt. **Der Klick allein reichte nicht:** Beim ersten Versuch
+ein Klick, ein Bild, die Summe bleibt. **Der Klick allein reichte nicht:** Beim ersten Versuch
 im Spiel (2026-12-31) kam ein Einzahlen ohne gesehenen Klick, und 333.318 Gold zählten
 doppelt. Von selbst wird die Kasse aber nur leerer. Ist sie voller, kam es aus dem Inventar;
 das rechnet `_staende` beim Laden aus, in der Datei bleibt, was gelesen wurde. Hat das
 Inventar seit der letzten Kasse schon abgenommen, ist das der Teil, der bereits fehlt.
-"REMOVE" erkennt weiter nur der Klick, sonst sähe es aus wie Löhne. Mit ESC geschlossen, bemerkt das der nächste
+Abheben sieht aus wie Löhne, das erkennt nur der Klick (Peter: "das geht alles über den
+Klick auf die Remove Taste", Enter geht nicht). Es sind zwei: Der erste rechts auf "REMOVE" öffnet den
+Regler, dann steht "REMOVE" links zum Bestätigen und rechts "CANCEL". Umgebucht
+(`gold_log.moved`) wird nur beim Klick links nach einem rechts. Mit ESC geschlossen, bemerkt das der nächste
 solche Klick: ein Bild ohne Karte, danach keins mehr.
 
-*Der letzte Stand gilt, bis neu gelesen wird.* Die Löhne laufen weiter, die Kasse kann also
-schon leerer sein; Kachel und Tooltip sagen, wann gelesen wurde. Heruntergerechnet wird nichts, im
-Graphen steht nur Gelesenes. Wie viel vor der ersten Ablesung in der Kasse lag, weiß
+*Der Verbrauch* (Peter, 2026-12-31: "den momentanen Verbrauch irgendwie berücksichtigen und
+einzeichnen sowie auch das 'All work complete in:'"): Unter der Kasse stehen Lohn je Stunde und
+Restzeit, sie kommen aus demselben Bild (`read_wage`, `read_left`). An den vier echten Karten richtig, auf
+69 weiteren Vollbildern nichts gefunden, wo nichts ist. `gold_log.town_at` zieht den Lohn seit der
+Ablesung ab, höchstens bis zum Ende; solche Kacheln tragen ein "≈", und der Graph geht
+gepunktet weiter. Es ist eine Schätzung nach unten: Wird ein Arbeiter früher fertig, kostet er
+nichts mehr. Statt "All work complete in:" nennt das Spiel "Treasury empty in:", wenn das Gold
+nicht reicht. Die Überschrift wird nicht gelesen: Ist die Restzeit genau Kasse durch Lohn, geht das
+Gold aus (`runs_dry`). Steht ein "-" oder eine Zeit in unbekannter Form da, fehlt das Ende, sonst nichts.
+
+*Zoom:* Rad, Ziehen, Doppelklick wie beim Atlas. 13 Stunden Arbeit sind über die ganze Season
+fünf Pixel, erst gezoomt sieht man sie. Gezoomt wird nur die Zeit; die Höhe passt sich dem Sichtbaren an
+und beginnt nicht mehr bei 0, sobald das Tiefste mehr als die Hälfte des Höchsten ist, sonst wären
+5.000 Gold bei 900.000 ein Strich.
+
+*In der Datei steht nur Gelesenes.* Kachel und Tooltip sagen, wann. Ist die Kasse bekannt, hat auch
+das Inventar eine eigene Kachel mit eigener Zeit (Peter, 2026-12-31). Wie viel vor der ersten Ablesung in der Kasse lag, weiß
 niemand: Sobald die Kasse bekannt ist, vergleichen die Kacheln nur Stände, die sie auch
 kennen (`change`).
 
 **Aufheben** (`gold_log.py`): je Konto eine Datei, je Liga eine Liste.
 Gold teilen sich alle Charaktere einer Liga. Wer sein Inventar hundertmal am Tag öffnet,
 soll keine Tausende Punkte bekommen: Sind drei Stände gleich oder liegen drei Ablesungen
-in fünf Minuten, ersetzt die neue die letzte. Der neueste Stand steht so immer da. Ist die Datei nicht lesbar, wird
+in fünf Minuten, ersetzt die neue die letzte. Der neueste Stand steht so immer da. Nicht
+ersetzt wird, was für die Rechnung nötig ist: Fiele die Kasse vor dem Einzahlen weg, zählte
+das Eingezahlte doppelt. Ist die Datei nicht lesbar, wird
 nicht geschrieben. Eine falsche Zeile entfernt man von Hand.
 
 **Die Zeitachse** reicht vom Beginn der Season bis zum Beginn der nächsten. Das Ende

@@ -9,7 +9,7 @@ passiert nichts.
 Die Taste der Kingsmarch-Karte liest ebenso die Kasse der Stadt (Peter,
 2026-12-31: "beim Drücken der Kingsmarch-Karten-Taste ('v') kurz danach die Werte
 lesen"). Danach zählt auch ein Klick auf "ADD" oder "REMOVE", sonst wäre der eben
-gelesene Stand gleich wieder falsch.
+gelesene Stand gleich wieder falsch. Abheben sind zwei Klicks, rechts und dann links.
 """
 
 from __future__ import annotations
@@ -18,12 +18,12 @@ import logging
 from collections.abc import Callable
 from datetime import datetime
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QRect, QTimer
 
 from poe_view.extras import api
 from pvx_gold import game_keys, gold_log
 from pvx_gold.game_keys import LEFT_BUTTON, GameKey, Press
-from pvx_gold.reading import ROWS, TOWN_BUTTONS, read_gold, read_town
+from pvx_gold.reading import ROWS, TOWN_CONFIRM, TOWN_REMOVE, read_gold, read_left, read_town, read_wage
 
 log = logging.getLogger(__name__)
 
@@ -48,8 +48,9 @@ class GoldListener(api.ExtraListener):
         self.inventory = GameKey(game_keys.INVENTORY_LINE)
         self.town = GameKey(game_keys.TOWN_LINE)
         self._inventar, self._eigene, self._stadt, self._klick = Press(), Press(), Press(), Press()
+        self._rechts = False        # zuletzt "REMOVE": Der nächste Klick links hebt ab
         self._offen = 0.0           # Karte eben gelesen: Zeilen des Bildes durch ROWS
-        self._umgelagert = False
+        self._geklickt = self._abgehoben = False
         self._an, self._taste = True, None
         self._geklappt = False
         self.note = ""                              # steht im Fenster
@@ -117,17 +118,19 @@ class GoldListener(api.ExtraListener):
         if not code or not self._gilt(code):
             self._stadt.forget()
         elif self._stadt.happened(code):
-            self._umgelagert = False
+            self._geklickt = self._abgehoben = self._rechts = False
             self._karte.start()
         if not self._offen or not self._an or not self._gilt(LEFT_BUTTON):
             self._klick.forget()
-        elif self._klick.happened(LEFT_BUTTON) and self._auf_knopf():
-            self._umgelagert = True
-            self._karte.start()
+        elif self._klick.happened(LEFT_BUTTON):
+            links, rechts = self._auf(TOWN_CONFIRM), self._auf(TOWN_REMOVE)
+            if links or rechts:
+                self._geklickt, self._abgehoben, self._rechts = True, links and self._rechts, rechts
+                self._karte.start()
 
-    def _auf_knopf(self) -> bool:
+    def _auf(self, knopf: QRect) -> bool:
         maus, k = api.cursor_in_game(), self._offen
-        return maus is not None and TOWN_BUTTONS.contains(round(maus.x() / k), round(maus.y() / k))
+        return maus is not None and knopf.contains(round(maus.x() / k), round(maus.y() / k))
 
     # --- Lesen ------------------------------------------------------------- #
 
@@ -138,9 +141,9 @@ class GoldListener(api.ExtraListener):
 
     def read_map(self) -> None:
         """Beim Schließen der Karte ist nichts zu sehen, dann bleibt es still."""
-        self._offen, war_offen = 0.0, self._offen
-        if self._gilt(LEFT_BUTTON if self._umgelagert else self.town.code()):
-            self._lesen(self._umgelagert and bool(war_offen))
+        self._offen = 0.0
+        if self._gilt(LEFT_BUTTON if self._geklickt else self.town.code()):
+            self._lesen(self._abgehoben)
 
     def read_now(self) -> None:
         """Die eigene Taste: Wer sie drückt, will wissen, wenn nichts da war."""
@@ -148,7 +151,7 @@ class GoldListener(api.ExtraListener):
             self._sagen(f"{datetime.now():%H:%M}: no gold found. Is your inventory or the "
                         "Kingsmarch map open?")
 
-    def _lesen(self, umgelagert: bool = False) -> bool:
+    def _lesen(self, abgehoben: bool = False) -> bool:
         """Ein Bild. Ob Gold darauf stand, im Inventar oder in der Kasse."""
         bild = api.grab_game_window()
         gold, stadt = (read_gold(bild), read_town(bild)) if bild is not None else (None, None)
@@ -165,9 +168,10 @@ class GoldListener(api.ExtraListener):
         if not konto or not liga:
             self._sagen(f"{was} read but not saved, PoE-VIEW2 does not know your league yet.")
             return True
-        if umgelagert and gold is None:
+        if abgehoben and gold is None:
             gold = gold_log.moved(konto, liga, stadt)
-        gut = gold_log.add(konto, liga, gold_log.Entry(jetzt, gold, stadt))
+        arbeit = (None, None) if stadt is None else (read_wage(bild), read_left(bild))
+        gut = gold_log.add(konto, liga, gold_log.Entry(jetzt, gold, stadt, *arbeit))
         self._sagen(f"{jetzt:%H:%M}: {was} read" if gut else f"{was} read but not saved, see the log file.")
         return True
 

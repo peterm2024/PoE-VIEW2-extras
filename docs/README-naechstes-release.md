@@ -10,6 +10,8 @@ Datei wieder leer.
 
 - Open the Kingsmarch map with its key, and the gold in its treasury is added too.
   The blue part of the graph is what lies there.
+- The dotted line shows your wages until all work is complete or the treasury is empty.
+- Zoom with the mouse wheel, from the whole season down to an hour.
 
 **Reading the screen**, im ersten Satz: "and your inventory key with Gold" wird "and, with Gold,
 your keys for the inventory and the Kingsmarch map, and clicks on ADD and REMOVE there".
