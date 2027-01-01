@@ -55,6 +55,12 @@ class BucketWindow(QDialog):
         for teil in (self.league_label, self.league_combo, self.progress):
             kopf.addWidget(teil)
         kopf.addStretch(1)
+        self.expand_button, self.collapse_button = QPushButton("Expand all"), QPushButton("Collapse all")
+        for knopf, offen in ((self.expand_button, True), (self.collapse_button, False)):
+            knopf.setAutoDefault(False)
+            knopf.clicked.connect(partial(self.fold_all, offen))
+            kopf.addWidget(knopf)
+        kopf.addSpacing(12)
         kopf.addWidget(self.hide_box)
 
         self.tree = GoalTree()
@@ -220,6 +226,9 @@ class BucketWindow(QDialog):
         self.take_button.setVisible(leer and self._lesbar and bool(self._andere()))
         self.back_button.setVisible(bool(self.board.removed))
         self.undo_button.setEnabled(bool(self._zurueck))
+        eltern = [z for z in _alle(self.board.goals) if z.children]
+        self.expand_button.setVisible(bool(eltern))
+        self.collapse_button.setVisible(bool(eltern))
         self.add_button.setEnabled(self._lesbar)
         for taste in self._leer_tasten:
             taste.setEnabled(leer)
@@ -293,6 +302,17 @@ class BucketWindow(QDialog):
         self._rahmen()
         self.save()
 
+    def fold_all(self, offen: bool, _an: bool = False) -> None:
+        self.tree.finish_editing()
+        self._leere_weg()
+        aktuell = self.tree.current_goal()
+        if not offen and (weg := _weg(self.board.goals, aktuell)):
+            aktuell = self.board.goals[weg[0]]      # sonst wäre das gewählte nicht mehr zu sehen
+        for ziel in _alle(self.board.goals):
+            if ziel.children:
+                ziel.expanded = offen
+        self._geaendert(aktuell)
+
     def toggle(self) -> None:
         ziel = self.tree.current_goal()
         if ziel is not None and ziel.box:
@@ -338,7 +358,10 @@ class BucketWindow(QDialog):
         if not self._zurueck:
             return
         weg = _weg(self.board.goals, self.tree.current_goal())
+        zu = {pfad for pfad, ziel in _pfade(self.board.goals) if not ziel.expanded}
         self.board = store.board_from(json.loads(self._zurueck.pop()))
+        for pfad, ziel in _pfade(self.board.goals):     # Auf- und Zuklappen ist keine Änderung
+            ziel.expanded = pfad not in zu
         self._geaendert(_am_weg(self.board.goals, weg))
 
     def _notiz(self) -> None:
@@ -421,6 +444,10 @@ class BucketWindow(QDialog):
             kaestchen.setCheckable(True)
             kaestchen.setChecked(ziel.box)
             kaestchen.triggered.connect(self.set_box)
+        if self.expand_button.isVisibleTo(self):
+            menue.addSeparator()
+            menue.addAction("Expand all", partial(self.fold_all, True))
+            menue.addAction("Collapse all", partial(self.fold_all, False))
         menue.addSeparator()
         menue.addAction("Copy as text\tCtrl+C", self.copy)
         einfuegen = menue.addAction("Paste list into it\tCtrl+V" if ziel else "Paste list\tCtrl+V", self.paste)
@@ -442,6 +469,11 @@ def _html(text: str) -> str:
 
 def _alle(ziele: list[g.Goal]) -> list[g.Goal]:
     return [z for ziel in ziele for z in (ziel, *_alle(ziel.children))]
+
+
+def _pfade(ziele: list[g.Goal], davor: tuple[str, ...] = ()) -> list[tuple[tuple[str, ...], g.Goal]]:
+    """Jedes Ziel mit den Namen von oben bis zu ihm."""
+    return [p for z in ziele for p in (((*davor, z.text), z), *_pfade(z.children, (*davor, z.text)))]
 
 
 def _weg(ziele: list[g.Goal], ziel: g.Goal | None) -> list[int]:

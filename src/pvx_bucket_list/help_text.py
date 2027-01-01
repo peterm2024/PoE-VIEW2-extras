@@ -16,6 +16,7 @@ inside.</li>
 colour, or no checkbox, for headings and plain notes.</li>
 <li>The field on the right holds a note for each goal, as long as you like. 📝
 marks goals that have one.</li>
+<li><b>Expand all</b> and <b>Collapse all</b> show or fold away all sub-goals.</li>
 <li><i>Del</i> removes a goal with its sub-goals. It stays under
 <b>Removed</b>, from where you can bring it back. <i>Ctrl+Z</i> undoes any
 change since you opened the list.</li>

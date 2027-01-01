@@ -25,7 +25,8 @@ Gold, Delve, Kingsmarch und Bucket list brauchen das nächste PoE-VIEW2 (Schnitt
 Neues Modul (Peter: "die Idee einer Bucket-List").
 
 - **Ziele als Baum:** abhaken, Unterziele, mit der Maus umsortieren, Farben, eine Notiz
-  je Ziel. Ein Ziel mit Unterzielen zählt sie mit ("3/5").
+  je Ziel. Ein Ziel mit Unterzielen zählt sie mit ("3/5"). Alles auf- und zuklappen mit
+  einem Klick.
 - **Listen als Text einfügen**, "o" und "x" am Zeilenanfang werden zu Häkchen.
 - **Je Liga eine Liste**; eine neue kann mit einer alten anfangen, alles wieder offen.
 - **Nichts geht verloren:** Entferntes lässt sich zurückholen, Strg+Z nimmt Änderungen zurück.

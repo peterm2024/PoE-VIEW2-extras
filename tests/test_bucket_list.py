@@ -403,6 +403,39 @@ def test_a_failed_save_is_said(fenster, monkeypatch) -> None:
     assert w.status.text() == "" and store.load(KONTO, LIGA).goals[0].done
 
 
+def test_everything_folds_and_unfolds_at_once(fenster) -> None:
+    w = fenster("o Endgame\n  o Splinters\n    o Vaal\no Maps")
+    endgame = w.tree.topLevelItem(0)
+    assert endgame.isExpanded() and endgame.child(0).isExpanded()
+    _waehle(w, 0, 0, 0)
+    w.collapse_button.click()
+    endgame = w.tree.topLevelItem(0)
+    assert not endgame.isExpanded() and not endgame.child(0).isExpanded()
+    assert w.tree.current_goal().text == "Endgame" and not w.undo_button.isEnabled()
+    w.close()
+    w = fenster()
+    assert not w.tree.topLevelItem(0).isExpanded()
+    w.expand_button.click()
+    endgame = w.tree.topLevelItem(0)
+    assert endgame.isExpanded() and endgame.child(0).isExpanded()
+    assert {"Expand all", "Collapse all"} <= {a.text() for a in w.context_menu().actions()}
+
+
+def test_undo_does_not_unfold_anything(fenster) -> None:
+    w = fenster("o Endgame\n  o Vaal\no Maps")
+    _waehle(w, 1)
+    w.toggle()
+    w.fold_all(False)
+    w.undo()
+    assert not w.board.goals[1].done and not w.tree.topLevelItem(0).isExpanded()
+
+
+def test_without_sub_goals_there_is_nothing_to_fold(fenster) -> None:
+    w = fenster("o Maps")
+    assert not w.expand_button.isVisible() and not w.collapse_button.isVisible()
+    assert "Expand all" not in {a.text() for a in w.context_menu().actions()}
+
+
 def test_folded_goals_stay_folded(fenster) -> None:
     w = fenster(NOTIZEN)
     w.tree.topLevelItem(2).setExpanded(False)
