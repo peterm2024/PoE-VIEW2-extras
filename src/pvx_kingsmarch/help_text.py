@@ -4,7 +4,7 @@ HELP = """
 <h3>⚓ Kingsmarch</h3>
 <p><b>Extras → ⚓ Kingsmarch</b> lists the uniques of the league you are
 playing in with the Thaumaturgic Dust they give when Rog disenchants
-them, next to their price; the cheapest dust is on top. Another league can
+them, next to their price; the most dust per chaos is on top. Another league can
 be chosen at the top, for all tabs. Only loaded stash
 tabs and character inventories count, and nothing a character wears. Every
 column sorts and filters. Select rows to see their dust, price and slots
@@ -16,7 +16,9 @@ Kingsmarch and press the key (<b>^</b> unless you choose another one).
 PoE-VIEW2 takes one picture and writes next to each worker, on offer or
 already yours, what they are best
 used for and what a <i>work-hour</i> costs with them — the work a rank I
-worker does in one hour. From
+worker does in one hour. There is no ready-made price list: PoE-VIEW2 remembers
+every worker it reads, so what they usually cost only shows bit by bit, and the advice
+gets better with every new offer you read. From
 the sixth worker with the same job on it also says how many were more
 expensive; as long as you have nobody for that job yourself, the cheapest
 quarter gets a green frame. Your own list shows seven at a time: scroll and press the key again.

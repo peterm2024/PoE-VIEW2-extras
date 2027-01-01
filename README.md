@@ -99,8 +99,8 @@ XP is only recorded while this extra is loaded. It cannot be filled in later.
 
 ## ⚓ Kingsmarch
 
-**Dust.** Your uniques with their dust, price and dust per chaos, cheapest dust
-first.
+**Dust.** Your uniques with their dust, price and dust per chaos, most dust
+per chaos first.
 
 ![Uniques with dust and price](docs/screenshots/kingsmarch-dust.png)
 
@@ -108,6 +108,10 @@ first.
 Raulf's Recruitment window, at a station or in the harbour. Notes appear beside
 the workers: what each is best at, what the same work costs with them, who is too
 expensive to keep.
+
+There is no ready-made price list. PoE-VIEW2 learns what workers cost from every
+list you read, so the picture builds up slowly: the more offers and workers of your
+own it has seen, the better its advice.
 
 ![Your workers with wage and output](docs/screenshots/kingsmarch-workers.png)
 
