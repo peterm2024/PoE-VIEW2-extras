@@ -1424,7 +1424,7 @@ Papiers in derselben Spalte. An beiden Bildern in 2560×1440 stimmen alle 32
 Zahlen (andere Auflösungen: §4.104). Eine leere gilt nicht als 0, sondern als nicht lesbar, und das Bild
 wird aufgehoben (Vorsilbe `stock`). Gemerkt wird je Konto und Liga der letzte
 Stand (`kingsmarch-stock-<Konto>.json`); die Datei teilt sich den Code mit
-den Hafenwünschen (`league_file.py`).
+den Hafenwünschen (`api.league_file`).
 
 **Was geht, geht vor.** Die Werte je Stück zeigt das Spiel selbst (379
 Crimson-Barren = 6.064). Zuerst kommen Aufträge, für die das Lager reicht und
@@ -1741,3 +1741,34 @@ Gemessen an 80 Bildern von Peter in 2560×1440, umgerechnet (2026-12-31):
 1080 Zeilen 88 % gelesen, ab 1200 fast alle). In 900 Zeilen bleibt vieles leer. **Echte
 Bilder von Delve und den Listen in 1080 Zeilen fehlen noch**, die Hilfe nennt deshalb
 weiter nur 2560×1440.
+
+## 4.105 Bucket list: Ziele als Baum (`src/pvx_bucket_list`)
+
+Peter, 2027-01-01: "die Idee einer Bucket-List: Eine Liste mit Dingen die man sich
+vornimmt ... Ich glaube das lässt sich evtl mit einem TreeView ganz gut verwirklichen."
+Bisher stand das in einem Notizblock, mit "o" und "x" vor jeder Zeile. Gebaut ist
+Schritt 1 von dreien; 2 (selbst abhaken) und 3 (Challenges vom Bildschirm) sind offen.
+
+- **Die Ziele sind die Wahrheit, nicht die Zeilen** (`goals.py`, ohne Oberfläche). Auch beim
+  Ziehen meldet der Baum nur, wohin. Die Antwort an Qt ist `IgnoreAction`: Bei `MoveAction`
+  entfernt Qt die gezogene Zeile selbst, und `CopyAction` nimmt es hier nicht an, es
+  bleibt dann stillschweigend bei `MoveAction`.
+- **Gezählt wird nur ganz unten.** Ein Ziel mit Unterzielen ist fertig, wenn sie es sind;
+  eines ohne Kästchen (Überschrift, Notiz) zählt nicht.
+- **Häkchen tauschen keine Zeilen aus**, sie malen sie neu (`repaint_goals`): Qt benutzt die
+  angeklickte Zeile danach noch.
+- **Entferntes bleibt in der Datei** und unter "Removed" (Peter will keine Löschklicks).
+  Strg+Z nimmt bis zu 100 Änderungen zurück, eine getippte Notiz zählt als eine.
+- **Text einfügen:** Hat irgendeine Zeile ein Zeichen zum Abhaken, werden die ohne zu
+  Überschriften, sonst sind alle Zeilen Ziele.
+- **Je Liga eine Liste.** In einer leeren lässt sich eine andere übernehmen, alles offen.
+- **Gespeichert wird sofort**, eine Notiz 0,6 s nach dem letzten Buchstaben und beim
+  Verstecken des Fensters: Beenden von PoE-VIEW2 schließt es ohne `finished`.
+
+Farben je (dunkles Windows?) auf beiden Zeilenfarben gerechnet: dunkel mindestens 4,9 : 1,
+hell 5,0 : 1.
+
+**Für Schritt 2, schon gemessen:** Die Challenges gibt es nicht über die API, sie nennt
+höchstens die Gesamtzahl; die Profilseite sperrt Programme aus (403) und ist keine
+dokumentierte Schnittstelle. Bosse: PoE-VIEW2 `docs/api-notes/poe-verhalten.md`, "A boss
+kill has no line of its own".

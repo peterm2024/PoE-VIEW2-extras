@@ -35,7 +35,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
                                QTableWidget, QTableWidgetItem, QToolButton, QToolTip, QVBoxLayout,
                                QWidget)
 
-from poe_view.extras.api import (BAD_COLOR, GOOD_COLOR, LEFT_OF_ONE, UNKNOWN_LEAGUE, GlobalHotkey,
+from poe_view.extras.api import (BAD_COLOR, GOOD_COLOR, LEFT_OF_ONE, UNKNOWN_LEAGUE, GlobalHotkey, LeagueChoice,
                                   KeyDialog, TileRow, blend, file_name, format_duration,
                                   game_is_foreground, key_label, remember_window, save_widget_image,
                                   short_number, show_in_taskbar)
@@ -59,7 +59,6 @@ NODE_COLUMNS = ("Time", "Node", "Depth", "Level", "Duration", "Kills", "Azurite"
                 "Sulphite")
 _NODE_NUMBERS = range(2, 10)
 _LATEST, _ALL = "latest", "all"
-_PLAYING = "playing"               # Liga-Auswahl: die, in der gespielt wird
 # Die Antwort steht nach 0,1 s im Log, das im Takt von zwei Sekunden gelesen wird.
 KILLS_ANSWER_MS = 5000
 # Rahmen um Taste, "?" und /kills, je (dunkles Windows?). Peter, 2026-12-20:
@@ -1010,7 +1009,8 @@ class DelveWindow(QDialog):
         # Frühere Ligen bleiben ansehbar (Peter, 2026-12-25: "Bitte auch die
         # Delve-Daten aufheben"). Gespeichert war schon alles, nur zeigte
         # das Fenster allein die laufende Liga.
-        self.league_combo = QComboBox()
+        self.league_label = QLabel("League:")
+        self.league_combo = LeagueChoice(league, self.league_label)
         self.league_combo.setToolTip("Every league has its own mine. Earlier leagues stay here.")
         self.league_combo.currentIndexChanged.connect(lambda _i: self.refresh())
         self.reading_dialog = ReadingDialog(self, self._ablesung_eintragen)
@@ -1030,7 +1030,6 @@ class DelveWindow(QDialog):
             "XP, /kills, readings. Off: one line per node.")
         self.all_events_check.toggled.connect(lambda _an: self._zeigen())
         kopf = QHBoxLayout()
-        self.league_label = QLabel("League:")
         kopf.addWidget(self.league_label)
         kopf.addWidget(self.league_combo)
         kopf.addWidget(QLabel("Show:"))
@@ -1556,23 +1555,12 @@ class DelveWindow(QDialog):
                 name = dl.league_of_trip(trip, liga_von) if trip.ended else ""
                 if name and name != jetzt and name not in frueher:
                     frueher.append(name)
-        gewaehlt = self.league_combo.currentData() or _PLAYING
-        self.league_combo.blockSignals(True)
-        self.league_combo.clear()
-        self.league_combo.addItem(jetzt or "All leagues", _PLAYING)
-        for name in frueher:
-            self.league_combo.addItem("Unknown league" if name == UNKNOWN_LEAGUE else name, name)
-        self.league_combo.setCurrentIndex(max(0, self.league_combo.findData(gewaehlt)))
-        self.league_combo.blockSignals(False)
-        mehrere = self.league_combo.count() > 1
-        self.league_combo.setVisible(mehrere)
-        self.league_label.setVisible(mehrere)
+        self.league_combo.fill(frueher, "All leagues", {UNKNOWN_LEAGUE: "Unknown league"})
         return self.shown_league()
 
     def shown_league(self) -> str:
         """Die gezeigte Liga; leer, wenn alle gezeigt werden."""
-        wahl = self.league_combo.currentData()
-        return self._league() if wahl in (None, _PLAYING) else wahl
+        return self.league_combo.league()
 
     def _auswahl(self) -> dl.DelveData:
         """Die Daten der Auswahl — alle oder ein Ausflug."""

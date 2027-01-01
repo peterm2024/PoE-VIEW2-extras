@@ -17,13 +17,13 @@ from dataclasses import dataclass
 from PySide6.QtCore import (QAbstractTableModel, QModelIndex, QSortFilterProxyModel, Qt,
                             QTimer)
 from PySide6.QtGui import QBrush, QColor, QPalette
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QDialog,
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QDialog,
                                QHBoxLayout, QLabel, QMenu, QPushButton, QTableView, QTabWidget,
                                QVBoxLayout, QWidget)
 
 from poe_view.extras import api
 from poe_view.extras.api import (PLACEHOLDER, RARITY_COLORS, Dust, FilterHeader, Item, ItemPlace,
-                                 PriceIndex, Tile, TileRow, dust_for, explain_dust, expression_matches,
+                                 LeagueChoice, PriceIndex, Tile, TileRow, dust_for, explain_dust, expression_matches,
                                  format_chaos_value, tone_color)
 from pvx_kingsmarch import crew, look, shipping_log
 from pvx_kingsmarch.crew_panel import CrewPanel
@@ -53,7 +53,6 @@ _MAPS = look.with_symbol("Mapping", "Maps")
 # So oft wird nachgesehen, ob in einer anderen Liga gespielt wird oder die
 # Preise inzwischen da sind. Neu gelesen wird nur dann.
 FOLLOW_MS = 2000
-_PLAYING = "playing"               # Liga-Auswahl: die, in der gespielt wird
 
 
 @dataclass(frozen=True)
@@ -265,7 +264,7 @@ class DustWindow(QDialog):
         # die übrigen, zu denen es etwas gibt; mit nur einer keine Auswahl. Über
         # den Reitern, weil sie für alle gilt (Peter, 2026-12-27).
         self.league_label = QLabel("League:")
-        self.league_combo = QComboBox()
+        self.league_combo = LeagueChoice(league, self.league_label)
         self.league_combo.setToolTip("The first entry is the league you are playing in. Below it: "
                                      "every other league PoE-VIEW2 has loaded items from or you have\n"
                                      "read workers in or sent ships from. It counts for all tabs.")
@@ -324,8 +323,7 @@ class DustWindow(QDialog):
         self.shipping.visit_changed()
 
     def shown_league(self) -> str:
-        wahl = self.league_combo.currentData()
-        return self._league() if wahl in (None, _PLAYING) else wahl
+        return self.league_combo.league()
 
     def _gelesen(self) -> None:
         """Die Taste liest immer die gespielte Liga. Steht eine andere da, wird
@@ -360,20 +358,8 @@ class DustWindow(QDialog):
         self.maps.refresh()
 
     def _ligen_fuellen(self) -> None:
-        jetzt = self._league()
-        box = self.league_combo
-        gewaehlt = box.currentData() or _PLAYING
-        box.blockSignals(True)
-        box.clear()
-        box.addItem(jetzt or "No league", _PLAYING)
-        for name in dict.fromkeys([*self._leagues(), *crew.leagues(self._account()),
-                                   *shipping_log.leagues(self._account())]):
-            if name != jetzt:
-                box.addItem(name, name)
-        box.setCurrentIndex(max(0, box.findData(gewaehlt)))
-        box.blockSignals(False)
-        for teil in (box, self.league_label):
-            teil.setVisible(box.count() > 1)
+        self.league_combo.fill([*self._leagues(), *crew.leagues(self._account()),
+                                *shipping_log.leagues(self._account())])
 
     def _sortieren(self) -> None:
         """Der günstigste Dust oben, ohne Preise (SSF, noch nicht geladen) der

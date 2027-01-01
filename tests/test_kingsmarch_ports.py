@@ -13,7 +13,8 @@ from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QColor, QImage, QPainter
 
 from poe_view.extras.api import Word
-from pvx_kingsmarch import league_file, ports, shipping
+from poe_view.extras.api import league_file
+from pvx_kingsmarch import ports, shipping
 from pvx_kingsmarch.ports import Port, Wish
 from pvx_kingsmarch.shipping import AT_SEA, BACK, Voyage
 from tests.test_kingsmarch_recruits import PAPIER, _grau, _muster

@@ -11,7 +11,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLabel
 
 from poe_view.extras.api import Item, ItemsUpdate, ZoneChange
-from pvx_kingsmarch import league_file, live, map_loot, maps, shipping_log
+from poe_view.extras.api import league_file
+from pvx_kingsmarch import live, map_loot, maps, shipping_log
 from pvx_kingsmarch import maps_panel as mp
 from pvx_kingsmarch import visit as v
 from pvx_kingsmarch import window as w
@@ -177,7 +178,7 @@ def test_waving_it_off_saves_nothing_and_leaves_it_to_the_ship(panel) -> None:
 
 
 def test_a_failed_save_keeps_the_rewards(panel, monkeypatch) -> None:
-    monkeypatch.setattr(league_file.api, "write_json", lambda pfad, daten: (_ for _ in ()).throw(OSError()))
+    monkeypatch.setattr(league_file, "write_json", lambda pfad, daten: (_ for _ in ()).throw(OSError()))
     panel.visit.results = [_gang()]
     panel.visit_changed()
     panel.save_button.click()

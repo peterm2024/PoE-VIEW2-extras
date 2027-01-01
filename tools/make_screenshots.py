@@ -34,6 +34,8 @@ from poe_view.services.zone_catalog import LeagueStats, LevelStats, ZoneRecord  
 from poe_view.services.zone_catalog import MAP as MAP_CATEGORY  # noqa: E402
 from pvx_atlas.layouts import LAYOUTS, MAP, SLOT  # noqa: E402
 from pvx_atlas.window import AtlasWindow  # noqa: E402
+from pvx_bucket_list import goals, store  # noqa: E402
+from pvx_bucket_list.window import BucketWindow  # noqa: E402
 from pvx_client_log.window import ClientLogWindow  # noqa: E402
 from pvx_delve import trips  # noqa: E402
 from pvx_delve import window as delve_window  # noqa: E402
@@ -356,10 +358,45 @@ def _gold() -> None:
     fenster.close()
 
 
+ZIELE = """o Targets
+    x 6-link for the chest
+    x Uber Lab
+    o All maps of the atlas
+    o Level 95
+o Bosses
+    x The Maven
+    o The Shaper
+    o The Elder
+o Farm
+    x Cloak of Flame
+    o Lightning Coil
+    o Timeless Splinters
+        x Maraketh
+        x Vaal
+        o Karui
+        o Templar
+        o Eternal Empire
+Heist"""
+
+
+def _bucket_list() -> None:
+    liste = goals.parse(ZIELE)
+    for ziel, farbe in zip(liste, ("green", "orange", "blue", "purple")):
+        ziel.color = farbe
+    liste[-1].note = ("Gear to look for\n\nBrooch: increased job speed\nCloak: less alert from chests\n\n"
+                      "Sell blueprints with fewer than three wings.")
+    store.save("TestAccount#1234", LIGA, store.Board(liste, []))
+    fenster = BucketWindow(lambda: "TestAccount#1234", lambda: LIGA)
+    fenster.tree.setCurrentItem(fenster.tree.item_of(fenster.board.goals[-1]))
+    _bild(fenster, "bucket-list.png", 860, 520)
+    fenster.close()
+
+
 def main() -> None:
     app = QApplication([])
     print("Bilder aus erfundenen Daten:")
     _atlas()
+    _bucket_list()
     _client_log()
     _kingsmarch()
     _lab_board()

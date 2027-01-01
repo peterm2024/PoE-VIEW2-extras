@@ -12,7 +12,8 @@ from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QImage, QPainter
 
 from poe_view.services import text_recognition
-from pvx_kingsmarch import league_file, paper, ports, shipping, shipping_log, stock
+from poe_view.extras.api import league_file
+from pvx_kingsmarch import paper, ports, shipping, shipping_log, stock
 from pvx_kingsmarch import shipping_panel as sp
 from pvx_kingsmarch.window import DustWindow
 from pvx_kingsmarch.shipping import (AT_SEA, BACK, CANCELLED, CROPS, GOODS, METALS, MIN_VALUE, PORTS,

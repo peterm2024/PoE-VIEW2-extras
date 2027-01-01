@@ -10,7 +10,7 @@ Extras, ab Werk aus.
 
 ## Unveröffentlicht
 
-Gold, Delve und Kingsmarch brauchen das nächste PoE-VIEW2 (Schnittstelle 1.2).
+Gold, Delve, Kingsmarch und Bucket list brauchen das nächste PoE-VIEW2 (Schnittstelle 1.2).
 
 - **Kingsmarch liest auch in 1920×1080** (Peter: "mit Delve und Kingsmarch bei 1080p
   anfangen"): Löhne, Kosten, Zahl der Arbeiter, Vorräte, Restzeiten und Wünsche der Häfen.
@@ -19,6 +19,16 @@ Gold, Delve und Kingsmarch brauchen das nächste PoE-VIEW2 (Schnittstelle 1.2).
   schreibt, während sie gelesen werden.
 - **Delve prüft das Sulphite nach:** Liest der eigene Ziffernvergleich etwas anderes als
   Windows, gilt keins von beiden; liest Windows nichts, gilt der eigene.
+
+## Bucket list 1.0 - noch nicht veröffentlicht
+
+Neues Modul (Peter: "die Idee einer Bucket-List").
+
+- **Ziele als Baum:** abhaken, Unterziele, mit der Maus umsortieren, Farben, eine Notiz
+  je Ziel. Ein Ziel mit Unterzielen zählt sie mit ("3/5").
+- **Listen als Text einfügen**, "o" und "x" am Zeilenanfang werden zu Häkchen.
+- **Je Liga eine Liste**; eine neue kann mit einer alten anfangen, alles wieder offen.
+- **Nichts geht verloren:** Entferntes lässt sich zurückholen, Strg+Z nimmt Änderungen zurück.
 
 ## Gold 1.2 - 2026-12-31
 

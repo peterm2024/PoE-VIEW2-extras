@@ -10,7 +10,8 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import NamedTuple
 
-from pvx_kingsmarch import league_file, maps
+from poe_view.extras.api import league_file
+from pvx_kingsmarch import maps
 from pvx_kingsmarch.maps import Clock, Try
 from pvx_kingsmarch.shipping import SLACK
 
