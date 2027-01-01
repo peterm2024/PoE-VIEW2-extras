@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QDialog, QHBoxLayout, QL
 from poe_view.extras import api
 from pvx_bucket_list import goals as g
 from pvx_bucket_list import store
+from pvx_bucket_list.shared.league_choice import LeagueChoice
 from pvx_bucket_list.tree import GoalTree
 
 _HIDE_KEY = "extras/bucket_list/hide_done"
@@ -43,7 +44,7 @@ class BucketWindow(QDialog):
         api.show_in_taskbar(self)
 
         self.league_label = QLabel("League:")
-        self.league_combo = api.LeagueChoice(league, self.league_label)
+        self.league_combo = LeagueChoice(league, self.league_label)
         self.league_combo.setToolTip("Every league has its own list. The first entry is the league you are "
                                      "playing in.")
         self.league_combo.currentIndexChanged.connect(lambda _i: self.refresh())

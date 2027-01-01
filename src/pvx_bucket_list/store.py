@@ -9,8 +9,8 @@ from __future__ import annotations
 import logging
 from typing import NamedTuple
 
-from poe_view.extras.api import league_file
 from pvx_bucket_list.goals import Goal, from_json, to_json
+from pvx_bucket_list.shared import league_file
 
 log = logging.getLogger(__name__)
 FILE = "bucket-list"

@@ -23,9 +23,10 @@ from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QImage
 
 from poe_view.extras import api
-from poe_view.extras.api import league_file
 from pvx_kingsmarch import paper
 from pvx_kingsmarch import recruits as r
+from pvx_kingsmarch.shared import league_file
+from pvx_kingsmarch.shared.number_reading import read_blob
 from pvx_kingsmarch.shipping import CONFIRMED, GOODS, PORTS, Knowledge
 
 log = logging.getLogger(__name__)
@@ -100,7 +101,7 @@ def _zahlen(g: r._Grau, x: int, y: int) -> list[int | None]:
                 prozent = True
                 break
             elif hoch >= paper.DIGIT:
-                ziffer = api.read_blob(fleck, 5 * paper.FEIN) if hoch <= 16 * paper.FEIN else None
+                ziffer = read_blob(fleck, 5 * paper.FEIN) if hoch <= 16 * paper.FEIN else None
                 if ziffer is None or x0 < _RAND * paper.FEIN or ist_gruen != (teil == 2):
                     zweifel.add(teil)
                 texte[teil] += ziffer or ""

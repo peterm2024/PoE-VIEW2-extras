@@ -11,10 +11,10 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QAbstractItemView, QApplication
 
 from poe_view.extras import api
-from poe_view.extras.api import league_file
 from pvx_bucket_list import goals as g
 from pvx_bucket_list import store
 from pvx_bucket_list.goals import Goal
+from pvx_bucket_list.shared import league_file
 from pvx_bucket_list.tree import COUNT_COL, GOAL_COL, NOTE_COL, TONES
 from pvx_bucket_list.window import BucketWindow
 

@@ -35,7 +35,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
                                QTableWidget, QTableWidgetItem, QToolButton, QToolTip, QVBoxLayout,
                                QWidget)
 
-from poe_view.extras.api import (BAD_COLOR, GOOD_COLOR, LEFT_OF_ONE, UNKNOWN_LEAGUE, GlobalHotkey, LeagueChoice,
+from poe_view.extras.api import (BAD_COLOR, GOOD_COLOR, LEFT_OF_ONE, UNKNOWN_LEAGUE, GlobalHotkey,
                                   KeyDialog, TileRow, blend, file_name, format_duration,
                                   game_is_foreground, key_label, remember_window, save_widget_image,
                                   short_number, show_in_taskbar)
@@ -46,6 +46,7 @@ from pvx_delve.mine import MapStore
 from pvx_delve.minimap import MineMapView
 from pvx_delve.ocr import ScreenReading, Supplies
 from pvx_delve.ring import NOTICE_MS, CursorRing, Notice
+from pvx_delve.shared.league_choice import LeagueChoice
 from pvx_delve.tiles import supply_tiles, trip_tiles
 
 log = logging.getLogger(__name__)

@@ -3,7 +3,7 @@
 Das Papier ist an jeder Stelle anders hell, und bei weniger Bildpunkten ist die
 Schrift blasser und Nachbarn berühren sich. Gemessen wird deshalb, wie viel
 dunkler ein Pixel ist als das Papier daneben, und die Schwellen richten sich nach
-der kräftigsten Stelle der Schrift (``api.agreed``).
+der kräftigsten Stelle der Schrift (``shared/number_reading``).
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, TypeVar
 
 from PySide6.QtCore import QRect
 
-from poe_view.extras import api
+from pvx_kingsmarch.shared.number_reading import agreed, read_blob
 
 if TYPE_CHECKING:
     from pvx_kingsmarch.recruits import _Grau
@@ -41,7 +41,7 @@ def strength(helle: list[list[int]]) -> list[list[int]]:
 
 def read_strength(staerke: list[list[int]], deuten: Callable[[list[Blob]], T | None],
                   hoch: int = DIGIT) -> T | None:
-    return api.agreed(staerke, _TINTE, deuten, _KONTRAST, FEIN * FEIN // 2, hoch)
+    return agreed(staerke, _TINTE, deuten, _KONTRAST, FEIN * FEIN // 2, hoch)
 
 
 def read(g: _Grau, feld: QRect, deuten: Callable[[list[Blob]], T | None]) -> T | None:
@@ -70,7 +70,7 @@ def number(flecken: list[Blob], luecke: int = _LUECKE) -> str | None:
                 return None
             punkte += 1
             continue
-        neue = api.read_blob(fleck, 5 * FEIN) if x0 > 0 and hoch <= _HOECHSTENS else None
+        neue = read_blob(fleck, 5 * FEIN) if x0 > 0 and hoch <= _HOECHSTENS else None
         if neue is None or ende is not None and x0 - ende > luecke:
             return None
         text, ende = text + neue, x1
@@ -103,8 +103,8 @@ def may_be_number(g: _Grau, feld: QRect) -> bool:
     """Schneller Blick bei einer Schwelle: Steht da etwas so hoch wie Ziffern, und
     nichts Höheres?"""
     hoehen: list[list[int]] = []
-    api.agreed(strength(g.fine(feld, FEIN)), (_TINTE[0],), lambda f: hoehen.append([height(x) for x in f]),
-               _KONTRAST, FEIN * FEIN // 2, feld.height() * FEIN + 1)
+    agreed(strength(g.fine(feld, FEIN)), (_TINTE[0],), lambda f: hoehen.append([height(x) for x in f]),
+           _KONTRAST, FEIN * FEIN // 2, feld.height() * FEIN + 1)
     return bool(hoehen) and DIGIT <= max(hoehen[0], default=0) <= _HOECHSTENS
 
 

@@ -20,7 +20,8 @@ from typing import TYPE_CHECKING
 from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QImage
 
-from poe_view.extras.api import blobs, digit, mask, read_blob, read_number
+from poe_view.extras.api import blobs, digit, mask, read_number
+from pvx_delve.shared.number_reading import read_blob
 
 if TYPE_CHECKING:
     from pvx_delve.ocr import Tooltip
@@ -97,7 +98,9 @@ def read_gauge(teil: QImage, faktor: float) -> int | None:
 
 
 def _reihen(flecken: list[list[tuple[int, int]]]) -> list[int | None]:
-    """Jede Reihe von Ziffern auf einer Grundlinie, ``None``, wenn eine davon zweifelt."""
+    """Jede Reihe von Ziffern auf einer Grundlinie, ``None``, wenn eine davon zweifelt.
+    Höchstens zwei, dann steht dort keine einzelne Zahl: Ist die Mine nicht offen, sind es
+    Hunderte Flecken, und alle zu lesen dauerte bis zu 14 s."""
     ziffern, punkte, reste = [], [], []
     for fleck in flecken:
         xs, ys = [p[0] for p in fleck], [p[1] for p in fleck]
@@ -122,15 +125,24 @@ def _reihen(flecken: list[list[tuple[int, int]]]) -> list[int | None]:
             reihen.append([z])
     zahlen = []
     for reihe in reihen:
-        texte = [read_blob(z[3], 10) for z in reihe]
+        if len(zahlen) == 2:
+            break
         # Daneben ein Bruchstück einer Ziffer: Aus 7.303 blieb sonst die 0 übrig.
         von, bis = reihe[0][0] - 2 * _SAEULE_PUNKT, reihe[-1][1] + 2 * _SAEULE_PUNKT
         unten = reihe[0][2]
-        if None in texte or any(x1 >= von and x0 <= bis and y0 <= unten and y1 > unten - 2 * _SAEULE_ZIFFER[0]
-                                for x0, x1, y0, y1 in reste):
+        if any(x1 >= von and x0 <= bis and y0 <= unten and y1 > unten - 2 * _SAEULE_ZIFFER[0]
+               for x0, x1, y0, y1 in reste):
             zahlen.append(None)
-        elif set(text := "".join(texte)) != {"1"}:
-            zahlen.append(int(text))
+            continue
+        text = ""
+        for z in reihe:
+            if (ziffer := read_blob(z[3], 10)) is None:
+                zahlen.append(None)
+                break
+            text += ziffer
+        else:
+            if set(text) != {"1"}:
+                zahlen.append(int(text))
     return zahlen
 
 

@@ -23,12 +23,13 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QDialog,
 
 from poe_view.extras import api
 from poe_view.extras.api import (PLACEHOLDER, RARITY_COLORS, Dust, FilterHeader, Item, ItemPlace,
-                                 LeagueChoice, PriceIndex, Tile, TileRow, dust_for, explain_dust, expression_matches,
+                                 PriceIndex, Tile, TileRow, dust_for, explain_dust, expression_matches,
                                  format_chaos_value, tone_color)
 from pvx_kingsmarch import crew, look, shipping_log
 from pvx_kingsmarch.crew_panel import CrewPanel
 from pvx_kingsmarch.maps_panel import MapsPanel
 from pvx_kingsmarch.recruit_panel import RecruitPanel
+from pvx_kingsmarch.shared.league_choice import LeagueChoice
 from pvx_kingsmarch.shipping_panel import ShippingPanel
 from pvx_kingsmarch.visit import Visit
 

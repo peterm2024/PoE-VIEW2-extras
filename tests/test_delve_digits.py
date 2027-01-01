@@ -180,6 +180,14 @@ def test_two_numbers_or_none_are_no_sulphite(qapp) -> None:
     assert dd.read_gauge(kratzer, 1) is None
 
 
+def test_more_than_one_number_is_not_read_to_the_end(monkeypatch) -> None:
+    """Ist die Mine nicht offen, stehen dort Hunderte Flecken: 14 s (2027-01-01)."""
+    gelesen = []
+    monkeypatch.setattr(dd, "read_blob", lambda fleck, _schmal: gelesen.append(fleck))
+    flecken = [[(x, y + dy) for dy in range(26)] for x in range(0, 900, 90) for y in range(0, 400, 40)]
+    assert dd._reihen(flecken) == [None, None] and len(gelesen) == 2
+
+
 @pytest.mark.parametrize("text", ["11/12", "11/14", "4/5", "14/14", "4.956", "41"])
 def test_the_supplies_are_read_too(qapp, text) -> None:
     """Peter, 2026-12-26: "gehe dann das Sulphite-Problem mit dem '?' an".

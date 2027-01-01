@@ -28,6 +28,3 @@ Und als Kapitel nach Atlas:
 > - Paste lists you already have as text.
 > - Every league has its own list. A new league can start with an old one, all
 >   goals open again.
-
-**Gold, Delve, Kingsmarch und Bucket list brauchen das nächste PoE-VIEW2** (Schnittstelle 1.2): die
-genannte Version in der README anheben.

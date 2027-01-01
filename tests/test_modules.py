@@ -8,13 +8,12 @@ import importlib
 import json
 import pkgutil
 import re
-import subprocess
-import sys
+import zipfile
 from pathlib import Path
 
 import build
 import pytest
-from _pfade import POE_VIEW2, SRC
+from _pfade import POE_VIEW2, SHARED, SRC
 
 from poe_view import config
 from poe_view.extras import Extra, api, contract
@@ -26,10 +25,12 @@ _ECHT = config.APP_DATA_DIR
 _ALLE = [importlib.import_module(m.name) for k in build.keys()
          for m in [*pkgutil.iter_modules([str(SRC)]),
                    *pkgutil.walk_packages([str(SRC / f"pvx_{k}")], f"pvx_{k}.")]]
+_ALLE += [importlib.import_module(f"pvx_{k}.shared.{t}") for k in build.keys() for t in build.shared_parts(k)]
+_DATEIEN = sorted(SRC.rglob("*.py"))
 _ERLAUBT = {*contract.STDLIB, *contract.QT, "__future__"}
 
 
-def _verstoesse(key: str, pfad: Path) -> list[str]:
+def _verstoesse(key: str, pfad: Path, namen=tuple(api.__all__)) -> list[str]:
     raus = []
     for knoten in ast.walk(ast.parse(pfad.read_text(encoding="utf-8"))):
         if isinstance(knoten, ast.Import):
@@ -38,13 +39,13 @@ def _verstoesse(key: str, pfad: Path) -> list[str]:
             importe = [("." * knoten.level + (knoten.module or ""), n.name) for n in knoten.names]
         else:
             if (isinstance(knoten, ast.Attribute) and isinstance(knoten.value, ast.Name)
-                    and knoten.value.id == "api" and knoten.attr not in api.__all__):
+                    and knoten.value.id == "api" and knoten.attr not in namen):
                 raus.append(f"{pfad.name}: api.{knoten.attr}")
             continue
         raus += [f"{pfad.name}: {quelle} {name or ''}" for quelle, name in importe
                  if not (quelle in _ERLAUBT or quelle.split(".")[0] == f"pvx_{key}"
                          or (quelle, name) == ("poe_view.extras", "api")
-                         or quelle == "poe_view.extras.api" and name in api.__all__)]
+                         or quelle == "poe_view.extras.api" and name in namen)]
     return raus
 
 
@@ -94,14 +95,37 @@ def test_building_twice_gives_the_same_file(tmp_path) -> None:
                 == build.build(key, tmp_path / "b").read_bytes())
 
 
-def test_poe_view2_loads_and_opens_the_built_files(tmp_path) -> None:
-    for key in build.keys():
-        build.build(key, tmp_path / "dist")
-    (tmp_path / "daten").mkdir()
-    lauf = subprocess.run(
-        [sys.executable, str(Path(__file__).with_name("load_check.py")), str(POE_VIEW2),
-         str(tmp_path / "dist"), str(tmp_path / "daten")],
-        capture_output=True, text=True, encoding="utf-8", timeout=120, check=False)
-    assert lauf.returncode == 0, lauf.stdout + lauf.stderr
-    zeilen = lauf.stdout.split("\n")
-    assert [z for z in zeilen if z.startswith("ok")] == [f"ok {k}" for k in build.keys()]
+@pytest.fixture(scope="module")
+def released(tmp_path_factory) -> Path:
+    return build.released_poe_view2(tmp_path_factory.mktemp("pv"))
+
+
+@pytest.mark.parametrize("fassung", ["here", "released"])
+def test_poe_view2_loads_and_opens_the_built_files(tmp_path, released, fassung) -> None:
+    """Auch das veröffentlichte: Ein Modul darf keine neue .exe brauchen."""
+    dateien = [build.build(key, tmp_path) for key in build.keys()]
+    gut, ausgabe = build.check(POE_VIEW2 if fassung == "here" else released, dateien)
+    assert gut, ausgabe
+    assert [z for z in ausgabe.split("\n") if z.startswith("ok")] == [f"ok {k}" for k in build.keys()]
+
+
+def test_the_released_poe_view2_has_everything_the_modules_use(released) -> None:
+    """Das Öffnen allein findet nicht, was erst beim Lesen eines Bilds gebraucht wird."""
+    baum = ast.parse((released / "poe_view/extras/api.py").read_text(encoding="utf-8"))
+    namen = next(ast.literal_eval(k.value) for k in baum.body
+                 if isinstance(k, ast.Assign) and k.targets[0].id == "__all__")
+    assert [v for p in _DATEIEN for v in _verstoesse(p.relative_to(SRC).parts[0].removeprefix("pvx_"), p, namen)] == []
+
+
+def test_a_file_brings_the_shared_parts_it_uses_and_no_others(tmp_path) -> None:
+    def teile(key: str) -> set[str]:
+        with zipfile.ZipFile(build.build(key, tmp_path)) as archiv:
+            return {n.rsplit("/", 1)[1] for n in archiv.namelist() if "/shared/" in n}
+    assert teile("lab") == set()
+    assert teile("gold") == {"__init__.py", "number_reading.py"}
+    assert teile("bucket_list") == {"__init__.py", "league_file.py", "league_choice.py"}
+
+
+def test_shared_parts_do_not_use_each_other() -> None:
+    """Sonst müsste ``build.shared_parts`` auch in ihnen nachsehen."""
+    assert [v for p in SHARED.glob("*.py") for v in _verstoesse("shared", p)] == []

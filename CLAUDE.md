@@ -12,9 +12,16 @@ gebaute `.pvx` in dessen Extras-Ordner.
 
 - **Von PoE-VIEW2 nur `poe_view.extras.api`** und die Bibliotheken aus
   `poe_view/extras/contract.py`. Alles andere fehlt in der .exe oder ändert
-  sich ohne Warnung. Fehlt etwas in `api.py`: dort ergänzen und
-  `API_VERSION` erhöhen, dann hier `"api"` in `extra.json`.
-- **Gemeinsamer Code gehört nach PoE-VIEW2**, nie kopiert hierher.
+  sich ohne Warnung.
+- **Jedes Modul läuft mit dem zuletzt veröffentlichten PoE-VIEW2** (Peter: "so wenig
+  wie möglich neue PV2 zu veröffentlichen und uns nur auf die PVX konzentrieren").
+  `tests/test_modules.py` und `tools/build.py` prüfen es. Fehlt etwas in `api.py`, zuerst
+  hier lösen; nur wenn das nicht geht, dort ergänzen, und Peter vorher sagen, dass es
+  eine neue .exe kostet.
+- **Was mehrere Module brauchen, steht in `src/shared`** und wird beim Bauen in jede
+  `.pvx` gepackt, die es benutzt (§4.106). Importiert wird es als
+  `pvx_<key>.shared`, nie kopiert und nie aus einem anderen Modul. Ändert sich dort
+  etwas, steigt die Version aller Module, die es benutzen.
 - **Der Pfad einer Datei, die zu einem Konto gehört, kommt aus
   `api.account_file`**, nie selbst gebaut: Die Dateien ziehen später in
   Ordner je Konto um (PoE-VIEW2 ARCHITEKTUR §4.90).
@@ -42,7 +49,8 @@ Eine andere PoE-VIEW2-Fassung: Umgebungsvariable `POEVIEW2` setzen.
 
 1. Version in `src/pvx_<key>/extra.json` und Überschrift im
    [CHANGELOG.md](CHANGELOG.md) (`## <Name> <Version> - <Datum>`).
-2. Tests gegen das PoE-VIEW2, das die Nutzer haben.
+2. Alle Tests auch gegen das PoE-VIEW2, das die Nutzer haben (`POEVIEW2` auf eine
+   Arbeitskopie seines Tags).
 3. Hat sich ein Fenster sichtbar geändert: `tools/make_screenshots.py`
    (erfundene Daten; nie von Hand aufnehmen). Die Texte aus
    `docs/README-naechstes-release.md` in die README, dann diese gegen den

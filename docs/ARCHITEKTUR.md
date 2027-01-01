@@ -1424,7 +1424,7 @@ Papiers in derselben Spalte. An beiden Bildern in 2560×1440 stimmen alle 32
 Zahlen (andere Auflösungen: §4.104). Eine leere gilt nicht als 0, sondern als nicht lesbar, und das Bild
 wird aufgehoben (Vorsilbe `stock`). Gemerkt wird je Konto und Liga der letzte
 Stand (`kingsmarch-stock-<Konto>.json`); die Datei teilt sich den Code mit
-den Hafenwünschen (`api.league_file`).
+den Hafenwünschen (`shared/league_file`).
 
 **Was geht, geht vor.** Die Werte je Stück zeigt das Spiel selbst (379
 Crimson-Barren = 6.064). Zuerst kommen Aufträge, für die das Lager reicht und
@@ -1603,7 +1603,7 @@ Jetzt gilt:
 - Die Schwellen sind Anteile zwischen dem Grund und der kräftigsten Stelle der Schrift.
   Gold auf Schwarz braucht höhere als Tinte auf Papier, darum zwei Reihen.
 - Was sich berührt ("00", "56"), wird an der dünnsten Stelle getrennt, und nur, wenn
-  danach jeder Teil für sich eine Ziffer ist (`api.read_blob`, `api.agreed`, §4.104).
+  danach jeder Teil für sich eine Ziffer ist (`shared/number_reading`, §4.104).
 
 An Peters echten Bildern in 1920×1080 sind alle vier Werte richtig, in 800×600 (Ziffern
 sieben Pixel hoch) kommt nichts. Seine 19 übrigen Bilder mit Gold oder Kasse, auf 1050 bis
@@ -1715,7 +1715,7 @@ umgerechnet blieben von Peters Bildern in Kingsmarch 141 Felder leer, vor allem 
 
 - **Eine Lesart für alle Zahlen auf Papier** (`paper.py`): Gemessen wird, wie viel dunkler
   ein Pixel ist als das Papier daneben, aus dem Bild, wie das Spiel es gezeichnet hat.
-  Trennen und Einigen stehen in PoE-VIEW2 (`services/digits`), Gold benutzt dieselben.
+  Trennen und Einigen stehen in `shared/number_reading`, Gold benutzt dieselben.
 - **Eine blasse erste Ziffer darf nicht verschwinden:** Aus 310 wurde beim Bau eine 10.
   Steht bei der weichsten Schwelle links noch etwas Hohes, gilt die Zahl nicht.
 - **Eine Ziffer am Schrägstrich wird nicht abgetrennt.** Versucht: Ein Rest vom Strich
@@ -1727,7 +1727,8 @@ umgerechnet blieben von Peters Bildern in Kingsmarch 141 Felder leer, vor allem 
 - **Delve** las auch in 1080 Zeilen fast alles, das Sulphite aber nur Windows. Ein eigener
   Leser prüft es oben rechts nach (`digits.read_gauge`), wie die Zahlen im Tooltip. In 2160
   Zeilen verhindert er eine 17.303, wo 7.303 stand. Auf der Karte gilt er nicht, dort
-  verlas er sich viermal.
+  verlas er sich viermal. Steht dort mehr als eine Zahl, hört er auf: Bei geschlossener
+  Mine sind es Hunderte Flecken, alle zu vergleichen dauerte bis zu 14 s (v0.37.0).
 
 Gemessen an 80 Bildern von Peter in 2560×1440, umgerechnet (2026-12-31):
 
@@ -1772,3 +1773,36 @@ hell 5,0 : 1.
 höchstens die Gesamtzahl; die Profilseite sperrt Programme aus (403) und ist keine
 dokumentierte Schnittstelle. Bosse: PoE-VIEW2 `docs/api-notes/poe-verhalten.md`, "A boss
 kill has no line of its own".
+
+## 4.106 Was mehrere Module brauchen (`src/shared`)
+
+Peter, 2027-01-01: "Wir müssen versuchen, so wenig wie möglich neue PV2 zu veröffentlichen
+und uns nur auf die PVX konzentrieren." Bis dahin kam gemeinsamer Code nach PoE-VIEW2, damit
+ihn niemand doppelt pflegt. Jeder solche Baustein verlangte aber eine neue .exe: An vier
+kleinen Stücken hing, dass Gold, Delve, Kingsmarch und Bucket list mit v0.37.0 nicht
+mehr liefen. Jetzt liegen sie hier.
+
+- **`league_file`:** eine Datei je Konto, darin je Liga ein Satz Einträge. `put` ersetzt
+  nur die genannten. Ist die Datei nicht lesbar, wird nie darübergeschrieben, und
+  `leagues` sagt `None` statt "keine".
+- **`league_choice`:** oben die Liga, in der gespielt wird, darunter die übrigen. Wer oben
+  stehen lässt, geht beim Ligawechsel mit; eine selbst gewählte bleibt. Mit nur einer ist
+  die Auswahl samt Beschriftung weg. Atlas und Gold wählen Seasons und haben ihre eigene.
+- **`number_reading`:** trennt Ziffern, die sich berühren, und liest mit mehreren Schwellen
+  (§4.104; PoE-VIEW2 FALLSTRICKE #145).
+
+**In der `.pvx` heißt es `pvx_<key>.shared`.** Ein gemeinsamer Name für alle ginge schief:
+Python lädt ihn nur einmal, und ein neues Modul bekäme die alte Fassung eines anderen.
+`tools/build.py` sucht die Importe am Quelltext und packt nur, was benutzt wird; die Dateien
+in `shared` benutzen sich deshalb nicht gegenseitig. Im Quelltext gibt es diese Pakete
+nicht, `tools/_pfade.py` leitet den Namen auf `src/shared` um.
+
+**Zwei Prüfungen gegen das zuletzt veröffentlichte PoE-VIEW2** (jüngster Tag, aus dessen Git
+geholt): Jedes Modul lädt und öffnet sich dort, auch nach jedem `tools/build.py`, und jeder
+benutzte Name steht in dessen `api.py`. Das Öffnen allein fände nicht, was erst beim
+Lesen eines Bilds gebraucht wird.
+
+Gemessen mit v0.37.0 statt der neuen Fassung (2027-01-01, 80 Bilder in 1440 und 1080
+Zeilen): alle 7.274 Felder gleich. Der erste Blick dauert meist 0,1 bis 0,5 s länger, am
+Fenster eines Hafens bis zu 1,8 s, denn der schnellere Ziffernvergleich steckt erst in
+der nächsten .exe. Der Vorrat am Delve-Ring kostet 5 ms mehr.

@@ -17,9 +17,9 @@ from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QImage
 
 from poe_view.extras import api
-from poe_view.extras.api import league_file
 from pvx_kingsmarch import look
 from pvx_kingsmarch import recruits as r
+from pvx_kingsmarch.shared import league_file
 
 log = logging.getLogger(__name__)
 

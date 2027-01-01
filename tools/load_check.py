@@ -1,8 +1,8 @@
 """Lädt die gebauten Dateien so, wie es PoE-VIEW2 tut, und öffnet jedes Modul
-aus dem Menü des echten Hauptfensters. Eigener Prozess (§test_modules): Dort
+aus dem Menü des echten Hauptfensters. Eigener Prozess (``build.check``): Dort
 darf ``src`` nicht im Suchpfad liegen, sonst käme das Modul von da.
 
-    python load_check.py <PoE-VIEW2> <Ordner mit .pvx> <leerer Datenordner>
+    python load_check.py <PoE-VIEW2> <leerer Datenordner> <.pvx> …
 """
 
 import os
@@ -12,7 +12,7 @@ from pathlib import Path
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 sys.stdout.reconfigure(encoding="utf-8")
-pv, dist, daten = (Path(a) for a in sys.argv[1:4])
+pv, daten, *dateien = (Path(a) for a in sys.argv[1:])
 sys.path[:] = [str(pv)] + [p for p in sys.path if Path(p or ".").resolve() != Path(__file__).resolve().parent]
 
 from poe_view import config  # noqa: E402
@@ -43,7 +43,9 @@ for art in ("critical", "warning", "information", "question"):
 QMessageBox.exec = lambda box: _meldung(box.text(), box.informativeText())
 
 app = QApplication([])
-shutil.copytree(dist, loader.folder())
+loader.folder().mkdir()
+for datei in dateien:
+    shutil.copy(datei, loader.folder())
 for datei in loader.scan():
     assert not datei.problem, (datei.path.name, datei.problem)
     loader.accept(datei)

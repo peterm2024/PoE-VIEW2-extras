@@ -23,7 +23,7 @@ from collections.abc import Callable
 from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QImage
 
-from poe_view.extras import api
+from pvx_gold.shared.number_reading import agreed, read_blob
 
 ROWS = 1440                             # auf dieser Höhe sind alle Maße genommen
 FIELD = QRect(-820, 735, 112, 26)       # x vom rechten Rand
@@ -69,7 +69,7 @@ def _hell(p: tuple[int, int, int]) -> int:
 
 def _ziffern(fleck: list[tuple[int, int]]) -> str | None:
     """Die Ziffer, oder mehrere, die sich berühren."""
-    return api.read_blob(fleck, 5 * FEIN)
+    return read_blob(fleck, 5 * FEIN)
 
 
 def _hoehe(fleck: list[tuple[int, int]]) -> int:
@@ -102,8 +102,8 @@ def _einig(hell: list[list[int]], grund: int, schwellen: tuple[float, ...],
            zahl: Callable) -> int | None:
     """Was ``zahl`` bei zwei Schwellen gleich liest. ``grund`` ist die Helligkeit
     des Feldes, die Schrift weicht davon am weitesten ab."""
-    return api.agreed([[abs(h - grund) for h in zeile] for zeile in hell], schwellen, zahl,
-                      _KONTRAST, FEIN * FEIN // 2, _ZIFFER * FEIN)
+    return agreed([[abs(h - grund) for h in zeile] for zeile in hell], schwellen, zahl,
+                  _KONTRAST, FEIN * FEIN // 2, _ZIFFER * FEIN)
 
 
 def _brauchbar(bild: QImage) -> bool:

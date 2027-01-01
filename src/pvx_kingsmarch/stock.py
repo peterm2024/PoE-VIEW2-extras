@@ -17,9 +17,9 @@ from typing import NamedTuple
 from PySide6.QtCore import QRect
 from PySide6.QtGui import QImage
 
-from poe_view.extras.api import league_file
 from pvx_kingsmarch import paper
 from pvx_kingsmarch import recruits as r
+from pvx_kingsmarch.shared import league_file
 from pvx_kingsmarch.shipping import ROWS, Stock
 
 log = logging.getLogger(__name__)

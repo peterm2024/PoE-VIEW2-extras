@@ -10,7 +10,8 @@ Extras, ab Werk aus.
 
 ## Unveröffentlicht
 
-Gold, Delve, Kingsmarch und Bucket list brauchen das nächste PoE-VIEW2 (Schnittstelle 1.2).
+Alle Module laufen mit PoE-VIEW2 v0.37.0. Was mehrere brauchen, bringt jetzt jedes
+selbst mit (`src/shared`).
 
 - **Kingsmarch liest auch in 1920×1080** (Peter: "mit Delve und Kingsmarch bei 1080p
   anfangen"): Löhne, Kosten, Zahl der Arbeiter, Vorräte, Restzeiten und Wünsche der Häfen.
@@ -19,6 +20,7 @@ Gold, Delve, Kingsmarch und Bucket list brauchen das nächste PoE-VIEW2 (Schnitt
   schreibt, während sie gelesen werden.
 - **Delve prüft das Sulphite nach:** Liest der eigene Ziffernvergleich etwas anderes als
   Windows, gilt keins von beiden; liest Windows nichts, gilt der eigene.
+- **Die Bucket list** ist neu, siehe unten.
 
 ## Bucket list 1.0 - noch nicht veröffentlicht
 

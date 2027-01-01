@@ -11,13 +11,13 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLabel
 
 from poe_view.extras.api import Item, ItemsUpdate, ZoneChange
-from poe_view.extras.api import league_file
 from pvx_kingsmarch import live, map_loot, maps, shipping_log
 from pvx_kingsmarch import maps_panel as mp
 from pvx_kingsmarch import visit as v
 from pvx_kingsmarch import window as w
 from pvx_kingsmarch.map_loot import Loot, guess
 from pvx_kingsmarch.maps import Clock, Try
+from pvx_kingsmarch.shared import league_file
 from pvx_kingsmarch.shipping import PORTS, Voyage
 
 KONTO, LIGA = "TestAccount#1234", "Covens"

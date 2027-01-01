@@ -10,9 +10,9 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import NamedTuple
 
-from poe_view.extras.api import league_file
 from pvx_kingsmarch import maps
 from pvx_kingsmarch.maps import Clock, Try
+from pvx_kingsmarch.shared import league_file
 from pvx_kingsmarch.shipping import SLACK
 
 OFFER = timedelta(days=3)               # so lange nach dem Ablesen einer Karte wird Beute angeboten
