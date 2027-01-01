@@ -1,7 +1,7 @@
 """Der Goldstand über die ganze Season, eine Linie mit einem Punkt je Ablesung.
 
 Gestrichelt geht sie weiter, solange die Arbeiter in Kingsmarch Lohn kosten. Rad,
-Ziehen und Doppelklick wie beim Atlas; gezoomt wird nur die Zeit, die Höhe folgt."""
+Ziehen und Doppelklick wie beim Atlas; gezoomt wird nur die Zeit, die Höhe bleibt."""
 
 from __future__ import annotations
 
@@ -27,13 +27,13 @@ _SCHRITTE = [timedelta(minutes=m) for m in (10, 30)] + [n * _STUNDE for n in (1,
     _TAG, 2 * _TAG] + [timedelta(weeks=n) for n in (1, 2, 4, 8, 16, 32)]
 
 
-def ticks(hoechster: int, tiefster: int = 0) -> list[int]:
-    """Runde Werte, der erste höchstens ``tiefster``, der letzte über ``hoechster``."""
-    spanne = max(1 if not tiefster else 100, hoechster - tiefster)
+def ticks(hoechster: int) -> list[int]:
+    """Runde Werte ab 0, der letzte über ``hoechster``."""
+    spanne = max(1, hoechster)
     stelle = 10 ** (len(str(spanne)) - 1)
     schritt = next(s for s in (stelle // 5, stelle // 4, stelle // 2, stelle, 2 * stelle, 5 * stelle)
                    if s and spanne / s <= 4)
-    return [i * schritt for i in range(tiefster // schritt, hoechster // schritt + 2)]
+    return [i * schritt for i in range(hoechster // schritt + 2)]
 
 
 def short(gold: int) -> str:
@@ -83,13 +83,8 @@ class GoldGraph(QWidget):
             self._unter_maus = None
         self._readings, self._span, self._jetzt = readings, span, jetzt
         self._name, self._empty = name, empty
-        self._neu()
-
-    def _neu(self) -> None:
-        werte = self._sichtbar()
-        unten, oben = min(werte, default=0), max(werte, default=0)
-        # Ab 0, solange es der ganzen Season gilt oder die Schwankung groß genug ist.
-        self._werte = ticks(oben, unten if self._blick and unten > oben / 2 else 0)
+        # Auch gezoomt: Sonst springt das Bild, und 1.000 Gold sehen wie viel aus.
+        self._werte = ticks(max((r.total for r in readings), default=0))
         self.update()
 
     def forecast(self) -> list[tuple[datetime, int]]:
@@ -108,17 +103,6 @@ class GoldGraph(QWidget):
             zeiten.append(self._jetzt)
         return [(letzte.at, letzte.total), *((t, letzte.gold + town_at(letzte, t)) for t in zeiten)
                 ] if zeiten else []
-
-    def _sichtbar(self) -> list[int]:
-        """Die Höhen der Linie im Blick, an seinen Rändern dazwischen gerechnet."""
-        linie = [(r.at, r.total) for r in self._readings] + self.forecast()[1:]
-        if self._blick is None:
-            return [wert for _zeit, wert in linie]
-        von, bis = self._blick
-        werte = [wert for zeit, wert in linie if von <= zeit <= bis]
-        for (a, x), (b, y) in zip(linie, linie[1:]):
-            werte += [round(x + (y - x) * ((rand - a) / (b - a))) for rand in (von, bis) if a < rand < b]
-        return werte or [wert for _zeit, wert in linie]
 
     # --- Lage -------------------------------------------------------------- #
 
@@ -148,7 +132,7 @@ class GoldGraph(QWidget):
         dauer = max(dauer, _ENGSTER)
         von = max(self._span.start, min(von, self._span.end - dauer))
         self._blick = None if dauer >= ganz else (von, von + dauer)
-        self._neu()
+        self.update()
 
     def zoom_at(self, x: float, faktor: float) -> None:
         """``faktor`` über 1 geht hinein; was unter der Maus ist, bleibt dort."""
@@ -160,7 +144,7 @@ class GoldGraph(QWidget):
 
     def reset_zoom(self) -> None:
         self._blick = None
-        self._neu()
+        self.update()
 
     def _skala(self) -> list[int]:
         return self._werte
@@ -174,8 +158,7 @@ class GoldGraph(QWidget):
         return [QPointF(self._x(zeit, flaeche), self._y(wert, flaeche)) for zeit, wert in stellen]
 
     def _y(self, wert: int, flaeche: QRectF) -> float:
-        unten, oben = self._werte[0], self._werte[-1]
-        return flaeche.bottom() - (wert - unten) / (oben - unten) * flaeche.height()
+        return flaeche.bottom() - wert / self._werte[-1] * flaeche.height()
 
     def days(self) -> list[datetime]:
         """Die beschrifteten Zeiten, so viele, wie nebeneinander passen: ganze
@@ -270,19 +253,15 @@ class GoldGraph(QWidget):
         flaeche, punkte = self.plot(), self.points()
         unten = flaeche.bottom()
         inventar = self._punkte([(r.at, r.gold) for r in self._readings])
-        # Beginnt die Skala nicht bei 0, ist das Inventar abgeschnitten, und die
-        # Fläche sähe aus, als läge alles in Kingsmarch.
-        flaechen = self._werte[0] == 0
-        kasse = flaechen and any(r.town is not None for r in self._readings)
+        kasse = any(r.town is not None for r in self._readings)
         if kasse:
             self._legende(maler, gold, stadt, text)
         maler.save()
         maler.setClipRect(flaeche.adjusted(-7 if self._blick is None else 0, -20, 7, 1))
         maler.setPen(Qt.PenStyle.NoPen)
         maler.setBrush(QColor.fromRgbF(gold.redF(), gold.greenF(), gold.blueF(), _FLAECHE))
-        if flaechen:
-            maler.drawPolygon(QPolygonF([QPointF(punkte[0].x(), unten), *inventar,
-                                         QPointF(punkte[-1].x(), unten)]))
+        maler.drawPolygon(QPolygonF([QPointF(punkte[0].x(), unten), *inventar,
+                                     QPointF(punkte[-1].x(), unten)]))
         if kasse:
             maler.setBrush(QColor.fromRgbF(stadt.redF(), stadt.greenF(), stadt.blueF(), _FLAECHE_STADT))
             maler.drawPolygon(QPolygonF([*punkte, *reversed(inventar)]))

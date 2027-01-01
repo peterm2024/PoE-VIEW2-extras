@@ -18,6 +18,8 @@ selbst mit (`src/shared`).
   Vorher blieb dort jedes zwölfte Feld leer. Bisher nur an umgerechneten Bildern geprüft.
 - **Gold findet die Inventartaste** auch, wenn das Spiel seine Einstellungen gerade
   schreibt, während sie gelesen werden.
+- **Gold: Zoomen ändert nur noch die Zeit** (Peter: "nur horizontal zoomen und vertikal
+  gleich bleiben?"). Die Skala links springt nicht mehr, und die Flächen bleiben.
 - **Delve prüft das Sulphite nach:** Liest der eigene Ziffernvergleich etwas anderes als
   Windows, gilt keins von beiden; liest Windows nichts, gilt der eigene.
 - **Die Bucket list** ist neu, siehe unten.

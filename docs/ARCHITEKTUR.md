@@ -1683,10 +1683,11 @@ Blick zählt der Lohn. In der Datei bleibt, was gelesen wurde, `guess` sagt es d
 wurden 5.363/h bei angezeigten 5.610/h, die Schätzung liegt also knapp darunter.
 
 *Zoom:* Rad, Ziehen, Doppelklick wie beim Atlas. 13 Stunden Arbeit sind über die ganze Season
-fünf Pixel, erst gezoomt sieht man sie. Gezoomt wird nur die Zeit; die Höhe passt sich dem Sichtbaren an
-und beginnt nicht mehr bei 0, sobald das Tiefste mehr als die Hälfte des Höchsten ist, sonst wären
-5.000 Gold bei 900.000 ein Strich. Dann entfallen die Flächen: Das Inventar läge unter dem
-Rand, und es sähe aus, als wäre alles in Kingsmarch.
+fünf Pixel, erst gezoomt sieht man sie. Gezoomt wird nur die Zeit. Bis 1.2 folgte auch die Höhe: Die Achse
+sprang von 0–1M auf 750K–900K, die Flächen fielen weg, und ein Minus von 1.492 Gold in 38 Stunden
+sah nach großem Auf und Ab aus (Peter, 2027-01-01: "nur horizontal zoomen und vertikal gleich
+bleiben?"). Der Preis dafür: 5.000 Gold bei 900.000 sind nur ein paar Pixel, die Zahl nennt der Tooltip.
+Ein eigener Höhenzoom (Strg + Rad) ist vorgeschlagen, aber erst, wenn er fehlt.
 
 *In der Datei steht nur Gelesenes.* Kachel und Tooltip sagen, wann. Ist die Kasse bekannt, hat auch
 das Inventar eine eigene Kachel mit eigener Zeit (Peter, 2026-12-31). Wie viel vor der ersten Ablesung in der Kasse lag, weiß

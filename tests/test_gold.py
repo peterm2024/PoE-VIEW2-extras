@@ -587,20 +587,21 @@ def test_the_graph_runs_from_the_first_to_the_last_day(bild_graph) -> None:
 
 def test_the_wheel_zooms_and_what_is_under_the_mouse_stays(bild_graph) -> None:
     g, x = bild_graph, bild_graph.points()[2].x()
+    skala, hoehe = g._skala(), g.points()[2].y()
     for _ in range(9):
         g.zoom_at(x, 1.4)
         assert g.points()[2].x() == pytest.approx(x, abs=0.01)
     von, bis = g.view()
     assert timedelta(days=2) < bis - von < timedelta(days=8) and len(g.days()) >= 3
     assert g.reading_at(x) == 2 and g.reading_at(g.points()[1].x()) is None     # der liegt außerhalb
-    assert g._skala()[0] > 0 and g._skala()[-1] > 859_339
+    assert g._skala() == skala and g.points()[2].y() == hoehe      # nur die Zeit
     for _ in range(30):
         g.zoom_at(x, 1.4)
     von, bis = g.view()
     assert bis - von == timedelta(hours=1) and {t.minute for t in g.days()} <= {0, 10, 20, 30, 40, 50}
     for _ in range(40):
         g.zoom_at(x, 0.7)
-    assert g.view() == (g._span.start, g._span.end) and g._skala()[0] == 0
+    assert g.view() == (g._span.start, g._span.end) and g._skala() == skala
 
 
 def test_the_view_stays_in_the_season_and_with_the_league(bild_graph) -> None:
@@ -657,7 +658,7 @@ def test_the_dotted_line_goes_on_until_the_work_is_done(bild_graph) -> None:
     assert weiter(_arbeit(1000, 100, 3600), vorbei)[0] == []      # frühere Season
 
 
-def test_a_cut_off_scale_has_no_areas(bild_graph) -> None:
+def test_zoomed_in_the_areas_stay(bild_graph) -> None:
     def farben() -> set[str]:
         b = bild_graph.grab().toImage()
         return {b.pixelColor(x, y).name() for x in range(b.width()) for y in range(b.height())}
@@ -667,7 +668,10 @@ def test_a_cut_off_scale_has_no_areas(bild_graph) -> None:
     stadt = {QColor(f).name() for f in graph.TOWN.values()}
     assert stadt & farben()
     bild_graph._schauen(wann, timedelta(hours=4))
-    assert bild_graph._skala()[0] > 0 and not stadt & farben()
+    assert stadt & farben()
+    b, y = bild_graph.grab().toImage(), round(bild_graph.plot().bottom()) - 30      # unten das Inventar
+    mitte, leer = (b.pixelColor(round(x), y) for x in (sum(p.x() for p in bild_graph.points()) / 4, b.width() - 8))
+    assert mitte.red() - mitte.blue() > leer.red() - leer.blue() + 10
     geschaetzt = bild_graph._readings[1]._replace(guess=True)
     bild_graph.show_readings([geschaetzt], bild_graph._span, JETZT, "Covens", "leer")
     assert bild_graph.tooltip(0).startswith("≈849,999 gold") and "≈50,000 in Kingsmarch" in bild_graph.tooltip(0)
