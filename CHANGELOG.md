@@ -2,29 +2,33 @@
 
 Je Modul eine eigene Version (`src/pvx_<key>/extra.json`).
 
-Gold braucht PoE-VIEW2 v0.37.0 (Schnittstelle 1.1), die anderen fünf laufen
-ab v0.36.0. Atlas, Delve, Kingsmarch und Lab öffnen ihr
+Bucket list, Delve, Gold und Kingsmarch brauchen PoE-VIEW2 v0.37.0 (Schnittstelle
+1.1), Atlas, Client log und Lab laufen ab v0.36.0. Was mehrere Module brauchen, bringt
+seit dem 2027-01-01 jedes selbst mit (`src/shared`). Atlas, Delve, Kingsmarch und Lab öffnen ihr
 Fenster auf Wunsch von selbst, wenn man ihr Gebiet betritt (Peter:
 "automatisch öffnen, falls gewünscht"); das Häkchen steht unter Settings →
 Extras, ab Werk aus.
 
-## Unveröffentlicht
+## Gold 1.3 - 2027-01-01
 
-Alle Module laufen mit PoE-VIEW2 v0.37.0. Was mehrere brauchen, bringt jetzt jedes
-selbst mit (`src/shared`).
-
-- **Kingsmarch liest auch in 1920×1080** (Peter: "mit Delve und Kingsmarch bei 1080p
-  anfangen"): Löhne, Kosten, Zahl der Arbeiter, Vorräte, Restzeiten und Wünsche der Häfen.
-  Vorher blieb dort jedes zwölfte Feld leer. Bisher nur an umgerechneten Bildern geprüft.
-- **Gold findet die Inventartaste** auch, wenn das Spiel seine Einstellungen gerade
-  schreibt, während sie gelesen werden.
-- **Gold: Zoomen ändert nur noch die Zeit** (Peter: "nur horizontal zoomen und vertikal
+- **Zoomen ändert nur noch die Zeit** (Peter: "nur horizontal zoomen und vertikal
   gleich bleiben?"). Die Skala links springt nicht mehr, und die Flächen bleiben.
-- **Delve prüft das Sulphite nach:** Liest der eigene Ziffernvergleich etwas anderes als
-  Windows, gilt keins von beiden; liest Windows nichts, gilt der eigene.
-- **Die Bucket list** ist neu, siehe unten.
+- **Die Inventartaste wird auch gefunden**, wenn das Spiel seine Einstellungen gerade
+  schreibt, während sie gelesen werden.
 
-## Bucket list 1.0 - noch nicht veröffentlicht
+## Kingsmarch 1.2 - 2027-01-01
+
+- **Liest auch in 1920×1080** (Peter: "mit Delve und Kingsmarch bei 1080p anfangen"):
+  Löhne, Kosten, Zahl der Arbeiter, Vorräte, Restzeiten und Wünsche der Häfen. Vorher
+  blieb dort jedes zwölfte Feld leer. Bisher nur an umgerechneten Bildern geprüft.
+- **Die Hilfe sagt**, dass das Modul die Löhne erst mit jedem Lesen kennenlernt.
+
+## Delve 1.2 - 2027-01-01
+
+- **Das Sulphite wird nachgeprüft:** Liest der eigene Ziffernvergleich etwas anderes als
+  Windows, gilt keins von beiden; liest Windows nichts, gilt der eigene.
+
+## Bucket list 1.0 - 2027-01-01
 
 Neues Modul (Peter: "die Idee einer Bucket-List").
 

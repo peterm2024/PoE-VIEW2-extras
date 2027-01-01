@@ -7,6 +7,7 @@ you want, PoE-VIEW2 works without any of them.
 | Extra | |
 |---|---|
 | 🧭 [Atlas](#-atlas) | your atlas as a picture |
+| 🎯 [Bucket list](#-bucket-list) | what you want to do in this league, to tick off |
 | 📜 [Client log](#-client-log) | the game's log as a searchable table |
 | ⛏ [Delve](#-delve) | your trips node by node, the best depth for your level, a map of your mine |
 | 🪙 [Gold](#-gold) | your gold over the season as a graph |
@@ -52,6 +53,16 @@ zone tracking to be switched on in PoE-VIEW2 (*Settings → Zone Refresh*).
 
 Map positions come from [poedb.tw](https://poedb.tw/us/Atlas_of_Worlds),
 Pantheon souls from [poewiki.net](https://www.poewiki.net/wiki/The_Pantheon).
+
+## 🎯 Bucket list
+
+![Goals with sub-goals, colours and a note](docs/screenshots/bucket-list.png)
+
+- Goals and sub-goals to tick off; drag them into the order you want.
+- A colour and a note for each goal.
+- Paste lists you already have as text.
+- Every league has its own list. A new league can start with an old one, all
+  goals open again.
 
 ## 📜 Client log
 

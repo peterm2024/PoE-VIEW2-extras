@@ -2,7 +2,7 @@
   "key": "kingsmarch",
   "title": "⚓ Kingsmarch",
   "description": "⚓ Kingsmarch — how much Thaumaturgic Dust each of your uniques gives when disenchanted, next to its price, which recruits are worth their wage, and orders for your ships to find out what each port gives",
-  "version": "1.1",
+  "version": "1.2",
   "api": "1.1",
   "page": "https://github.com/peterm2024/PoE-VIEW2-extras"
 }
