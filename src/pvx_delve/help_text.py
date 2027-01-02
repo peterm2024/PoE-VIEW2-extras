@@ -42,7 +42,10 @@ the key left of 1, unless you chose another under <i>Ring key</i> — and a
 ring appears around the mouse. The key takes one picture and reads your
 Sulphite, Azurite, flares and dynamite, the node and the paths for the
 mini map; right of the ring a tick or a cross shows whether your flares
-and dynamite are enough for this node. <b>Double-click the node</b>: the
+and dynamite are enough for this node. Below them are the modifiers of the
+area, if it has any: <b>green</b> ones bring loot, <b>orange</b> ones make it
+harder. They never hold you back, and the node's tooltip in the table keeps
+them. <b>Double-click the node</b>: the
 first click records it (the game does not get it), the second starts
 the delve; letting go without a click records nothing. Then let go of the key. A red ring
 means your flares or dynamite are short for this trip and the second

@@ -478,6 +478,29 @@ auf Peters Bildern viermal die Flares und sein 4/4 Dynamit ungelesen,
 FALLSTRICKE #126; 63 ms.) Ist nur eins von beiden gelesen, hebt der Ring
 das Bild auf, und das Schild zeigt "?".
 
+**Was im Gebiet gilt** (`area_mods.py`, Peter, 2027-01-02: "verschiedene
+Modifikatoren, gute und schlechte, die könnten wir neben den Flares anzeigen").
+Der Kasten unten links auf der Karte gehört zum Gebiet unter der Maus. Im
+Schild stehen die Zeilen unter Flares und Dynamit: grün, was Beute bringt, sonst
+orange. Nicht rot, das heißt am Ring "der Vorrat reicht nicht". Kein "+" und "-"
+davor ("die könnten hier verwirren"), manche Zeile beginnt selbst mit einem "+".
+Auf die Sperre haben sie keinen Einfluss.
+
+- **Die Farbe entscheidet der Wortlaut** (`brings_loot`), keine Liste: Die müsste
+  jede Season nachgezogen werden. Geprüft an allen 82 Zeilen, die es gibt (RePoE,
+  nur zum Nachsehen, nicht im Modul).
+- **Nur blaue Schrift zählt.** Der Name des Gebiets ist golden, ein Tooltip weiß.
+  Fehlt am Anfang der letzten Zeile das Blau, wird nicht gelesen; auf 80 Bildern
+  kein Treffer, wo keine Modifikatoren stehen. Sonst 36 ms.
+- **Zwei Größen, bei Uneinigkeit eine dritte**, je Zeile die Mehrheit, eine mit Zahl
+  geht vor. Echte Kästen gab es nur zwei, beide ganz gelesen. Die 82 Zeilen in
+  der Schrift des Spiels nachgesetzt: keine fehlt, keine bekommt die falsche
+  Farbe; ohne ihre Zahl blieben bei 1440 Zeilen ein bis zwei, bei 1080 drei bis vier.
+- **Der Knoten behält sie** (`Reading.mods`, ein siebtes Feld, das ältere Fassungen
+  überlesen), zu sehen in seinem Tooltip in Tabelle und Graph. So lässt sich später
+  vergleichen, ob sich Pack size lohnt.
+- Das Schild wird damit breit: Am rechten Rand des Bildschirms steht es links vom Ring.
+
 **Wo die Karte liegt** (`chart_middle`, FALLSTRICKE #129): Bei offenem
 Inventar schiebt das Spiel sie 443 Pixel nach links. Abgelesen wird das an
 ihrer Überschrift, 7 ms je Bild; Vorrat, Kachel und Wege zählen ab dort.

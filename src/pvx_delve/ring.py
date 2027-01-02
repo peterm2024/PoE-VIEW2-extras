@@ -133,7 +133,17 @@ class CursorRing(QWidget):
         self.update()
 
     def _badge_an_den_ring(self) -> None:
-        self._badge.move(self.pos() + QPoint(RING_PX + 2, (RING_PX - self._badge.height()) // 2))
+        """Rechts daneben, am rechten Rand des Bildschirms links: Mit den
+        Modifikatoren ist das Schild breit."""
+        schild = self._badge
+        ziel = self.pos() + QPoint(RING_PX + 2, (RING_PX - schild.height()) // 2)
+        bildschirm = QGuiApplication.screenAt(self.geometry().center())
+        if bildschirm is not None:
+            rand = bildschirm.geometry()
+            if ziel.x() + schild.width() > rand.right():
+                ziel.setX(self.x() - 2 - schild.width())
+            ziel.setY(max(rand.top(), min(ziel.y(), rand.bottom() - schild.height())))
+        schild.move(ziel)
 
     def wait(self) -> None:
         """Hält fest, ohne rot zu werden: Die Entscheidung kommt gleich

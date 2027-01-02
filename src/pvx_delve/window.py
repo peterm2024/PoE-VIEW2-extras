@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import csv
 import logging
+import re
 from html import escape as html_escape
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -40,6 +41,7 @@ from poe_view.extras.api import (BAD_COLOR, GOOD_COLOR, LEFT_OF_ONE, UNKNOWN_LEA
                                   game_is_foreground, key_label, remember_window, save_widget_image,
                                   short_number, show_in_taskbar)
 from pvx_delve import trips as dl
+from pvx_delve.area_mods import brings_loot
 from pvx_delve.bosses import AZURITE, BOSS, CITY, FOSSILS, boss_of, node_kinds
 from pvx_delve.depth import base_cost, best_range, depth_range, monster_level, shares
 from pvx_delve.mine import MapStore
@@ -82,6 +84,9 @@ RING_HELP = """How to use the ring
    the node from its tooltip and the paths on the chart. Right of the
    ring, a tick or a cross shows whether your flares and dynamite are
    enough for this node ("…" while its cost is still being read).
+   Below them are the modifiers of the area under the mouse, if it has
+   any: green ones bring loot, orange ones make it harder. They never
+   hold you back.
 5. Double-click the node. The first click goes to the ring, not to the
    game, and records the node. With "Also send /kills" it also sends
    /kills once. The second click goes to the game and starts the delve.
@@ -113,6 +118,9 @@ WARNING_MS = 6000
 # da rein". Stufen wie bei den Vorratskacheln (``tiles``): voll grün,
 # fehlt etwas gelb, unter der Hälfte rot.
 _ROT, _GELB, _GRUEN, _GRAU = "#ff7b6b", "#ffd166", "#86d67a", "#aab3bd"
+# Was ein Gebiet erschwert (8,7:1). Nicht rot: Rot heißt am Ring "der Vorrat
+# reicht nicht" und hält auf (ΔE 22 zu Rot, 17 zu Gelb).
+_ORANGE = "#ff9f43"
 _VORRAT_ZEILEN = (("🔥", "Flares", "flares"), ("🧨", "Dynamite", "dynamite"))
 
 # Wie viel fehlen darf, nach der Länge der Fahrt (Peter, 2026-12-24: "je
@@ -202,7 +210,16 @@ def supply_badge_html(vorrat: Supplies, cost: int | None, offen: bool,
         teile.append(f'{symbol}&nbsp;<span style="color:{farbe}; font-weight:700">{zeichen}</span>')
     # Untereinander (Peter, 2026-12-24: "Bitte Flares und Dynamite
     # untereinander").
-    return "<br>".join(teile)
+    return "<br>".join([*teile, *map(_mod_zeile, vorrat.mods)])
+
+
+def _mod_zeile(mod: str) -> str:
+    """Grün, was Beute bringt, sonst orange. Ohne Zeichen davor (Peter,
+    2027-01-02: "ohne die zusätzlichen + und -, die könnten hier verwirren"):
+    Manche Zeile beginnt selbst mit einem "+"."""
+    kurz = re.sub(r" of items found in this area$", "", mod)
+    return (f'<span style="color:{_GRUEN if brings_loot(mod) else _ORANGE}; font-size:10pt">'
+            f'{html_escape(kurz).replace(" ", "&nbsp;")}</span>')
 
 
 def restock_html(vorrat: Supplies, rest: str, cost: int | None = None,
@@ -321,7 +338,7 @@ def _node_tip(n: dl.Node) -> str:
               f"{n.spent:,} Sulphite, {format_duration(n.seconds)}",
               "" if n.kills is None else f"{n.kills:,} kills",
               "" if n.xp is None else f"≈ {n.xp:,.0f} XP, {short_number(n.xp_per_sulphite)} "
-                                      "per Sulphite"]
+                                      "per Sulphite", *n.mods]
     return "\n".join(z for z in zeilen if z)
 
 
@@ -727,13 +744,13 @@ class SymbolDelegate(QStyledItemDelegate):
         painter.restore()
 
 
-def _knoten_tip(name: str, boss: str) -> str:
+def _knoten_tip(name: str, boss: str, mods: tuple[str, ...] = ()) -> str:
     zeilen = []
     for art in node_kinds(name):
         zeichen, was = NODE_SYMBOLS[art]
         zeilen.append(f"{zeichen} {was[0].upper()}{was[1:]}"
                       + (f": {boss}" if art in (CITY, BOSS) and boss else ""))
-    return "\n".join(zeilen)
+    return "\n".join([*zeilen, *mods])
 
 
 def _knoten_text(name: str, boss: str, tode: int = 0) -> str:
@@ -761,7 +778,7 @@ def node_rows(data: dl.DelveData, datum: bool = False) -> list[Row]:
             "" if n.azurite is None else f"{n.azurite:,}",
             "" if n.xp is None else _menge(n.xp),
             "" if n.xp is None or not n.seconds else _menge(n.xp * 3600 / n.seconds),
-            f"{n.spent:,}"), ((n.start, True), (n.start, False)), _knoten_tip(n.name, n.boss))))
+            f"{n.spent:,}"), ((n.start, True), (n.start, False)), _knoten_tip(n.name, n.boss, n.mods))))
     laufend = dl.running_node(data)
     if laufend is not None:
         level = monster_level(laufend.depth) if laufend.depth is not None else laufend.level
@@ -770,7 +787,7 @@ def node_rows(data: dl.DelveData, datum: bool = False) -> list[Row]:
             "" if laufend.depth is None else str(laufend.depth), str(level) if level else "",
             "running", "", "", "", "", f"{laufend.cost:,}"),
             ((laufend.at, True), (laufend.at, False)),
-            _knoten_tip(laufend.note, boss_of(laufend.note)))))
+            _knoten_tip(laufend.note, boss_of(laufend.note), laufend.mods))))
     for e in dl.events(data):
         if e.kind in (dl.ENTERED, dl.LEFT, dl.DEATH, dl.VENDOR):
             text = {dl.DEATH: "☠ Death", dl.VENDOR: f"Vendor · {e.note}"}.get(e.kind, e.kind)
@@ -809,7 +826,7 @@ def readings_from_screen(r: ScreenReading, at: datetime,
         liste.append(dl.Reading(at, r.sulphite, r.depth, r.level or 0, note=vorrat.text))
     if r.node_cost is not None:
         liste.append(dl.Reading(at, None, r.node_depth, r.node_level or 0, r.node_cost,
-                                r.node_name))
+                                r.node_name, vorrat.mods))
     return liste
 
 

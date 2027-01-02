@@ -134,7 +134,8 @@ class Reading(NamedTuple):
     mindestens eine der Zahlen.
 
     Mit ``cost`` ist es ein Knoten auf der Karte: ``depth`` und ``level``
-    sind dann SEINE, nicht der Standort, und ``note`` sein Name."""
+    sind dann SEINE, nicht der Standort, ``note`` sein Name und ``mods`` die
+    Modifikatoren seines Gebiets (§area_mods)."""
 
     at: datetime
     sulphite: int | None = None
@@ -142,6 +143,7 @@ class Reading(NamedTuple):
     level: int = 0
     cost: int | None = None
     note: str = ""
+    mods: tuple[str, ...] = ()
 
     @property
     def is_node(self) -> bool:
@@ -276,6 +278,7 @@ class Node(NamedTuple):
     # Azurite, das der Knoten brachte: der Vorrat beim nächsten Klick minus
     # der beim eigenen. ``None`` ohne beide oder wenn er sank (aufgefüllt).
     azurite: int | None = None
+    mods: tuple[str, ...] = ()
 
     @property
     def depths(self) -> tuple[int, int] | None:
@@ -337,7 +340,7 @@ def nodes(data: DelveData) -> list[Node]:
                 else _abschnitt_level(ausflug, a.at, ende),
                 deaths=sum(a.at <= tod <= ende for tod in ausflug.deaths),
                 azurite=az_b - az_a if az_a is not None and az_b is not None
-                and az_b >= az_a else None)))
+                and az_b >= az_a else None, mods=a.mods)))
     xp = _xp_verteilen(data.xp, strecken)
     return [n._replace(xp=x, character_level=(data.level_at(n.start) if data.level_at else 0)
                        or _charakter(data.xp, n))
@@ -639,7 +642,8 @@ def load(path: Path) -> DelveData:
             lesen(e[0]), _zahl(e[1]), _zahl(e[2]), int(e[3]) if len(e) > 3 else 0,
             _zahl(e[4]) if len(e) > 4 else None,
             # Bis 2026-12-29 so geschrieben (§ocr.capitalized).
-            str(e[5]).replace("'S ", "'s ") if len(e) > 5 else "")))
+            str(e[5]).replace("'S ", "'s ") if len(e) > 5 else "",
+            tuple(map(str, e[6])) if len(e) > 6 else ())))
 
 
 def _zahl(wert) -> int | None:
@@ -659,7 +663,8 @@ def save(path: Path, data: DelveData) -> None:
                   for t in data.trips if t.ended],
         "xp": [[_zeit(x.at), round(x.gain), round(x.seconds, 1), x.level, x.character_level,
                 x.character] for x in data.xp],
-        "readings": [[_zeit(r.at), r.sulphite, r.depth, r.level, r.cost, r.note]
+        "readings": [[_zeit(r.at), r.sulphite, r.depth, r.level, r.cost, r.note,
+                      *([list(r.mods)] if r.mods else [])]
                      for r in data.readings]})
 
 

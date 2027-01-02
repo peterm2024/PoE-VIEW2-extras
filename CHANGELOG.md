@@ -9,6 +9,16 @@ Fenster auf Wunsch von selbst, wenn man ihr Gebiet betritt (Peter:
 "automatisch öffnen, falls gewünscht"); das Häkchen steht unter Settings →
 Extras, ab Werk aus.
 
+## Unveröffentlicht
+
+### Delve
+
+- **Was im Gebiet gilt, steht neben dem Ring** (Peter: "die könnten wir neben den
+  Flares anzeigen"): unter Flares und Dynamit die Modifikatoren des Gebiets unter der
+  Maus, grün, was Beute bringt, orange, was es schwerer macht. Aufgehalten wird
+  deswegen niemand. Der Knoten behält sie in seinem Tooltip.
+- **Das Schild neben dem Ring bleibt auf dem Bildschirm**, am rechten Rand steht es links.
+
 ## Gold 1.3 - 2027-01-01
 
 - **Zoomen ändert nur noch die Zeit** (Peter: "nur horizontal zoomen und vertikal

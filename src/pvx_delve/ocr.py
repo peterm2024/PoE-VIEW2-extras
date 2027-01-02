@@ -53,6 +53,7 @@ from PySide6.QtGui import QColor, QImage, QPainter
 
 from poe_view.extras.api import Recognizer, Word, recognize, scaled, with_margin
 from pvx_delve import digits
+from pvx_delve.area_mods import read_area_mods
 from pvx_delve.depth import base_cost, monster_level
 from pvx_delve.mine import Fragment, Section, read_chart
 
@@ -158,11 +159,13 @@ class ScreenReading(NamedTuple):
 
 
 class Supplies(NamedTuple):
-    """Azurite und der Vorrat an Flares und Dynamit, (da, höchstens)."""
+    """Azurite und der Vorrat an Flares und Dynamit, (da, höchstens); dazu,
+    was im Gebiet unter der Maus gilt (§area_mods)."""
 
     azurite: int | None = None
     flares: tuple[int, int] | None = None
     dynamite: tuple[int, int] | None = None
+    mods: tuple[str, ...] = ()
 
     @property
     def short(self) -> str:
@@ -630,7 +633,12 @@ def read_supplies(bild: QImage, erkennen: Recognizer | None = None) -> Supplies:
                                 zip(_VORRAT_Y, (number, stock, stock), strict=True))
     if flares is None and dynamit is None:
         return Supplies()           # keine Karte offen; eine Zahl allein kann alles sein
-    return Supplies(azurite, flares, dynamit)
+    try:
+        mods = read_area_mods(bild, mitte, erkennen)
+    except Exception:  # noqa: BLE001 — darf den Vorrat nicht kosten
+        log.exception("Delve: Modifikatoren nicht gelesen")
+        mods = ()
+    return Supplies(azurite, flares, dynamit, mods)
 
 
 def leads_home(bild: QImage, maus: QPoint, erkennen: Recognizer | None = None) -> bool:

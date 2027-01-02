@@ -12,3 +12,8 @@ der alte Satz stehen:
 
 > Tried at 2560×1440 and 1920×1080, with the English client in windowed fullscreen
 > mode. If it reads something wrong for you, please open an issue.
+
+**Delve**, ein Punkt mehr in der Liste:
+
+> - The ring also shows the modifiers of the area under the mouse: green ones bring
+>   loot, orange ones make it harder.
