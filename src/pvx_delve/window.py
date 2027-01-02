@@ -931,16 +931,19 @@ class _Druck:
 
 
 class _Klick(NamedTuple):
-    """Was zum Bild eines Drucks gehört, bis es gelesen ist."""
+    """Was zum Bild eines Drucks gehört, bis es gelesen ist. Den Druck selbst
+    kennt er NICHT: Der hält schon den Klick, und im Kreis blieb das Bild
+    liegen, 15 MB je Druck (FALLSTRICKE #146)."""
 
     image: object                   # QImage, in Tests auch ein Platzhalter
     whole: bool                     # vom Ring: das ganze Fenster mit Knoten
     home: bool = False              # der Klick führte zurück ins Lager
-    druck: object = None            # der Tastendruck, zu dem das Bild gehört
+    supplies: Supplies = Supplies()
 
 
 class DelveWindow(QDialog):
-    _fertig = Signal(object, object, object, object)  # Zeitpunkt, Mausstelle, Ergebnis, _Klick
+    # Zeitpunkt, Mausstelle, Ergebnis, _Klick, _Druck oder None
+    _fertig = Signal(object, object, object, object, object)
 
     def __init__(self, load: Callable[[], dl.DelveData],
                  add_reading: Callable[[dl.Reading], None],
@@ -1331,23 +1334,24 @@ class DelveWindow(QDialog):
         if whole:
             self._vorrat_lesen(bild)
         druck = self._druck if whole else None
-        klick = _Klick(bild, whole, whole and self._heimweg, druck)
+        klick = (_Klick(bild, whole, self._heimweg, self._vorrat) if druck is not None
+                 else _Klick(bild, whole, whole and self._heimweg))
         if druck is not None:
             druck.klick = klick
         self._in_arbeit += 1
-        self._leser.submit(self._im_hintergrund, jetzt, stelle, klick)
+        self._leser.submit(self._im_hintergrund, jetzt, stelle, klick, druck)
 
-    def _im_hintergrund(self, jetzt: datetime, stelle: QPoint | None, klick: "_Klick") -> None:
+    def _im_hintergrund(self, jetzt: datetime, stelle: QPoint | None, klick: "_Klick",
+                        druck: "_Druck | None") -> None:
         try:
             ergebnis = self._read(klick.image, klick.whole)
         except Exception as fehler:  # noqa: BLE001 — gemeldet wird im Qt-Thread
             ergebnis = fehler
-        self._fertig.emit(jetzt, stelle, ergebnis, klick)
+        self._fertig.emit(jetzt, stelle, ergebnis, klick, druck)
 
     def _bild_fertig(self, jetzt: datetime, stelle: QPoint | None, ergebnis,
-                     klick: "_Klick") -> None:
+                     klick: "_Klick", druck: "_Druck | None") -> None:
         self._in_arbeit -= 1
-        druck = klick.druck
         if druck is None:
             self._bild_gelesen(jetzt, stelle, ergebnis, klick)
             return
@@ -1415,8 +1419,8 @@ class DelveWindow(QDialog):
         # andere ging verloren (Peter, 2026-12-24, nach dem Kauf eines
         # vierten Dynamit-Platzes: "eine Anzeige neben dem Ring gibt es nicht
         # mehr für Dynamite"). Mit dem Bild lässt sich der Grund finden.
-        vorrat = klick.druck.vorrat if isinstance(klick.druck, _Druck) else None
-        if vorrat is not None and (vorrat.flares is None) != (vorrat.dynamite is None):
+        vorrat = klick.supplies
+        if (vorrat.flares is None) != (vorrat.dynamite is None):
             fehlt.append("flares" if vorrat.flares is None else "dynamite")
         if fehlt:
             self._leser.submit(self._keep, klick.image, fehlt)

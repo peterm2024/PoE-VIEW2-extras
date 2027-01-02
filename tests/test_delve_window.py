@@ -1,8 +1,10 @@
 """Tests für das Delve-Fenster (``pvx_delve/log``, ``pvx_delve/window``)."""
 
 import csv
+import gc
 import threading
 import time
+import weakref
 from datetime import datetime, timedelta
 
 import pytest
@@ -892,6 +894,36 @@ def _abwarten(fenster) -> None:
     """Gelesen wird im Hintergrund, eingetragen gleich nach dem Klick."""
     assert _warten_bis(lambda: fenster._in_arbeit == 0, 5000)
     QTest.qWait(5)
+
+
+def test_no_picture_stays_behind_after_it_was_read(qapp) -> None:
+    """15 MB je Druck blieben liegen (Peter, 2027-01-02: 1,7 GB nach einer
+    Stunde): Druck und Klick hielten sich gegenseitig. Ohne die Bereinigung
+    geprüft, denn PoE-VIEW2 friert bei jedem Abruf ein, was noch im Kreis hängt."""
+    class Bild:
+        pass
+    bilder = []
+
+    def aufnehmen(_ganz):
+        bild = Bild()
+        bilder.append(weakref.ref(bild))
+        return bild
+    fenster = _Quelle(_daten()).fenster(grab=aufnehmen, read=lambda bild, ganz: BILD,
+                                        read_supplies=lambda bild: Supplies(1, (9, 9), (3, 3)))
+    gc.disable()
+    try:
+        fenster._taste_gedrueckt()              # geklickt
+        fenster._ring_geklickt()
+        fenster._nach_dem_klick()
+        _abwarten(fenster)
+        assert fenster._druck is None
+        fenster._taste_gedrueckt()              # ohne Klick losgelassen …
+        _abwarten(fenster)
+        fenster._taste_gedrueckt()              # … und noch einmal gedrückt
+        _abwarten(fenster)
+        assert [b() is None for b in bilder] == [True, True, False]
+    finally:
+        gc.enable()
 
 
 def test_the_key_takes_the_picture_and_the_click_records_it(qapp, monkeypatch) -> None:

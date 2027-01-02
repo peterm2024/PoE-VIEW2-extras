@@ -18,6 +18,8 @@ Extras, ab Werk aus.
   Maus, grün, was Beute bringt, orange, was es schwerer macht. Aufgehalten wird
   deswegen niemand. Der Knoten behält sie in seinem Tooltip.
 - **Das Schild neben dem Ring bleibt auf dem Bildschirm**, am rechten Rand steht es links.
+- **Der Ring verbraucht keinen Speicher mehr:** Bisher blieb nach jedem Druck das Bild
+  des Spiels liegen, 15 MB bei 2560×1440 (Peter: 1,7 GB nach einer Stunde).
 
 ## Gold 1.3 - 2027-01-01
 

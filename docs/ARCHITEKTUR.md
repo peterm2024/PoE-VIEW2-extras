@@ -457,8 +457,8 @@ er gedrückt ist."
   wie zuvor (`wait`/`release`/`confirm_hold`).
 - **Eingetragen wird erst mit dem Klick** (`_druck_eintragen`): Ein Knoten
   dauert von einem Klick bis zum nächsten, und wer die Taste ohne Klick
-  loslässt, hat keinen gewählt. Jedes Bild trägt seinen Druck
-  (`_Klick.druck`); kommt das Ergebnis eines älteren Drucks, wird es nur
+  loslässt, hat keinen gewählt. Jedes Bild reist mit seinem Druck durch
+  den Hintergrund, ohne auf ihn zu zeigen (FALLSTRICKE #146); kommt das Ergebnis eines älteren Drucks, wird es nur
   eingetragen, wenn er angeklickt wurde — mit seinem eigenen Vorrat —
   und fasst den laufenden Druck nicht an. Ein Bild ohne Druck (direkter
   Aufruf) wird wie bisher sofort eingetragen.

@@ -394,10 +394,10 @@ def test_a_new_league_can_start_with_an_old_list(fenster, welt) -> None:
 def test_a_failed_save_is_said(fenster, monkeypatch) -> None:
     w = fenster("o Maps")
     _waehle(w, 0)
-    monkeypatch.setattr(league_file, "write_json", lambda *a: (_ for _ in ()).throw(OSError()))
-    w.toggle()
-    assert "could not be saved" in w.status.text()
-    monkeypatch.undo()
+    with monkeypatch.context() as kaputt:       # kein undo(): Das nähme auch den Schutz zurück
+        kaputt.setattr(league_file, "write_json", lambda *a: (_ for _ in ()).throw(OSError()))
+        w.toggle()
+        assert "could not be saved" in w.status.text()
     w.toggle()
     w.toggle()
     assert w.status.text() == "" and store.load(KONTO, LIGA).goals[0].done

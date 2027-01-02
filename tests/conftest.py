@@ -2,11 +2,22 @@
 kein Netz, kein Schreiben in den echten Datenordner. Er wird übernommen statt
 kopiert, damit er nie veraltet."""
 
+import atexit
 import importlib.util
+import os
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
+
+# Dazu ein eigener Datenordner, bevor PoE-VIEW2 geladen ist: Ein
+# ``monkeypatch.undo()`` nahm den Schutz mitten in einem Test zurück, und am
+# 2027-01-02 lag eine Bucket list von "TestAccount#1234" in Peters Ordner.
+_DATEN = tempfile.mkdtemp(prefix="pvx-tests-")
+atexit.register(shutil.rmtree, _DATEN, ignore_errors=True)
+os.environ["LOCALAPPDATA"] = _DATEN
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 from _pfade import POE_VIEW2, ROOT  # noqa: E402
